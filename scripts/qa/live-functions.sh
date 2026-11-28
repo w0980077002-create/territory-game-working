@@ -22,6 +22,8 @@ probe "community: Stars shop deployed" "$base/vvr-community" '{"action":"stars_o
 probe "community: Stars webhook rejects unsigned calls" "$base/vvr-community/stars-webhook" '{}' 401 '{}'
 probe "community: TON wallet deployed" "$base/vvr-community" '{"action":"ton_wallet","body":{"action":"get"}}' 401 session_required
 probe "community: Arena policy route" "$base/vvr-community/arena-policy" '{}' 401 arena_publisher_required
+probe "red ledger: session required" "${base%/vvr-community}/vvr-red-ledger" '{"kind":"state"}' 401 session_required
+probe "community: ad postback refuses unknown keys" "$base/vvr-community/rewarded-ad-postback?key=x" '{}' 403 forbidden
 probe "world boss: signature required" "$base/vvr-world-boss" '{"action":"state"}' 401 world_boss_auth_required
 } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 exit $failed
