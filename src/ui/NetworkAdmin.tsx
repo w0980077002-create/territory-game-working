@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
-import {community} from '../community/client';
+import {community,requestRedLedger} from '../community/client';
+import {redText} from '../core/redLedger';
 
 const flags={
  stars_shop:'Покупки за Telegram Stars',arena_ranked:'Рейтинговая Арена',arena_team:'Командная Арена',auction_trade:'Аукцион и обмен',
@@ -121,6 +122,52 @@ const refundText:Record<string,string>={refunded:'Stars возвращены и�
  gems_spent:'Самоцветы уже потрачены · возврат невозможен.',not_paid:'Заказ уже не в статусе «оплачен».'};
 
 /** Owner finance: bot payment webhook, Stars income, refunds and the net result. */
+type RedAdmin={enabled:boolean;requestsOpen:boolean;rewardsOpen:boolean;fund:string;dailyBudget:string;minimum:string;liabilities:string;
+ deposits:string;paid:string;reportsToday:number;days:{day:string;factor:number;awarded:string;players:number}[];
+ queue:{id:string;units:string;status:string;created_at:string;destination:string}[]};
+const redCheck:Record<string,string>={ok:'подтверждено',pending:'транзакция ещё не найдена · проверьте позже',
+ invalid_hash:'неверный TXID',not_a_treasury_usdt_transfer:'это не перевод USDT казны',aborted:'перевод отменён сетью',
+ wrong_asset:'не USDT',wrong_sender:'отправитель не казна',wrong_destination:'получатель не совпадает с заявкой',
+ wrong_amount:'сумма не совпадает',before_approval:'перевод раньше одобрения',wrong_memo:'комментарий не vvr-w-<номер заявки>',
+ duplicate:'этот TXID уже учтён',too_small:'сумма меньше 0,0001'};
+/** Backed red (owner only): fund by verified deposit TXID, daily close, review queue, payout by verified TXID. */
+function AdminRed(){
+ const [data,setData]=useState<RedAdmin>(),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[tx,setTx]=useState('');
+ const load=()=>requestRedLedger<RedAdmin>({kind:'admin'}).then(setData).catch(()=>setNotice('Реестр недоступен · войдите как владелец'));
+ async function run(body:object,done?:(r:Record<string,unknown>)=>string){
+  setBusy(true);setNotice('');
+  try{const r=await requestRedLedger<Record<string,unknown>>(body);setNotice(done?done(r):String(r.status));await load();}
+  catch{setNotice('Команда отклонена')}finally{setBusy(false)}
+ }
+ const explain=(r:Record<string,unknown>)=>{
+  const reason=String(r.reason??r.status);
+  const settled=r.settled&&typeof r.settled==='object'?String((r.settled as {status?:string}).status):'';
+  return (redCheck[reason]??reason)+(settled&&settled!=='ok'?' · закрытие: '+settled:'');
+ };
+ const yesterday=new Date(Date.now()-86_400_000).toISOString().slice(0,10);
+ return <details className="saga-disclosure" onToggle={event=>{if((event.target as HTMLDetailsElement).open&&!data)void load()}}>
+  <summary>Красные алмазы · USDT</summary>
+  {data&&<div className="admin-analytics">
+   <p>Реестр {data.enabled?'включён':'выключен'} · раздача {data.rewardsOpen?'открыта':'закрыта'} · заявки {data.requestsOpen?'открыты':'закрыты'}</p>
+   <p>Фонд {redText(data.fund)} · лимит в сутки {redText(data.dailyBudget)} · обязательства {redText(data.liabilities)}</p>
+   <p>Пополнено {redText(data.deposits)} · выплачено {redText(data.paid)} · отчётов флота сегодня {data.reportsToday}</p>
+   {data.days.slice(0,3).map(d=><p key={d.day}>{d.day} · ×{Number(d.factor).toFixed(2)} · {redText(d.awarded)} · игроков {d.players}</p>)}
+   <input aria-label="TXID" placeholder="TXID перевода USDT" value={tx} onChange={event=>setTx(event.target.value.trim())}/>
+   <button type="button" className="action secondary" disabled={busy||!tx} onClick={()=>void run({kind:'deposit',tx},explain)}>Пополнить фонд по TXID</button>
+   <button type="button" className="action secondary" disabled={busy} onClick={()=>void run({kind:'close_day',day:yesterday},
+    r=>r.status==='ok'?`Закрыто ${yesterday}: ${redText(String(r.awarded??0))} · ×${Number(r.factor??0).toFixed(2)}`:String(r.status))}>Закрыть {yesterday}</button>
+   {data.queue.map(q=><div key={q.id} className="admin-analytics">
+    <p>{redText(q.units)} USDT · {q.status==='reviewed'?'одобрена':'на проверке'} · {q.created_at.slice(0,10)} · комментарий: vvr-w-{q.id}</p>
+    {q.status==='requested'?<>
+     <button type="button" className="action secondary" disabled={busy} onClick={()=>void run({kind:'approve',operation:crypto.randomUUID(),request:q.id})}>Одобрить</button>
+     <button type="button" className="action secondary" disabled={busy} onClick={()=>void run({kind:'reject',operation:crypto.randomUUID(),request:q.id})}>Отклонить</button>
+    </>:<button type="button" className="action secondary" disabled={busy||!tx} onClick={()=>void run({kind:'payout',request:q.id,tx},explain)}>Проверить выплату по TXID</button>}
+   </div>)}
+  </div>}
+  {notice&&<p role="status">{notice}</p>}
+ </details>;
+}
+
 function AdminFinance({owner}:{owner:boolean}){
  const [bot,setBot]=useState<Bot>();
  const [finance,setFinance]=useState<Finance>();
@@ -340,6 +387,7 @@ export function NetworkAdmin({onExit}:{onExit:()=>void}){
    </details>
    <AdminFinance owner={status.role==='owner'}/>
    <AdminAnalytics/>
+   {status.role==='owner'&&<AdminRed/>}
    <AdminPassword/>
    <button type="button" className="action secondary" onClick={()=>{void community('admin_lock').catch(()=>{});onExit();}}>Выйти из администрирования</button>
    {notice&&<p role="status">{notice}</p>}

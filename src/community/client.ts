@@ -113,6 +113,11 @@ export function requestCampaignProof<T>(body:object){
  return requestW066Function<T>('vvr-campaign',body,10000);
 }
 
+/** Backed red ledger (vvr-red-ledger): balance, fleet share, spends and withdrawal requests. */
+export function requestRedLedger<T>(body:object){
+ return requestW066Function<T>('vvr-red-ledger',body,7500);
+}
+
 export function requestTeamArena<T>(body:object){
  return requestW066Function<T>('vvr-arena',body,7500);
 }

@@ -1,4 +1,4 @@
-import {assortmentAction, assortmentWebhook, validAdReceipt} from '../_shared/assortment.ts';
+import {adPostback, assortmentAction, assortmentWebhook} from '../_shared/assortment.ts';
 import {issueVvrSession,readVvrSession,verifyTelegramIdentity} from '../_shared/vvr-identity.ts';
 import {makeSecretReader} from '../_shared/w066-secrets.ts';
 import {handleStarsAction} from '../_shared/stars.ts';
@@ -31,7 +31,7 @@ function isRecord(value:unknown):value is Record<string,unknown>{
 
 const text=(value:unknown,max:number)=>typeof value==='string'&&value.length>0&&value.length<=max;
 
-const assortmentActions=new Set(['assortment','assortment_invoice','rewarded_ad']);
+const assortmentActions=new Set(['assortment','assortment_invoice','rewarded_ad','rewarded_claims']);
 for(const action of assortmentActions) actions.add(action);
 
 function validAdmin(body:Record<string,unknown>){
@@ -63,7 +63,7 @@ function valid(action:string,body:Record<string,unknown>){
   case 'admin_unlock':return keys===2&&text(body.login,32)&&text(body.password,72);
   case 'admin_lock':return keys===0;
   case 'admin_analytics':return keys===0||keys===1&&Number.isSafeInteger(body.days)&&Number(body.days)>=1&&Number(body.days)<=90;
-  case 'assortment':case 'rewarded_ad':return keys===0;
+  case 'assortment':case 'rewarded_ad':case 'rewarded_claims':return keys===0;
   case 'assortment_invoice':return keys===1&&typeof body.sku==='string'&&/^edition-[a-z]{3,8}$/.test(body.sku);
   case 'stars_offers':return keys===0;
   case 'stars_invoice':return keys===1&&typeof body.sku==='string'&&/^[a-z0-9-]{1,32}$/.test(body.sku);
@@ -255,8 +255,18 @@ Deno.serve(async request=>{
  const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{status,headers});
  if(!allowed)return reply(403,{error:'origin_forbidden'});
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
- if(request.method!=='POST')return reply(405,{error:'method_not_allowed'});
  const path=new URL(request.url).pathname;
+ if(path.endsWith('/rewarded-ad-postback')){
+  // Monetag calls this server to server (GET); a non-200 answer makes it retry, so only database failures return 500.
+  const ad=await adPostback(new URL(request.url),Deno.env.get('VVR_REWARDED_AD_SECRET'),Deno.env.get('VVR_REWARDED_AD_ZONE'));
+  if(ad.status==='forbidden')return reply(403,{error:'forbidden'});
+  if(ad.status==='ignored'||!project||!roleKey)return reply(200,{accepted:false});
+  try{
+   const result=await rpc('vvr_rewarded_ad_finish',{p_attempt:ad.attempt,p_receipt:ad.receipt});
+   return result.ok?reply(200,{accepted:result.data===true}):reply(500,{error:'unavailable'});
+  }catch{return reply(500,{error:'unavailable'});}
+ }
+ if(request.method!=='POST')return reply(405,{error:'method_not_allowed'});
  const publisherRoutes={
   'arena-result':'duel','arena-profile':'profile','arena-team-result':'team','arena-potions':'potions',
   'arena-consumables':'consumables','arena-consumable-spending':'spending','arena-policy':'policy',
@@ -270,19 +280,6 @@ Deno.serve(async request=>{
  if(!project||!roleKey||!botToken||sessionKey.length<32||sessionKey===botToken)return reply(503,{error:'unavailable'});
  if(new URL(request.url).pathname.endsWith('/backup')){
   try{return await backup(request,sessionKey,reply);}catch{return reply(503,{error:'unavailable'});}
- }
- if(route==='rewarded-ad-callback'){
-  const secret=Deno.env.get('VVR_REWARDED_AD_SECRET');
-  if(!secret)return reply(404,{error:'unavailable'});
-  let body:unknown;
-  try {body=await input(request,512)} catch {return reply(400,{error:'invalid_receipt'})}
-  if(!isRecord(body)||!isUuid(body.attempt)||typeof body.receipt!=='string'||
-     !/^[A-Za-z0-9_.:-]{1,128}$/.test(body.receipt)||Object.keys(body).length!==2||
-     !await validAdReceipt(secret,String(body.attempt),body.receipt,request.headers.get('x-vvr-ad-signature')??'')) {
-   return reply(403,{error:'invalid_receipt'});
-  }
-  const result=await rpc('vvr_rewarded_ad_finish',{p_attempt:body.attempt,p_receipt:body.receipt});
-  return result.ok?reply(result.data===true?200:409,{accepted:result.data===true}):reply(503,{error:'unavailable'});
  }
  if(route==='stars-webhook'){
   try{return await assortmentWebhook(request,sessionKey,botToken,rpc);}catch{return new Response('{}',{status:500});}
@@ -326,8 +323,8 @@ Deno.serve(async request=>{
   // Wallet ownership proofs live apart from Stars: ton_wallet is answered here, not by stars.ts.
   if(['ton_wallet','ton_proof_payload','admin_crypto_sync'].includes(value.action))return await handleTonAction(value.action,value.body,player,sessionKey,rpc,reply,rpcError);
   if(assortmentActions.has(value.action)){
-   return await assortmentAction(value.action,value.body,player,botToken,rpc,reply,
-    Deno.env.get('VVR_REWARDED_AD_URL'),Deno.env.get('VVR_REWARDED_AD_SECRET'));
+   return await assortmentAction(value.action,value.body,player,botToken,rpc,reply,{sdk:Deno.env.get('VVR_REWARDED_AD_SDK'),
+    zone:Deno.env.get('VVR_REWARDED_AD_ZONE'),secret:Deno.env.get('VVR_REWARDED_AD_SECRET')});
   }
   if(starsActions.has(value.action))return await handleStarsAction(value.action,value.body,player,botToken,sessionKey,project,rpc,reply,rpcError);
   if(value.action==='track'){

@@ -38,36 +38,53 @@ export async function assortmentWebhook(request: Request, session: string, bot: 
   });
 }
 
-export async function validAdReceipt(secret: string, attempt: string, receipt: string, signature: string): Promise<boolean> {
-  if (!secret || !/^[a-f0-9]{64}$/.test(signature)) return false;
-  const key = await crypto.subtle.importKey('raw',encoder.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['verify']);
-  const bytes = Uint8Array.from(signature.match(/../g)!, pair => parseInt(pair,16));
-  return crypto.subtle.verify('HMAC',key,bytes,encoder.encode('vvr-ad:'+attempt+':'+receipt));
+const attemptId=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+async function sameSecret(given:string,secret:string){
+  const key=await crypto.subtle.importKey('raw',encoder.encode('vvr-ad-compare'),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const [a,b]=await Promise.all([given,secret].map(text=>crypto.subtle.sign('HMAC',key,encoder.encode(text))));
+  const x=new Uint8Array(a),y=new Uint8Array(b);
+  return x.every((byte,i)=>byte===y[i]);
 }
 
-function adUrl(base: string|undefined): URL|null {
+/**
+ * Monetag Rewarded Interstitial postback (server to server). The URL set in the Monetag SSP is
+ *   <project>/functions/v1/vvr-community/rewarded-ad-postback?key=<secret>&ymid={ymid}&zone={zone_id}&reward={reward_event_type}
+ * `ymid` is our attempt id (never the Telegram id). Only a paid (`valued`) reward event confirms a view.
+ */
+export async function adPostback(url:URL,secret:string|undefined,zone:string|undefined):Promise<
+  {status:'forbidden'|'ignored'}|{status:'accepted';attempt:string;receipt:string}> {
+  if (!secret||!zone||!await sameSecret(url.searchParams.get('key')??'',secret)) return {status:'forbidden'};
+  const attempt=(url.searchParams.get('ymid')??'').toLowerCase();
+  if (!attemptId.test(attempt)||url.searchParams.get('zone')!==zone||url.searchParams.get('reward')!=='valued') return {status:'ignored'};
+  return {status:'accepted',attempt,receipt:'monetag:'+attempt};
+}
+
+function adSdk(base: string|undefined): string|null {
   if (!base) return null;
   try {
     const url = new URL(base);
-    return url.protocol === 'https:' && !url.username && !url.password ? url : null;
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
   } catch { return null; }
 }
 
 export async function assortmentAction(kind:string, body:Record<string,unknown>, player:string, bot:string,
-  rpc:Rpc, reply:Reply, adBase:string|undefined, adSecret:string|undefined) {
+  rpc:Rpc, reply:Reply, ad:{sdk?:string;zone?:string;secret?:string}) {
+  const adReady=!!ad.secret&&!!ad.zone&&/^[0-9]{1,12}$/.test(ad.zone)&&!!adSdk(ad.sdk);
   if (kind==='assortment') {
     const state = await rpc('vvr_assortment_state',{p_player:player});
     if (!state.ok || !state.data || typeof state.data!=='object') return reply(503,{error:'unavailable'});
     const data = state.data as {adsOpen?:boolean};
-    return reply(200,{...data,adsReady:!!data.adsOpen && !!adSecret && !!adUrl(adBase)});
+    return reply(200,{...data,adsReady:!!data.adsOpen && adReady});
   }
   if (kind==='rewarded_ad') {
-    const url = adUrl(adBase);
-    if (!url || !adSecret) return reply(200,{status:'unavailable'});
+    if (!adReady) return reply(200,{status:'unavailable'});
     const result = await rpc('vvr_rewarded_ad_begin',{p_player:player});
     if (!result.ok || typeof result.data!=='string') return reply(200,{status:'unavailable'});
-    url.searchParams.set('attempt',result.data);
-    return reply(200,{status:'ok',url:url.href});
+    return reply(200,{status:'ok',attempt:result.data,zone:ad.zone,sdk:adSdk(ad.sdk)});
+  }
+  if (kind==='rewarded_claims') {
+    const result = await rpc('vvr_rewarded_ad_receipts',{p_player:player});
+    return result.ok ? reply(200,{status:'ok',receipts:result.data}) : reply(503,{error:'unavailable'});
   }
   const result = await rpc('vvr_assortment_order',{p_player:player,p_sku:body.sku});
   if (!result.ok || !result.data || typeof result.data!=='object') return reply(503,{error:'unavailable'});

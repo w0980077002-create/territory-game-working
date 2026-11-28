@@ -59,5 +59,10 @@ begin
  assert not public.vvr_rewarded_ad_finish(public.vvr_rewarded_ad_begin(viewer),'ad-receipt-1');
  assert public.vvr_assortment_state(buyer)->>'adTokens'='3';
  assert public.vvr_assortment_state(viewer)->>'adTokens'='0';
+ -- Confirmed views are listed once each with their order within the UTC day.
+ assert jsonb_array_length(public.vvr_rewarded_ad_receipts(buyer))=3;
+ assert (select array_agg((x->>'n')::int order by (x->>'n')::int) from jsonb_array_elements(public.vvr_rewarded_ad_receipts(buyer)) x)='{1,2,3}';
+ assert public.vvr_rewarded_ad_receipts(viewer)='[]';
+ assert not has_function_privilege('anon','public.vvr_rewarded_ad_receipts(uuid)','EXECUTE');
 end $$;
 rollback;
