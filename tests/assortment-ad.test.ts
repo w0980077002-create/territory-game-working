@@ -1,15 +1,16 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {validAdReceipt} from '../supabase/functions/_shared/assortment';
+import {adPostback} from '../supabase/functions/_shared/assortment';
 
-test('rewarded ad callback is bound to the provider receipt and server attempt', async () => {
-  const bytes=new TextEncoder();
-  const secret='isolated-test-secret';
-  const key=await crypto.subtle.importKey('raw',bytes.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
-  const mac=await crypto.subtle.sign('HMAC',key,bytes.encode('vvr-ad:attempt:provider-1'));
-  const signature=Buffer.from(mac).toString('hex');
-  assert.equal(await validAdReceipt(secret,'attempt','provider-1',signature),true);
-  assert.equal(await validAdReceipt(secret,'attempt','provider-2',signature),false);
-  assert.equal(await validAdReceipt(secret,'another','provider-1',signature),false);
-  assert.equal(await validAdReceipt('','attempt','provider-1',signature),false);
+const attempt='0f8e5a2c-1111-4222-8333-444455556666';
+const url=(q:string)=>new URL('https://x.supabase.co/functions/v1/vvr-community/rewarded-ad-postback?'+q);
+
+test('Monetag postback: only the secret, our zone, our attempt and a paid reward confirm a view', async () => {
+  const ok=`key=s3cret&ymid=${attempt}&zone=123456&reward=valued`;
+  assert.deepEqual(await adPostback(url(ok),'s3cret','123456'),{status:'accepted',attempt,receipt:'monetag:'+attempt});
+  assert.equal((await adPostback(url(ok.replace('s3cret','guess')),'s3cret','123456')).status,'forbidden');
+  assert.equal((await adPostback(url(ok),undefined,'123456')).status,'forbidden','not configured');
+  assert.equal((await adPostback(url(ok.replace('valued','non_valued')),'s3cret','123456')).status,'ignored');
+  assert.equal((await adPostback(url(ok.replace('123456','999')),'s3cret','123456')).status,'ignored');
+  assert.equal((await adPostback(url(ok.replace(attempt,'770693083')),'s3cret','123456')).status,'ignored','telegram ids are never ymid');
 });
