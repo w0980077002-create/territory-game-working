@@ -25,3 +25,10 @@ jobs:
         with:
           sparse-checkout: scripts/qa
       - run: scripts/qa/live-arena.sh
+  ton:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/qa
+      - run: DISCOVER=1 scripts/qa/live-ton.sh
