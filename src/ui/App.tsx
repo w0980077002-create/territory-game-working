@@ -1,4 +1,5 @@
 import {NavalPanel} from './NavalPanel';
+import {RedLedgerPanel} from './RedLedgerPanel';
 import {forgeLevel,forgeMasteryBonus} from '../core/forge';
 import {GameTabs} from './CompactGame';
 import {LairPanel} from './LairPanel';
@@ -435,7 +436,7 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
   <HarborScene view="port" ships={fleet.ships} badges={claimable>0?{shipyard:'+'+claimable}:undefined} onNavigate={destination=>{setRealmFromHarbor(destination==='realm');g.open(destination)}}/>
   <button type="button" className="harbor-help" aria-expanded={harborHelp} aria-label="Что такое Верфь, Тёмная энергия и Камни" onClick={()=>setHarborHelp(v=>!v)}>{harborHelp?'×':'?'}</button>
   <ul className="harbor-guide" id="harbor-guide">
-   <li><button type="button" onClick={()=>g.open('shipyard')}><Icon name="red-diamond"/><span><b>Верфь{claimable>0?` · +${claimable}`:''}</b><small>Красные алмазы · {SHIP_RULES.sealPrice} → 1 печать</small></span></button></li>
+   <li><button type="button" onClick={()=>g.open('shipyard')}><Icon name="red-diamond"/><span><b>Верфь{claimable>0?` · +${claimable}`:''}</b><small>Игровые красные · {SHIP_RULES.sealPrice} → 1 печать</small></span></button></li>
    <li><button type="button" onClick={()=>g.open('darkgear')}><Icon name="essence"/><span><b>Тёмная энергия</b><small>Свои 12 слотов · из Царства тьмы</small></span></button></li>
    <li><button type="button" onClick={()=>g.open('gems')}><Icon name="gem"/><span><b>Камни</b><small>В гнёзда 12 основных слотов</small></span></button></li>
   </ul>
@@ -444,13 +445,14 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
  </div>}
  {panel==='shipyard'&&<>
   <HarborScene view="shipyard" ships={fleet.ships} selectedShipId={currentShip.id} onChooseShip={setSelectedShipId}/>
-  <div className="harbor-economy"><strong className="content-with-icon"><Icon name="red-diamond"/>{fmt(p.redDiamonds??0)} красных алмазов</strong><span>Добыча: {shipRate(fleet)}/час · запас: {shipCapacity(fleet)}</span></div>
-  <details className="saga-disclosure"><summary>На кораблях · {(Math.floor(fleet.stored*100)/100).toFixed(2)}</summary><p>Драккары старого флота добывают игровые красные алмазы и вне игры. Запас рассчитан на 12 часов.</p></details>
+  <div className="harbor-economy"><strong className="content-with-icon"><Icon name="red-diamond"/>{fmt(p.redDiamonds??0)} игровых красных</strong><span>Добыча: {shipRate(fleet)}/час · запас: {shipCapacity(fleet)}</span></div>
+  <details className="saga-disclosure"><summary>На кораблях · {(Math.floor(fleet.stored*100)/100).toFixed(2)}</summary><p>Драккары старого флота добывают игровые красные алмазы и вне игры: только для обмена на печати, без вывода. Запас рассчитан на 12 часов.</p></details>
   {shipLimit?<p className="hint">Достигнут лимит алмазов. Обменяйте часть запаса у корабельщика.</p>:<CollectionStatus title="Следующий алмаз" waitMs={shipWait} progress={shipProgress} readyText={`К сбору · ${claimable} красных алмазов`}/>}
   <Action disabled={claimable<=0||shipLimit} onClick={()=>g.shipAction('claim')}>{claimable>0?'Забрать '+claimable+' красных алмазов':'Добыча продолжается'}</Action>
   <Row icon="red-diamond" title="Обмен у корабельщика" detail={`${SHIP_RULES.sealPrice} красных алмазов → 1 печать призыва для спутников`}>
     <Action disabled={(p.redDiamonds??0)<SHIP_RULES.sealPrice} onClick={()=>g.shipAction('trade')}>{(p.redDiamonds??0)<SHIP_RULES.sealPrice?`Нужно ${SHIP_RULES.sealPrice} алмазов`:`Обменять · ${SHIP_RULES.sealPrice} алмазов`}</Action>
   </Row>
+  <RedLedgerPanel ships={fleet.ships}/>
   <NavalPanel fleet={fleet} ship={currentShip} now={shipClock}/>
  </>}
  {panel==='relic'&&<RelicsPanel p={p}/>}
