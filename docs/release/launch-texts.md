@@ -10,7 +10,11 @@ RU: Поведи викинга от ледяных вершин до стен �
 EN: Lead your Viking from the icy peaks to the walls of Rome! Fight waves of enemies and bosses, collect and sharpen gear, raise companions — the Goose, the Dog and more. Test yourself in the Arena against real players, join a Brotherhood, descend into the Dark Realm and the seasonal carnival. Progress is saved in Telegram. Free to play: everything is available without paying.
 
 ## Сообщение о запуске (канал)
-⚔️ VIKING VS ROME вышла! Бесплатная RPG прямо в Telegram: кампания с боссами, спутники, Арена против живых игроков и Братства. Первые игроки получают знак «Основатель». Нажмите «Играть» 👇
+⚔️ VIKING VS ROME вышла! Бесплатная RPG прямо в Telegram: кампания с боссами, спутники, Арена против живых игроков и Братства. Нажмите «Играть» 👇
+
+Кнопка «Играть» в посте ведёт на `https://t.me/VikingRomeGame?startapp=src_launch`. У каждого канала и партнёра своя метка `src_<канал>`: латиница, цифры и `_`, не длиннее 20 знаков. Админка → Аналитика → «Откуда пришли» показывает по каждой метке новых игроков, долю первых 5 минут и возврат на 1-й день.
+
+_Знак «Основатель» из прежнего черновика убран: в игре его нет. Решение о нём — в плане C6._
 
 ## Скриншоты (5 шт., 1080×1920, из Chromium без интерфейса браузера)
 Готовы в `docs/release/screenshots/` (1080×1920): 1 — бой, 2 — спутники, 3 — навыки и руны, 4 — Лавка, 5 — Царство тьмы. Арену и Братство снять с живого аккаунта Telegram при проверке на телефоне (в тестовой среде нет входа).
