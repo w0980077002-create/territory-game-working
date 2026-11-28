@@ -68,7 +68,8 @@ export function AdminGate(){
 type Report={days:number;newPlayers:number;activePlayers:number;funnel:{m5:number;m15:number;m30:number};
  d1:{eligible:number;returned:number};d7:{eligible:number;returned:number};
  battles:Record<string,{count:number;wins:number}>;purchases:{sku:string;currency:string;count:number;total:number}[];
- errors:{code:string;count:number;players:number;example?:string}[]};
+ errors:{code:string;count:number;players:number;example?:string}[];
+ sources?:{source:string;players:number;m5:number;d1Eligible:number;d1:number}[]};
 const share=(part:number,whole:number)=>whole?`${part} из ${whole} · ${Math.round(part/whole*100)} %`:'нет данных';
 
 /** Launch metrics from W066: first-session funnel, D1/D7, battles, purchases and client errors. */
@@ -95,6 +96,9 @@ function AdminAnalytics(){
     <p>≥30 мин · {share(report.funnel.m30,report.newPlayers)}</p>
     <p>Вернулись на 1-й день · {share(report.d1.returned,report.d1.eligible)}</p>
     <p>Вернулись на 7-й день · {share(report.d7.returned,report.d7.eligible)}</p>
+    <h3>Откуда пришли</h3>
+    {report.sources?.length?report.sources.map(x=><p key={x.source}>{x.source==='direct'?'напрямую':x.source==='referral'?'приглашение Братства':x.source} · {x.players} · ≥5 мин {share(x.m5,x.players)} · 1-й день {share(x.d1,x.d1Eligible)}</p>):<p>Новых игроков пока нет.</p>}
+    <p><small>Ссылка для канала: ?startapp=src_название (латиница, цифры и _ до 20 знаков)</small></p>
     <h3>Бои</h3>
     {Object.keys(report.battles).length?Object.entries(report.battles).map(([mode,b])=><p key={mode}>{mode} · {b.count} · побед {share(b.wins,b.count)}</p>):<p>Боёв пока нет.</p>}
     <h3>Покупки</h3>

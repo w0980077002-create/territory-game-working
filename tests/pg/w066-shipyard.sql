@@ -4,7 +4,7 @@ declare
  owner_id uuid:=vvr.resolve_player('51001','Shipyard owner');
  buyer uuid:=vvr.resolve_player('51002','Buyer');
  stranger uuid:=vvr.resolve_player('51003','Stranger');
- ship uuid; refunded uuid; replay jsonb; level_no int; ver int; balance int;
+ ship uuid; refunded uuid; gem_order uuid; replay jsonb; level_no int; ver int; balance int;
 begin
  insert into vvr.admin_access(player_id,role) values(owner_id,'owner');
  insert into vvr.admin_credentials(player_id,login,password_hash,unlocked_until)
@@ -21,6 +21,13 @@ begin
  update vvr.network_features set enabled=true where name='stars_shop';
  assert public.vvr_shipyard_order(buyer,'scout')->>'status'='unavailable';
  assert public.vvr_stars_order(owner_id,'ship-scout')->>'status'='unknown_offer';
+ gem_order:=(public.vvr_stars_order(buyer,'gems-100')->>'order')::uuid;
+ assert public.vvr_shipyard_precheck(gem_order,'51002',50,'gem-query');
+ update vvr.network_features set enabled=false where name='stars_shop';
+ assert not public.vvr_shipyard_precheck(gem_order,'51002',50,'gem-query');
+ update vvr.network_features set enabled=true where name='stars_shop';
+ update vvr.stars_orders set created_at=clock_timestamp()-interval '16 minutes' where id=gem_order;
+ assert not public.vvr_shipyard_precheck(gem_order,'51002',50,'gem-query');
  update vvr.network_features set enabled=true where name='shipyard_stars';
  set local role service_role;
  replay:=public.vvr_shipyard_order(buyer,'warship');

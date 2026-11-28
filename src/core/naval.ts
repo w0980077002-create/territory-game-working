@@ -184,3 +184,10 @@ export function applyNaval(p: ShipWallet & {stage: number}, action: NavalAction,
   p.shipyard = next;
   return true;
 }
+
+/** Voyage time left in hours and minutes; under an hour, minutes only. */
+export function voyageLeft(ms: number) {
+  if (ms <= 0) return '';
+  const minutes = Math.ceil(ms / 60_000), hours = Math.floor(minutes / 60);
+  return 'осталось ' + (hours ? `${hours} ч ${String(minutes % 60).padStart(2, '0')} мин` : `${minutes} мин`);
+}

@@ -89,7 +89,7 @@ begin
  select o.* into order_row from vvr.stars_orders o join vvr.players p on p.id=o.player_id
   where o.id=p_order and o.status='pending' and p.telegram_id=p_telegram and o.stars=p_stars for update of o;
  if not found then return false; end if;
- if order_row.sku not like 'ship-%' then return true; end if;
+ if order_row.sku not like 'ship-%' then return public.vvr_stars_precheck(p_order,p_telegram,p_stars); end if;
  if p_stars<>250 or p_query is null or char_length(p_query) not between 1 and 128 then return false; end if;
  if exists(select from vvr.paid_hulls where order_id=p_order and state='pending' and checkout_id=p_query) then return true; end if;
  if not vvr.shipyard_sales_open(order_row.player_id) then return false; end if;

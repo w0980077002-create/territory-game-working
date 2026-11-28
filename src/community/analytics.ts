@@ -1,4 +1,4 @@
-import {setAnalyticsSink,track,type AnalyticsData,type AnalyticsKind} from '../core/analyticsBus';
+import {acquisitionSource,setAnalyticsSink,track,type AnalyticsData,type AnalyticsKind} from '../core/analyticsBus';
 import {useGame,SAVE_KEY} from '../core/store';
 
 type Pending={kind:AnalyticsKind;at:number;data:AnalyticsData};
@@ -23,7 +23,7 @@ export function createAnalytics(send:(events:object[])=>Promise<unknown>,now=()=
    errors.set(code,seen+1);
    data={code,...(typeof data.message==='string'&&data.message?{message:cleanErrorMessage(data.message)}:{})};
   }
-  for(const key of ['mode','sku','currency','version'])if(typeof data[key]==='string')data={...data,[key]:token(data[key] as string,key==='sku'?48:24)};
+  for(const key of ['mode','sku','currency','version','source'])if(typeof data[key]==='string')data={...data,[key]:token(data[key] as string,key==='sku'?48:24)};
   queue.push({kind,at:now(),data});
   if(queue.length>ANALYTICS_QUEUE)queue.splice(0,queue.length-ANALYTICS_QUEUE);
  };
@@ -42,8 +42,8 @@ export function createAnalytics(send:(events:object[])=>Promise<unknown>,now=()=
 }
 
 let started=false;
-/** Signed Telegram players only. Reports entry, progress, battles, purchases, client errors and active time. */
-export function startAnalytics(){
+/** Signed Telegram players only. Reports entry (with its acquisition source), progress, battles, purchases, client errors and active time. */
+export function startAnalytics(startParam?:string|null){
  if(started)return;
  started=true;
  const sender=createAnalytics(events=>import('./client').then(({community})=>community('track',{events})));
@@ -52,7 +52,7 @@ export function startAnalytics(){
  let first=false;
  try{first=!localStorage.getItem(firstKey);localStorage.setItem(firstKey,'1');}catch{/* private mode: counts as returning */}
  const p=useGame.getState().p;
- track('enter',{first:first&&p.stage===1&&p.kills===0,version,stage:p.stage});
+ track('enter',{first:first&&p.stage===1&&p.kills===0,version,stage:p.stage,source:acquisitionSource(startParam)});
  let stage=p.stage;
  useGame.subscribe(state=>{
   if(state.p.stage>stage){stage=state.p.stage;track('stage',{stage,level:state.p.level});}
