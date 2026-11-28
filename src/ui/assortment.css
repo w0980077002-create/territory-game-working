@@ -7,3 +7,7 @@
 [data-vvr-style="edition-north"] .harbor-scene { box-shadow:inset 0 0 0 2px #a8d9ee; }
 [data-vvr-style="edition-rome"] .harbor-scene { box-shadow:inset 0 0 0 2px #c96359; }
 [data-vvr-style="edition-flag"] .harbor-scene { box-shadow:inset 0 0 0 2px #e1b876; }
+.assortment { display:grid; gap:6px; margin-top:6px; min-width:0; }
+.assortment-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0; min-width:0; }
+.assortment-row > span, .assortment-row > select { min-width:0; flex:1 1 auto; overflow-wrap:anywhere; }
+.treasure-shop .assortment-row > .shop-buy { flex:0 0 auto; width:auto; min-width:0; min-height:44px; padding:0 12px; }
