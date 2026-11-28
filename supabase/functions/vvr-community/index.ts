@@ -1,6 +1,7 @@
 import {issueVvrSession,readVvrSession,verifyTelegramIdentity} from '../_shared/vvr-identity.ts';
 import {makeSecretReader} from '../_shared/w066-secrets.ts';
 import {handleStarsAction,handleWebhook} from '../_shared/stars.ts';
+import {handleTonAction} from '../_shared/ton.ts';
 
 const project=Deno.env.get('SUPABASE_URL');
 const roleKey=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -8,14 +9,17 @@ const readSecrets=makeSecretReader(project??'',roleKey??'',{
  sessionKey:Deno.env.get('VVR_SESSION_SECRET')??'',botToken:Deno.env.get('TELEGRAM_BOT_TOKEN')??'',
 });
 const origin=Deno.env.get('VVR_WEB_ORIGIN')??'https://w0980077002-create.github.io';
-const actions=new Set(['login','auction','trade','chat','post','hide','ranking','guild','guild_roster','guild_boss_claim','referrals','brotherhood_claim','brotherhood_admin','admin_unlock','admin_lock','admin_password','admin_find_player','admin_status','admin_apply','admin_analytics','track','stars_offers','stars_invoice','shipyard_invoice','shipyard_paid','premium_transfer','admin_finance','admin_bot','admin_stars_refund','ton_wallet','admin_treasury','premium_wallet','equip','unequip','enhance']);
+const actions=new Set(['login','auction','trade','chat','post','hide','ranking','guild','guild_roster','guild_boss_claim','referrals','brotherhood_claim','brotherhood_admin','admin_unlock','admin_lock','admin_password','admin_find_player','admin_status','admin_apply','admin_analytics','track','stars_offers','stars_invoice','premium_transfer','admin_finance','admin_bot','admin_stars_refund','ton_wallet','admin_treasury','ton_proof_payload','admin_crypto_sync','premium_wallet','equip','unequip','enhance']);
+actions.add('shipyard_invoice');
+actions.add('shipyard_paid');
 const sanctions=['chat_mute','trade_ban','network_ban'];
 const flagNames=['arena_ranked','arena_team','auction_trade','chat','world_boss','premium_shop','stars_shop'];
 const starsActions=new Set(['stars_offers','stars_invoice','shipyard_invoice','shipyard_paid','premium_transfer','admin_finance','admin_bot','admin_stars_refund','ton_wallet','admin_treasury']);
 const networkActions:Partial<Record<string,string>>={
- auction:'auction_trade',trade:'auction_trade',chat:'chat_view',post:'chat',hide:'chat',
+ auction:'auction_trade',trade:'auction_trade',market_workshop:'auction_trade',chat:'chat_view',post:'chat',hide:'chat',
  referrals:'brotherhood',brotherhood_claim:'brotherhood',
 };
+actions.add('market_workshop');
 const maxInput=16_384;
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -69,12 +73,23 @@ function valid(action:string,body:Record<string,unknown>){
   case 'admin_finance':return keys===0||keys===1&&Number.isSafeInteger(body.days)&&Number(body.days)>=1&&Number(body.days)<=3650;
   case 'admin_bot':return keys===0||keys===1&&body.connect===true;
   case 'admin_stars_refund':return keys===1&&isUuid(body.order);
-  case 'ton_wallet':return keys===1&&(body.action==='get'||body.action==='unlink')||keys===2&&body.action==='link'&&typeof body.address==='string'&&/^-?[0-9]:[0-9a-f]{64}$/.test(body.address);
+  case 'ton_wallet':return keys===1&&(body.action==='get'||body.action==='unlink')||keys===3&&body.action==='link'&&typeof body.address==='string'&&/^-?[0-9]:[0-9a-f]{64}$/.test(body.address)&&isRecord(body.proof);
+  case 'ton_proof_payload':case 'admin_crypto_sync':return keys===0;
   case 'admin_treasury':return keys===0;
   case 'track':return keys===1&&Array.isArray(body.events)&&body.events.length>=1&&body.events.length<=25;
   case 'admin_password':return keys===3&&text(body.oldPassword,72)&&text(body.login,32)&&text(body.password,72);
+  case 'market_workshop':
+   if(keys===0)return true;
+   if(!isUuid(body.operationId))return false;
+   if(body.kind==='choose')return keys===3&&typeof body.profession==='string'&&['smith','leatherworker','tailor','jeweler'].includes(body.profession);
+   if(body.kind==='gather')return keys===2;
+   return body.kind==='craft'&&keys===4&&isUuid(body.own)&&isUuid(body.partner);
   case 'trade':
    if(!isUuid(body.operationId))return false;
+   if(body.kind==='request')return keys===4&&typeof body.catalogId==='string'&&/^[-a-z0-9:]{1,48}$/.test(body.catalogId)
+    &&Number.isSafeInteger(body.price)&&Number(body.price)>=10&&Number(body.price)<=1_000_000_000;
+   if(body.kind==='withdraw')return keys===3&&isUuid(body.requestId);
+   if(body.kind==='fulfill')return keys===4&&isUuid(body.requestId)&&isUuid(body.itemId);
    return body.kind==='list'?keys===4&&isUuid(body.itemId)&&typeof body.price==='number'&&
     Number.isSafeInteger(body.price)&&body.price>=1&&body.price<=1_000_000_000:
     keys===3&&(body.kind==='buy'||body.kind==='cancel')&&isUuid(body.listingId);
@@ -289,6 +304,8 @@ Deno.serve(async request=>{
     :await rpc('vvr_admin_password',{p_actor:player,p_old:value.body.oldPassword,p_login:value.body.login,p_password:value.body.password});
    return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'admin_request_rejected'});
   }
+  // Wallet ownership proofs live apart from Stars: ton_wallet is answered here, not by stars.ts.
+  if(['ton_wallet','ton_proof_payload','admin_crypto_sync'].includes(value.action))return await handleTonAction(value.action,value.body,player,sessionKey,rpc,reply,rpcError);
   if(starsActions.has(value.action))return await handleStarsAction(value.action,value.body,player,botToken,sessionKey,project,rpc,reply,rpcError);
   if(value.action==='track'){
    const result=await rpc('vvr_track',{p_player:player,p_events:value.body.events});
@@ -331,6 +348,11 @@ Deno.serve(async request=>{
   if(value.action==='equip'||value.action==='unequip'){
    const result=await rpc('vvr_equipment',{p_player:player,p_action:value.action,p_item:value.body.item});
    return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'equipment_request_rejected'});
+  }
+  if(value.action==='market_workshop'){
+   const {operationId,...command}=value.body;
+   const result=await rpc('vvr_market_workshop',{p_player:player,p_operation:operationId??null,p_body:command});
+   return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'workshop_rejected'});
   }
   if(value.action==='auction'){
    const [market,equipment]=await Promise.all([
