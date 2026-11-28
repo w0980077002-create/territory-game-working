@@ -54,5 +54,24 @@ begin
     raise exception 'player read finance';
   exception when insufficient_privilege then null;
   end;
+  -- pre_checkout re-checks the sale: a second doubled invoice of a paid tier, an invoice older than
+  -- 15 minutes, a retired offer or closed sales are refused; Telegram then asks to reorder.
+  r:=public.vvr_stars_order(buyer,'gems-320');o1:=(r->>'order')::uuid;assert r->>'gems'='640',r::text;
+  r:=public.vvr_stars_order(buyer,'gems-320');o2:=(r->>'order')::uuid;assert r->>'gems'='640',r::text;
+  assert public.vvr_stars_precheck(o2,'40002',150);
+  assert public.vvr_stars_paid(o1,'40002',150,'charge-5')->>'gems'='640';
+  assert not public.vvr_stars_precheck(o2,'40002',150),'the first-purchase bonus is paid once';
+  o2:=(public.vvr_stars_order(buyer,'gems-320')->>'order')::uuid;
+  assert public.vvr_stars_precheck(o2,'40002',150);
+  reset role;update vvr.stars_orders set created_at=created_at-interval '16 minutes' where id=o2;set local role service_role;
+  assert not public.vvr_stars_precheck(o2,'40002',150),'stale invoice';
+  o2:=(public.vvr_stars_order(buyer,'gems-550')->>'order')::uuid;
+  reset role;update vvr.stars_offers set active=false where sku='gems-550';set local role service_role;
+  assert not public.vvr_stars_precheck(o2,'40002',250),'retired offer';
+  o2:=(public.vvr_stars_order(buyer,'gems-1150')->>'order')::uuid;
+  o1:=(public.vvr_stars_order(owner_id,'gems-1150')->>'order')::uuid;
+  reset role;update vvr.network_features set enabled=false where name='stars_shop';set local role service_role;
+  assert not public.vvr_stars_precheck(o2,'40002',500),'closed sales';
+  assert public.vvr_stars_precheck(o1,'40001',500),'admins can still test with sales closed';
 end $$;
 rollback;

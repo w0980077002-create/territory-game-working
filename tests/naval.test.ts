@@ -114,3 +114,11 @@ test('naval shop debits seals once per successful purchase and preserves old res
   assert.equal(p.shipyard.naval?.seals, 0);
   assert.ok(parseSave(JSON.stringify(p)));
 });
+
+test('voyage time left reads in hours and minutes, minutes only under an hour',async()=>{
+ const {voyageLeft}=await import('../src/core/naval');
+ assert.equal(voyageLeft(4*3_600_000),'осталось 4 ч 00 мин');
+ assert.equal(voyageLeft(3*3_600_000+12*60_000-1),'осталось 3 ч 12 мин');
+ assert.equal(voyageLeft(59*60_000),'осталось 59 мин');
+ assert.equal(voyageLeft(0),'');
+});
