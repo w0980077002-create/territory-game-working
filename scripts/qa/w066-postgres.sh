@@ -101,6 +101,7 @@ pg < tests/pg/w066-campaign-proof.sql
 pg < tests/pg/w066-brotherhood-ledger.sql
 pg < tests/pg/w066-brotherhood-solo.sql
 pg < tests/pg/w066-referrals.sql
+pg < tests/pg/w066-backed-red.sql
 pg <<'SQL'
 select vvr.resolve_player('79811','Proof race inviter') as inviter \gset
 select public.vvr_resolve_referred_player('79812','Proof race invitee',:'inviter') as invitee \gset
@@ -328,3 +329,25 @@ end;
 $$;
 SQL
 echo 'W066 Postgres: identity, grants, escrow race, moderation and ranking verified'
+
+# The scratch database tests concurrent holds, without providing any payout adapter.
+pg <<'SQL'
+select vvr.resolve_player('54092','Release test player') as player \gset
+select public.vvr_ton_wallet(:'player','link','0:'||repeat('a',64),true);
+update vvr.red_controls set enabled=true,withdrawals_enabled=true where id;
+insert into vvr.red_wallets(player_id,available) values(:'player',50000);
+SQL
+hold_red() {
+  pg -Atq -v operation="$1" <<'SQL'
+select id as player from vvr.players where telegram_id='54092' \gset
+set role service_role;
+select public.vvr_red_action(:'player',jsonb_build_object('kind','request','operation',:'operation',
+ 'units','50000'))->>'status';
+SQL
+}
+hold_red 54092000-0000-4000-8000-000000000001 > "$results/red-a" & first=$!
+hold_red 54092000-0000-4000-8000-000000000002 > "$results/red-b" & second=$!
+wait "$first"
+wait "$second"
+test "$(sort "$results/red-a" "$results/red-b")" = $'ok\nrequest_pending'
+echo 'W066 red ledger: one concurrent withdrawal hold'
