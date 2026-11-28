@@ -9,3 +9,13 @@ type Sink=(kind:AnalyticsKind,data:AnalyticsData)=>void;
 let sink:Sink|undefined;
 export function setAnalyticsSink(next?:Sink){sink=next}
 export function track(kind:AnalyticsKind,data:AnalyticsData){try{sink?.(kind,data)}catch{/* analytics never breaks play */}}
+
+/**
+ * Where a new player came from, by the Mini App start parameter: `src_<channel>` links for posts and
+ * partners, `ref_<id>` Brotherhood invites (counted as "referral" without the inviter), else "direct".
+ */
+export function acquisitionSource(startParam?:string|null){
+ const channel=/^src_([a-z0-9_]{1,20})$/.exec(startParam??'');
+ if(channel)return channel[1];
+ return /^ref_/.test(startParam??'')?'referral':'direct';
+}
