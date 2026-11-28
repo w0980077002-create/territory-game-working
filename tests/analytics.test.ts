@@ -1,3 +1,4 @@
+import {acquisitionSource} from '../src/core/analyticsBus';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createAnalytics,cleanErrorMessage,ANALYTICS_BATCH} from '../src/community/analytics';
@@ -25,4 +26,12 @@ test('client errors carry no addresses or ids and are capped per code',()=>{
  for(let i=0;i<8;i++)a.add('error',{code:'TypeError',message:'x '+i});
  assert.equal(a.queue.length,5);
  assert.deepEqual(a.queue[0].data,{code:'typeerror',message:'x 0'});
+});
+
+test('acquisition source keeps channel tags and hides inviters', () => {
+ assert.equal(acquisitionSource('src_tgads_nov'),'tgads_nov');
+ assert.equal(acquisitionSource('ref_0f8e5a2c-1111-4222-8333-444455556666'),'referral');
+ assert.equal(acquisitionSource('src_Bad-Tag'),'direct');
+ assert.equal(acquisitionSource('src_'+'x'.repeat(21)),'direct');
+ assert.equal(acquisitionSource(null),'direct');
 });

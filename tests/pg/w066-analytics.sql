@@ -17,7 +17,7 @@ begin
   set local role service_role;
   -- Valid events of every kind are stored; malformed fields drop the event, not the batch.
   report:=public.vvr_track(a,jsonb_build_array(
-   jsonb_build_object('kind','enter','session',s1,'ago',0,'first',true,'version','1.0.0','stage',1),
+   jsonb_build_object('kind','enter','session',s1,'ago',0,'first',true,'version','1.0.0','stage',1,'source','tgads_nov'),
    jsonb_build_object('kind','stage','session',s1,'ago',0,'stage',2,'level',3),
    jsonb_build_object('kind','battle','session',s1,'ago',0,'mode','campaign','win',true,'seconds',14,'stage',2),
    jsonb_build_object('kind','purchase','session',s1,'ago',0,'sku','arena-potion','currency','gold','price',120),
@@ -34,7 +34,7 @@ begin
     raise exception 'object accepted';
   exception when invalid_parameter_value then null;
   end;
-  perform public.vvr_track(b,jsonb_build_array(jsonb_build_object('kind','enter','session',s2,'ago',100,'first',true)));
+  perform public.vvr_track(b,jsonb_build_array(jsonb_build_object('kind','enter','session',s2,'ago',100,'first',true,'source','Bad Tag')));
 
   reset role;
   assert (select data->>'message' from vvr.analytics_events where kind='error')='x is undefined at #';
@@ -58,6 +58,9 @@ begin
   assert report->'battles'->'campaign'->>'wins'='1',report::text;
   assert report->'purchases'->0->>'sku'='arena-potion',report::text;
   assert report->'errors'->0->>'code'='type_error',report::text;
+  -- Acquisition: A came from a tagged post and returned on D1; B's malformed tag counts as direct.
+  assert jsonb_path_exists(report,'$.sources[*] ? (@.source=="tgads_nov" && @.players==1 && @.m5==1 && @.d1==1)'),report::text;
+  assert jsonb_path_exists(report,'$.sources[*] ? (@.source=="direct" && @.players==1 && @.d1Eligible==1 && @.d1==0)'),report::text;
   begin
     perform public.vvr_analytics_report(a,14);
     raise exception 'player read analytics';
