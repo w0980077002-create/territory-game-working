@@ -62,3 +62,5 @@ jobs:
         run: scripts/qa/live-pages.sh "${{ needs.deploy.outputs.page_url }}" built
       - name: Live W066 functions answer with the deployed contract
         run: scripts/qa/live-functions.sh
+      - name: Live Railway Arena answers and refuses unsigned calls
+        run: scripts/qa/live-arena.sh
