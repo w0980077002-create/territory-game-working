@@ -29,5 +29,8 @@ export function applyRedReceipt(p:Player,operation:string,sku:string,now=Date.no
  if(!offer)return false;
  grant(p,offer.reward,now);
  p.claimed.push(receipt(operation));
+ // A spend is retried only from the open dialog; keep the latest receipts.
+ const reds=p.claimed.filter(id=>id.startsWith('red:'));
+ if(reds.length>20){const drop=new Set(reds.slice(0,reds.length-20));p.claimed=p.claimed.filter(id=>!drop.has(id));}
  return true;
 }

@@ -21,5 +21,8 @@ export function applyAdReceipts(p:Player,receipts:readonly AdReceipt[],now=Date.
   p.claimed.push(receipt(r.attempt));
   given.push(rewardText(reward));
  }
+  // The server lists at most 21 confirmations (7 days × 3); older ad receipts are no longer needed.
+ const ads=p.claimed.filter(id=>id.startsWith('ad:'));
+ if(ads.length>40){const drop=new Set(ads.slice(0,ads.length-40));p.claimed=p.claimed.filter(id=>!drop.has(id));}
  return given;
 }
