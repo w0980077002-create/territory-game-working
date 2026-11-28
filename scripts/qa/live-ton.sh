@@ -11,6 +11,7 @@ transfers=$(get "jetton/transfers?jetton_master=$usdt&direction=out&limit=1&sort
 if [[ "${DISCOVER:-}" == 1 ]];then
  echo "== masters";echo "$masters" | head -c 3000;echo
  echo "== transfers";echo "$transfers" | head -c 4000;echo
+ echo "== commented transfer";get "jetton/transfers?jetton_master=$usdt&limit=100&sort=desc" | jq -c '[.jetton_transfers[]|select(.decoded_forward_payload!=null)][0]|{forward_payload,decoded_forward_payload,query_id,trace_id}'
 fi
 check(){ # name jq-expression input
  if jq -e "$2" >/dev/null 2>&1 <<<"$3";then echo "| $1 | ok |";else echo "| $1 | FAILED |";failed=1;fi
