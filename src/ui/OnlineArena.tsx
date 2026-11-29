@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {classNames} from '../data/catalog';
+import {art,classNames,heroArt} from '../data/catalog';
 import {rewardLocalArenaDuel,useGame} from '../core/store';
 import type {Player} from '../core/types';
 import {ArenaRequestError,login,request,saveSession,sessionRequest,signedArena,tokenFromSession} from '../arena/client';
@@ -286,12 +286,18 @@ export function OnlineArena({player}:{player:Player}){
   });
  }
  if(searching)return <section className="vvr-arena" aria-label="Арена">
-  <div className="vvr-arena-search">
-   <span className="vvr-search-spinner" aria-hidden="true"/>
-   <strong>Поиск · {arenaModes[searching.mode].size} · {left(searching.deadline,now)} с</strong>
-   <small>Уровень {player.level} · соперники в пределах ±7</small>
+  <div className="vvr-arena-search" style={{'--mode-art':`url(${art('arena/'+arenaModes[searching.mode].art)})`} as React.CSSProperties}>
+   <div className="vvr-search-versus">
+    <figure className="is-you"><img src={art(heroArt[player.heroClass])} alt=""/><figcaption>Вы · ур. {player.level}</figcaption></figure>
+    <div className="vvr-search-clock" style={{'--left':Math.max(0,Math.min(1,(searching.deadline-now)/MATCH_WAIT_MS))} as React.CSSProperties}>
+     <b>VS</b><small>{left(searching.deadline,now)} с</small>
+    </div>
+    <figure className="is-foe"><span aria-hidden="true">?</span><figcaption>Соперник</figcaption></figure>
+   </div>
+   <strong>Поиск · {arenaModes[searching.mode].title} {arenaModes[searching.mode].size}</strong>
+   <small>Соперники вашего уровня ±7 · если живых нет, бой начнётся с ботами</small>
    <p>Участники · {searching.names.length}/{capacities[searching.mode]}</p>
-   <ul>{searching.names.map((name,i)=><li key={i}>{name}</li>)}</ul>
+   {searching.names.length>1&&<ul className="vvr-search-names">{searching.names.map((name,i)=><li key={i}>{name}</li>)}</ul>}
    {searching.control?<button type="button" className="action secondary" disabled={busy} onClick={()=>{
     if(networkSearch)control('cancel',searching);else {setSearch(undefined);setMode(undefined)}
    }}>Отменить поиск</button>:<button type="button" className="action" disabled={busy} onClick={()=>control('resume',searching)}>Продолжить в этой вкладке</button>}
