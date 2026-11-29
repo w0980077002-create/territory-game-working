@@ -1,6 +1,8 @@
 import {useCallback,useEffect,useState} from 'react';
 import {community} from '../community/client';
 import {claimAdRewards,loadAdSdk} from '../community/ads';
+import {claimVipGift,vipGiftReady,VIP_GIFT} from '../core/vip';
+import {rewardText} from '../saga/rewards';
 import {useGame} from '../core/store';
 import {tg} from '../core/telegram';
 import {Icon} from './Icon';
@@ -10,9 +12,9 @@ type Offer = {sku:string;title:string;stars:number};
 type State = {open:boolean;adsReady:boolean;adTokens:number;owned:string[];vipUntil:string|null;
   season:null|{title:string;endsAt:string;freeGoal:boolean;pass:boolean};offers:Offer[]};
 const description:Record<string,string> = {
-  'edition-north':'Ледяная рамка героя и синий флаг гавани',
-  'edition-rome':'Римская рамка героя и алый флаг гавани',
-  'edition-vip':'Планировщик рейсов на 30 дней, без автозапуска и боевых бонусов',
+  'edition-north':'Ледяная тема: рамка героя, знамя силы, окна и гавань в северных цветах',
+  'edition-rome':'Имперская тема: пурпур и золото на рамке героя, знамени силы, окнах и гавани',
+  'edition-vip':'30 дней: каждый день печать призыва, 2 заряда Рога и 300 золота, планировщик рейсов. Без боевых бонусов',
   'edition-pass':'Сезонная рамка за подтверждённое участие',
   'edition-flag':'Морской флаг для гавани',
 };
@@ -24,6 +26,7 @@ export function AssortmentPanel() {
   const [style,setStyle] = useState('');
   const [shipOpen,setShipOpen] = useState(false);
   const fleet = useGame(s=>s.p.shipyard?.ships);
+  const vipReady = useGame(s=>vipGiftReady(s.p,state?.vipUntil));
   const load = useCallback(async (signal?:AbortSignal) => {
     const next=await community<State>('assortment',{},signal??AbortSignal.timeout(8000));
     setState(next);
@@ -109,8 +112,9 @@ export function AssortmentPanel() {
         {state.offers.find(offer=>offer.sku===id)?.title??(id==='season-free'?'Знак сезона':'Бронзовая рамка')}
       </option>)}
     </select></label>}
-    {state.vipUntil&&<p className="assortment-row">VIP до {new Date(state.vipUntil).toLocaleDateString('ru')} · {fleet?.filter(ship=>ship.voyage).length??0} в рейсе
-      <button type="button" className="shop-buy" onClick={()=>useGame.getState().open('shipyard')}>Верфь</button></p>}
+    {state.vipUntil&&<p className="assortment-row"><span>VIP до {new Date(state.vipUntil).toLocaleDateString('ru')} · {fleet?.filter(ship=>ship.voyage).length??0} в рейсе</span>
+      {vipReady?<button type="button" className="shop-buy" onClick={()=>{if(useGame.getState().mutate(p=>{claimVipGift(p,state.vipUntil)}))setMessage('VIP-дар: '+rewardText(VIP_GIFT))}}>Дар</button>
+        :<button type="button" className="shop-buy" onClick={()=>useGame.getState().open('shipyard')}>Верфь</button>}</p>}
     {state.season&&<p className="hint">{state.season.title} · до {new Date(state.season.endsAt).toLocaleDateString('ru')} · {state.season.freeGoal
       ? 'бесплатный знак открыт' : 'знак сезона — за бой на Арене или с мировым боссом'}</p>}
     {state.adsReady&&<p className="assortment-row"><span>Реклама по желанию · до 3 в сутки</span>
