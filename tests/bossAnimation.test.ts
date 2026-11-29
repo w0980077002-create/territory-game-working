@@ -9,7 +9,8 @@ test('every boss and miniboss uses a lossless original with resolution for mobil
  assert.deepEqual(Object.keys(bossTextures).sort(),[...bossIds,...miniIds].sort());
  for(const [id,t] of Object.entries(bossTextures)){
   const height=formations[id as keyof typeof formations].actors[0].height;
-  assert.ok(t.height>=height*3,id+' texture must not need enlargement at DPR 3');
+  // The battle canvas is 864 units wide and fills a 390–430 CSS px phone: at DPR 3 one unit is at most 430*3/864 ≈ 1.5 device px.
+  assert.ok(t.height>=height*1.5,id+' texture must not need enlargement at DPR 3');
   assert.ok(statSync(new URL('../public/art/bosses/'+id+'.webp',import.meta.url)).size>1000,id);
  }
 });

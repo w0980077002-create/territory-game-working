@@ -11,6 +11,8 @@ big=['capybara_bruiser','senior_driller','moss_eater','spider_queen','fungal_kin
 heroes=['winged_helmet_warrior','whitebeard_mage','strongman_boulder']
 preferred=dict(zip(normal,[162,174,158,172,168,174,163,142]))
 preferred.update(dict(zip(big,[228,216,246,247,238,252,230])))
+# Mini-bosses try a larger stature first (+45 %) and keep whichever safe layout is tallest.
+larger=dict(zip(big,[330,313,357,358,345,365,333]))
 preferred.update(dict(zip(heroes,[202,192,210])))
 UI=[(0,110,120,826),(748,110,864,516),(737,731,864,866),(0,846,864,1536)]
 # UI margin protects outlines and camera shake, as well as actual opaque pixels.
@@ -66,16 +68,18 @@ def bar_clear(name,height,x,y,other):
 out={}
 for name in normal+big+heroes:
  boss=name in big or name in heroes
- target=preferred[name]
- choices=[]
- for factor in np.arange(1.0,.49,-.025):
-  h=round(target*factor,2)
-  for y in [810,724]:
-   for x in [620,630,640,610,600,590,580,570,560,550,540,530,520]:
-    if safe(name,h,x,y,boss):choices.append({'x':x,'y':y,'height':h,'flip':name in heroes})
-  if choices:break
- assert choices,('no solo layout',name)
- out[name]={'actors':[choices[0]],'boss':boss}
+ best=None
+ for target in [preferred[name]]+([larger[name]] if name in larger else []):
+  choices=[]
+  for factor in np.arange(1.0,.49,-.025):
+   h=round(target*factor,2)
+   for y in [810,724]:
+    for x in [620,630,640,610,600,590,580,570,560,550,540,530,520]:
+     if safe(name,h,x,y,boss):choices.append({'x':x,'y':y,'height':h,'flip':name in heroes})
+   if choices:break
+  assert choices,('no solo layout',name)
+  if best is None or choices[0]['height']>best['height']:best=choices[0]
+ out[name]={'actors':[best],'boss':boss}
 for first in normal:
  for second in normal:
   best=None
