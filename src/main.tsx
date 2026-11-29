@@ -15,6 +15,8 @@ import './ui/pveSideSize.css';
 import {useGame,isolatedProfile} from './core/store';
 import {battle} from './game/Battle';
 import {startCollectionTracking} from './ui/collectionTracking';
+import {startAudioCues} from './game/audioCues';
+import {audio} from './game/AudioDirector';
 import {startNavStack} from './ui/navStack';
 import {startTranslation} from './i18n';
 import {communityEnabled,readReferrals} from './community/client';
@@ -23,7 +25,7 @@ import {tg} from './core/telegram';
 import {startWaveProof} from './community/waveProof';
 import {startCampaignProof} from './community/campaignProof';
 // Test hook for isolated ?hero= profiles only: lets automated checks jump to late chapters.
-if(isolatedProfile)Object.assign(window,{__lootborn:{useGame,get battle(){return battle}}});
+if(isolatedProfile)Object.assign(window,{__lootborn:{useGame,audio,get battle(){return battle}}});
 createRoot(document.getElementById('root')!).render(<App/>);
 // Register Telegram arrivals before opening any online panel, including a referral launch.
 if(communityEnabled&&telegramProfile){
@@ -53,5 +55,6 @@ if(communityEnabled&&telegramProfile){
  loadReferral();
 }
 startCollectionTracking();
+startAudioCues();
 startNavStack();
 void startTranslation();
