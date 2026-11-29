@@ -107,9 +107,9 @@ const inventoryCapacity=balance.loot_test_settings.starter_inventory_capacity;
 /** The warehouse holds what the backpack cannot; beyond this, plain new gear is dismantled at once so the save stays
  * within Telegram's cloud limit (about 760 stored items stopped progress). Items already stored are never touched. */
 export const STORAGE_CAPACITY=300;
-/** Gear worth a player's look is always stored: sets, perks, named items, mythic and above, wings, the active trophy and upgrades. */
+/** Gear worth a player's look is always stored: sets, perks, named items, mythic and above, wings and upgrades. */
 const keepsake=(p:Player,item:Item)=>!!item.set||!!item.perk||!!item.uniqueId||!!uniqueOf(item)||item.rarity>=6||item.slot==='wings'||
- p.rewardOffer?.itemId===item.id||compareItem(item,p)>0||!!salvageRestriction(p,item);
+ compareItem(item,p)>0||!!salvageRestriction(p,item);
 const protectedOrigin=/босс|трофей|награда|покупка|boss|trophy|reward|shop/i;
 export function salvageProtection(p:Player,item:Item):string|undefined{
  if(item.slot==='wings')return 'крылья';
@@ -447,7 +447,12 @@ export const useGame=create<Store>((set,get)=>{
    g.notice(`Получено ${items.length} · осталось на хранении ${(get().p.pendingLoot??[]).length}`);
    return items.length;
   },
- keepReward:()=>{if(get().p.rewardOffer&&!get().p.rewardOffer!.resolved)get().mutate(p=>{p.rewardOffer!.resolved=true})},
+ keepReward:()=>{if(get().p.rewardOffer&&!get().p.rewardOffer!.resolved)get().mutate(p=>{
+  p.rewardOffer!.resolved=true;
+  // Kept automatically after every boss: with a full warehouse a plain trophy becomes gold and XP instead of piling up.
+  const id=p.rewardOffer!.itemId,stored=p.pendingLoot??[],item=stored.find(i=>i.id===id);
+  if(item&&stored.length>STORAGE_CAPACITY&&!keepsake(p,item)){p.pendingLoot=stored.filter(i=>i.id!==id);salvageReward(p,item)}
+ })},
  configure:settings=>{
   if(!writable())return;
   const g=get(),changes={
