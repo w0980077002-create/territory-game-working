@@ -54,3 +54,4 @@ test('past the hard cap even set, mythic and perk drops are dismantled; named ge
  addLoot(p,{...makeItem('wings',1,2),id:'wing-again'},true);
  assert.equal(p.pendingLoot.length,451,'a repeat copy of the same wings becomes gold');
 });
+
