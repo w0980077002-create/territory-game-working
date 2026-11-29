@@ -108,8 +108,17 @@ const inventoryCapacity=balance.loot_test_settings.starter_inventory_capacity;
  * within Telegram's cloud limit (about 760 stored items stopped progress). Items already stored are never touched. */
 export const STORAGE_CAPACITY=300;
 /** Gear worth a player's look is always stored: sets, perks, named items, mythic and above, wings and upgrades. */
-const keepsake=(p:Player,item:Item)=>!!item.set||!!item.perk||!!item.uniqueId||!!uniqueOf(item)||item.rarity>=6||item.slot==='wings'||
- compareItem(item,p)>0||!!salvageRestriction(p,item);
+const STORAGE_HARD_CAP=450;
+const keepsake=(p:Player,item:Item)=>{
+ const named=!!item.uniqueId||!!uniqueOf(item)||item.slot==='wings'||!!salvageRestriction(p,item);
+ // Past the hard cap only named gear and wings are stored, and only a first copy (repeat drops become gold).
+ if((p.pendingLoot?.length??0)>=STORAGE_HARD_CAP){
+  if(salvageRestriction(p,item))return true;
+  const key=(i:Item)=>uniqueOf(i)?.name??(i.slot==='wings'?'wings:'+i.name:undefined),own=key(item);
+  return named&&!!own&&![...p.inventory,...(p.pendingLoot??[]),...Object.values(p.equipment)].some(o=>!!o&&o.id!==item.id&&key(o)===own);
+ }
+ return named||!!item.perk||!!item.set||item.rarity>=6||compareItem(item,p)>0;
+};
 const protectedOrigin=/босс|трофей|награда|покупка|boss|trophy|reward|shop/i;
 export function salvageProtection(p:Player,item:Item):string|undefined{
  if(item.slot==='wings')return 'крылья';

@@ -39,3 +39,18 @@ test('a plain boss trophy kept with a full warehouse is dismantled; a valuable o
  useGame.setState({p:after,recoveryRequired:false,storageError:false});useGame.getState().keepReward();
  assert.ok(useGame.getState().p.pendingLoot?.some(i=>i.id==='set-trophy'));
 });
+
+test('past the hard cap even set, mythic and perk drops are dismantled; named gear and wings stay', () => {
+ const p=freshPlayer();
+ p.inventory=Array.from({length:balance.loot_test_settings.starter_inventory_capacity},(_,n)=>({...makeItem('weapon',1,1),id:'b'+n}));
+ p.pendingLoot=Array.from({length:450},(_,n)=>({...makeItem('weapon',1,1),id:'s'+n}));
+ addLoot(p,{...makeItem('ring1',1,6),id:'mythic'},true);
+ addLoot(p,{...makeItem('ring1',1,2),id:'set',set:'stone'},true);
+ assert.equal(p.pendingLoot.length,450);
+ addLoot(p,{...makeItem('ring1',1,2),id:'perk',perk:'echo'},true);
+ assert.equal(p.pendingLoot.length,450);
+ addLoot(p,{...makeItem('wings',1,2),id:'wing'},true);
+ assert.equal(p.pendingLoot.length,451);
+ addLoot(p,{...makeItem('wings',1,2),id:'wing-again'},true);
+ assert.equal(p.pendingLoot.length,451,'a repeat copy of the same wings becomes gold');
+});
