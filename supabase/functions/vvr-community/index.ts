@@ -21,6 +21,8 @@ const networkActions:Partial<Record<string,string>>={
  referrals:'brotherhood',brotherhood_claim:'brotherhood',
 };
 actions.add('market_workshop');
+actions.add('reminders');
+actions.add('remind');
 const maxInput=16_384;
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -65,6 +67,9 @@ function valid(action:string,body:Record<string,unknown>){
   case 'admin_analytics':return keys===0||keys===1&&Number.isSafeInteger(body.days)&&Number(body.days)>=1&&Number(body.days)<=90;
   case 'assortment':case 'rewarded_ad':case 'rewarded_claims':return keys===0;
   case 'assortment_invoice':return keys===1&&typeof body.sku==='string'&&/^edition-[a-z]{3,8}$/.test(body.sku);
+  case 'reminders':return keys===1&&typeof body.enabled==='boolean';
+  case 'remind':return keys===2&&(body.kind==='ships'||body.kind==='horn')&&typeof body.at==='string'&&
+   /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(body.at)&&Number.isFinite(Date.parse(body.at));
   case 'stars_offers':return keys===0;
   case 'stars_invoice':return keys===1&&typeof body.sku==='string'&&/^[a-z0-9-]{1,32}$/.test(body.sku);
   case 'shipyard_invoice':return keys===1&&typeof body.hull==='string'&&['scout','merchant','warship','dragon','odin'].includes(body.hull);
@@ -327,6 +332,11 @@ Deno.serve(async request=>{
     zone:Deno.env.get('VVR_REWARDED_AD_ZONE'),secret:Deno.env.get('VVR_REWARDED_AD_SECRET')});
   }
   if(starsActions.has(value.action))return await handleStarsAction(value.action,value.body,player,botToken,sessionKey,project,rpc,reply,rpcError);
+  if(value.action==='reminders'||value.action==='remind'){
+   const result=value.action==='reminders'?await rpc('vvr_reminder_opt',{p_player:player,p_enabled:value.body.enabled})
+    :await rpc('vvr_reminder_schedule',{p_player:player,p_kind:value.body.kind,p_at:value.body.at});
+   return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'reminder_rejected'});
+  }
   if(value.action==='track'){
    const result=await rpc('vvr_track',{p_player:player,p_events:value.body.events});
    return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'track_rejected'});

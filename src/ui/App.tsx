@@ -1,5 +1,6 @@
 import {NavalPanel} from './NavalPanel';
 import {RedLedgerPanel} from './RedLedgerPanel';
+import {RemindersToggle} from './RemindersToggle';
 import {forgeLevel,forgeMasteryBonus} from '../core/forge';
 import {GameTabs} from './CompactGame';
 import {LairPanel} from './LairPanel';
@@ -480,6 +481,7 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
  {panel==='menu'&&<>
   <section className="menu-settings" aria-label="Настройки">
    <Action kind="secondary" onClick={toggleSound}>Звук: {p.sound?'ВКЛ':'ВЫКЛ'}</Action>
+   {Community&&<RemindersToggle/>}
    <Action kind="secondary" onClick={()=>g.mutate(p=>{p.volume=((p.volume??2)%3+1) as 1|2|3})}>Громкость: {['тихо','средне','громко'][(p.volume??2)-1]}</Action>
    <Action kind="secondary" onClick={()=>setLang(lang==='en'?'ru':'en')}>{lang==='en'?'Language: English':'Язык: Русский'}</Action>
    <Action kind="secondary" onClick={()=>g.mutate(p=>{p.reducedMotion=!(p.reducedMotion??window.matchMedia('(prefers-reduced-motion: reduce)').matches)})}>Уменьшение движения: {(p.reducedMotion??window.matchMedia('(prefers-reduced-motion: reduce)').matches)?'ВКЛ':'ВЫКЛ'}</Action>
