@@ -1,7 +1,7 @@
 import {CompactFilter} from './CompactFilter';
 import {useEffect,useState} from 'react';
 import type {CSSProperties} from 'react';
-import {useGame} from '../core/store';
+import {STORAGE_CAPACITY,useGame} from '../core/store';
 import {slots,slotNames,rarityNames,rarityColors} from '../data/catalog';
 import type {Slot} from '../core/types';
 import type {LootFilter} from '../core/loot';
@@ -89,6 +89,7 @@ export function Backpack({tab,setTab,view,setView,scrollMemory}:{
    </CardDialog>}
   </div>:<>
   {full&&!storage&&<p className="pack-full">Рюкзак полон · новая добыча идёт на склад</p>}
+  {storage&&stored>=STORAGE_CAPACITY&&<p className="pack-full">Склад полон ({STORAGE_CAPACITY}) · обычные новые вещи сразу распыляются в золото, ценные сохраняются</p>}
   <div className="pack-filters">
    <CompactFilter label="Тип предмета" value={slot??''} onChange={value=>setView({...view,slot:(value||undefined) as Slot|undefined})} options={[{value:'',label:'Все типы'},...slots.map(s=>({value:s,label:slotNames[s]}))]}/>
    <CompactFilter label="Фильтр качества" value={filter} onChange={value=>setView({...view,filter:value as LootFilter})} options={[{value:'all',label:'Качество'},{value:'better',label:'Сильнее'},{value:'rare',label:'Редкие'},{value:'unique',label:'Именные / сеты'}]}/>

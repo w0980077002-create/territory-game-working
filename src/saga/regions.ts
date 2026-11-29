@@ -116,8 +116,19 @@ export function growth(stage:number,kind:'hp'|'atk'){
  const last=table.at(-1)!,ratio=(last/table[table.length-11])**.1;
  if(s<=lastCalibratedStage)return last*ratio**(s-table.length);
  const rate=Math.log(ratio),anchor=last*ratio**(lastCalibratedStage-table.length);
- return anchor*(1+legendSoftening*Math.log1p(rate*(s-lastCalibratedStage)/legendSoftening));
+ const tail=anchor*(1+legendSoftening*Math.log1p(rate*(s-lastCalibratedStage)/legendSoftening));
+ return kind==='hp'?tail*legendToughness(s):tail;
 }
+/** Year model, 29.11: past the calibrated stages the hero kept growing while the tail flattened, so from about
+ * stage 120 every boss fell in ~2.6 s without touching the hero. Enemy health ramps up to this factor over
+ * LEGEND_RAMP stages after the calibration, restoring fights like those of stages 70–80, then keeps pace. */
+export const LEGEND_HP=4,LEGEND_RAMP=60,LEGEND_RATE=.0022,LEGEND_CAP=5000;
+export const legendToughness=(s:number)=>{
+ if(s<=lastCalibratedStage)return 1;
+ const ramp=1+(LEGEND_HP-1)*Math.min(1,(s-lastCalibratedStage)/LEGEND_RAMP);
+ // After the ramp the hero still outgrows the tail by ~0.4 % a stage (×4 over 360 stages in the model): keep pace.
+ return Math.min(LEGEND_CAP,ramp*Math.exp(LEGEND_RATE*Math.max(0,s-lastCalibratedStage-LEGEND_RAMP)));
+};
 export const stageGold=(stage:number,boss:boolean,latePercent=economyStageOne.lateCampaignGoldPercent)=>{
  const s=numericStage(stage),base=boss?balance.test_rewards.boss_win_gold_base:balance.test_rewards.regular_win_gold_base;
  return Math.min(Number.MAX_SAFE_INTEGER,Math.round(base*1.14**(Math.min(s,curve.gold_soft_cap_stage)-1)*(1+Math.max(0,s-curve.gold_soft_cap_stage)*curve.gold_linear_after_cap*latePercent/100)));
