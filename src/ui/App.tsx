@@ -445,6 +445,7 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
  </div>}
  {panel==='shipyard'&&<>
   <HarborScene view="shipyard" ships={fleet.ships} selectedShipId={currentShip.id} onChooseShip={setSelectedShipId}/>
+  <section className="naval-panel" aria-label="Драккары старого флота"><div className="naval-card"><h4>Драккары · игровые красные</h4>
   <div className="harbor-economy"><strong className="content-with-icon"><Icon name="red-diamond"/>{fmt(p.redDiamonds??0)} игровых красных</strong><span>Добыча: {shipRate(fleet)}/час · запас: {shipCapacity(fleet)}</span></div>
   <details className="saga-disclosure"><summary>На кораблях · {(Math.floor(fleet.stored*100)/100).toFixed(2)}</summary><p>Драккары старого флота добывают игровые красные алмазы и вне игры: только для обмена на печати, без вывода. Запас рассчитан на 12 часов.</p></details>
   {shipLimit?<p className="hint">Достигнут лимит алмазов. Обменяйте часть запаса у корабельщика.</p>:<CollectionStatus title="Следующий алмаз" waitMs={shipWait} progress={shipProgress} readyText={`К сбору · ${claimable} красных алмазов`}/>}
@@ -452,6 +453,7 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
   <Row icon="red-diamond" title="Обмен у корабельщика" detail={`${SHIP_RULES.sealPrice} красных алмазов → 1 печать призыва для спутников`}>
     <Action disabled={(p.redDiamonds??0)<SHIP_RULES.sealPrice} onClick={()=>g.shipAction('trade')}>{(p.redDiamonds??0)<SHIP_RULES.sealPrice?`Нужно ${SHIP_RULES.sealPrice} алмазов`:`Обменять · ${SHIP_RULES.sealPrice} алмазов`}</Action>
   </Row>
+  </div></section>
   <RedLedgerPanel ships={fleet.ships}/>
   <NavalPanel fleet={fleet} ship={currentShip} now={shipClock}/>
  </>}
