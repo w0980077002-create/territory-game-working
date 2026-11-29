@@ -134,9 +134,13 @@ async function verifyManualCry(page) {
  const cry = page.getByRole('button', {name:'Клич Одина',exact:true});
  await cry.waitFor();
  const box = await cry.boundingBox();
- assert.ok(box && box.width >= 44 && box.height >= 44, 'manual cry is a reachable touch control at 320px');
+ // The button is drawn small; its transparent ::after keeps a touch area of at least 44 CSS px.
+ const reach = await cry.evaluate(el => {const r = el.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+  return [[0,-22],[0,21],[-22,0],[21,0]].every(([dx,dy]) => el.contains(document.elementFromPoint(cx + dx, cy + dy)));});
+ assert.ok(box && reach, 'manual cry is a reachable touch control at 320px');
  const status = await page.locator('.battle-status').boundingBox();
- assert.ok(status && box.y + box.height < status.y, 'manual cry leaves the battle status button fully accessible');
+ assert.ok(status && box.x >= status.x + status.width && Math.abs((box.y + box.height / 2) - (status.y + status.height / 2)) < 6,
+  'manual cry sits beside the battle status in one row');
  await page.screenshot({path:`${output}/honor-fight-320.png`});
  await cry.tap();
  await page.waitForFunction(() => window.__lootborn.battle.buff > 0 && window.__lootborn.battle.cooldowns[1] > 0);

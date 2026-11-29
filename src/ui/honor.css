@@ -11,29 +11,36 @@
   box-shadow: 0 0 9px #ffd563;
 }
 
-.game .combat-controls .battle-cry {
-  right: 154px;
-  top: -223px;
-  width: 124px;
-  height: 124px;
+/* One compact row above the health bar: the status plate sized to its text and Odin's Call beside it. */
+.game .battle-row { position: absolute; z-index: 4; top: 849px; left: 140px; right: 150px; display: flex; justify-content: center; align-items: center; gap: 24px; pointer-events: none; }
+.game .battle-row > * { pointer-events: auto; }
+.game .battle-row .battle-status { position: static; flex: 0 1 auto; min-width: 150px; max-width: 100%; min-height: 0; padding: 6px 18px; font-size: 21px; line-height: 1.15;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.game .battle-row .battle-status.is-running { max-width: 300px; }
+.game .battle-cry {
+  position: relative;
+  flex: 0 0 auto;
+  width: 62px;
+  height: 62px;
+  top: auto; right: auto; left: auto;
   align-content: center;
-  gap: 2px;
-  border: 6px solid #bc945d;
+  gap: 0;
+  border: 4px solid #bc945d;
   background: radial-gradient(ellipse at 50% 25%, #83603c, #211c24 72%);
   color: #ffe7b5;
   text-shadow: 0 2px 3px #080b0d;
 }
-.game .combat-controls .battle-cry .icon { width: 66px; height: 58px; opacity: 1; filter: drop-shadow(0 4px 3px #000a); }
-.game .combat-controls .battle-cry b { font-size: 23px; line-height: 1; }
+.game .battle-cry .icon { width: 36px; height: 32px; opacity: 1; filter: drop-shadow(0 2px 2px #000a); }
+.game .battle-cry b { font-size: 15px; line-height: 1; }
 /* Cooldown: the frame stays golden, a dark sweep shows the time left, the number stays readable. */
-.game .combat-controls .battle-cry { overflow: hidden; }
-.game .combat-controls .battle-cry::before { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+.game .battle-cry::after { content: ''; position: absolute; inset: -32px; border-radius: 50%; } /* touch area stays ≥44 CSS px at 320 */
+.game .battle-cry::before { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
   background: conic-gradient(#0b0d14d0 calc(var(--cd, 0) * 360deg), #0000 0); }
-.game .combat-controls .battle-cry .icon, .game .combat-controls .battle-cry b { position: relative; z-index: 1; }
-.game .combat-controls .battle-cry:disabled { border-color: #a88654; background: radial-gradient(ellipse at 50% 25%, #6e5236, #1e1a22 72%); opacity: 1; filter: none; }
-.game .combat-controls .battle-cry:disabled .icon { opacity: .9; filter: saturate(.7) drop-shadow(0 4px 3px #000a); }
-.game .combat-controls .battle-cry:disabled b { font-size: 34px; color: #fff; text-shadow: 0 0 6px #000, 0 2px 3px #000; }
-.game .combat-controls .battle-cry:not(:disabled) { animation: cry-ready 1.4s ease-in-out infinite; }
+.game .battle-cry .icon, .game .battle-cry b { position: relative; z-index: 1; }
+.game .battle-cry:disabled { border-color: #a88654; background: radial-gradient(ellipse at 50% 25%, #6e5236, #1e1a22 72%); opacity: 1; filter: none; }
+.game .battle-cry:disabled .icon { opacity: .9; filter: saturate(.7) drop-shadow(0 4px 3px #000a); }
+.game .battle-cry:disabled b { font-size: 24px; color: #fff; text-shadow: 0 0 6px #000, 0 2px 3px #000; }
+.game .battle-cry:not(:disabled) { animation: cry-ready 1.4s ease-in-out infinite; }
 @keyframes cry-ready { 50% { box-shadow: 0 0 0 4px #18212d, 0 0 26px 6px #ffcf6a, inset 0 0 0 4px #ffc3a77a; } }
 
 .saga-modal[data-panel="honor"] .modal-body {

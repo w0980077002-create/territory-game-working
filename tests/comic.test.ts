@@ -1,5 +1,10 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {ComicFeedback,comicWords} from '../src/game/ComicFeedback';import {intersects,type Rect} from '../src/game/actorGeometry';
+import {ComicFeedback,comicWords,COMIC_CHANCE,COMIC_COOLDOWN} from '../src/game/ComicFeedback';import {intersects,type Rect} from '../src/game/actorGeometry';
 test('comic impacts last 400ms in real time and never stack or repeat within a deck',()=>{const c=new ComicFeedback(),seen=new Set();for(let n=0;n<4;n++){assert.ok(c.emit(600,670,[]));seen.add(c.active!.word);assert.equal(c.emit(600,670,[]),false);for(let f=0;f<23;f++)c.step(1/60);assert.ok(c.active);c.step(1/60);assert.equal(c.active,null)}assert.deepEqual(seen,new Set(comicWords));});
 test('comic placement avoids body silhouettes, HP and fixed HUD; suppressed when no space exists',()=>{const c=new ComicFeedback(),obstacles:Rect[]=[[0,0,864,440],[500,550,750,840],[0,846,864,1536]];assert.ok(c.emit(650,690,obstacles));const p=c.active!,box:Rect=[p.x-106,p.y-56,p.x+106,p.y+56];assert.ok(obstacles.every(o=>!intersects(box,o,6)));c.reset();assert.equal(c.emit(650,690,[[0,0,864,1536]]),false);});
 test('accessibility and weak device disable shake while keeping comic readable',()=>{const c=new ComicFeedback();c.emit(600,670,[]);c.step(.025);assert.deepEqual(c.offset(true,1),[0,0]);assert.deepEqual(c.offset(false,.5),[0,0]);assert.ok(c.offset(false,1).some(n=>n!==0));assert.ok(c.active);c.step(.1);assert.deepEqual(c.offset(false,1),[0,0]);assert.ok(c.active);});
+test('critical hits show a comic word only by chance and after a quiet interval',()=>{const c=new ComicFeedback();
+ assert.equal(c.critical(600,670,[],undefined,()=>COMIC_CHANCE),false,'outside the chance');
+ assert.ok(c.critical(600,670,[],undefined,()=>0));for(let f=0;f<30;f++)c.step(1/60);assert.equal(c.active,null);
+ assert.equal(c.critical(600,670,[],undefined,()=>0),false,'too soon after the previous word');
+ c.step(COMIC_COOLDOWN);assert.ok(c.critical(600,670,[],undefined,()=>0));});
