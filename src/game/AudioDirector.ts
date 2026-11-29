@@ -4,7 +4,16 @@
  * Layers: wind bed, generative mood music (city / tense / boss), snow footsteps, one-shot effects.
  * Pause fades the world layers; mute fades the master and suspends the context.
  */
-export type Sfx='hit'|'skill'|'win'|'death'|'block'|'critical'|'honk'|'bark'|'growl'|'boss'|'coin'|'loot'|'rare'|'rune'|'flutter'|'dig'|'alarm'|'potion'|'feat'|'thunder'|'whoosh'|'forge';
+export type Sfx='hit'|'skill'|'win'|'death'|'block'|'critical'|'honk'|'bark'|'growl'|'boss'|'coin'|'loot'|'rare'|'rune'|'flutter'|'dig'|'alarm'|'potion'|'feat'|'thunder'|'whoosh'|'forge'|'comic'|'cry'|'defeat'|'victory'|'levelup'|'ui';
+/** Recorded CC0 one-shots (Kenney, public/audio/LICENSE.txt) layered over or instead of the synth; [file, gain]. */
+const SAMPLE_FILES=['hit','impact','kill','coin','gem','level_up','big_kill','downed','ui','revive'] as const;
+type SampleName=typeof SAMPLE_FILES[number];
+const recorded:Partial<Record<Sfx,[SampleName,number][]>>={
+ hit:[['hit',.5]],critical:[['impact',.62],['kill',.45]],comic:[['kill',.7]],coin:[['coin',.4]],loot:[['gem',.45]],rare:[['gem',.5]],
+ levelup:[['level_up',.5]],victory:[['big_kill',.42]],defeat:[['downed',.55]],ui:[['ui',.22]],cry:[['revive',.5]],
+};
+/** Synth layer kept with the recording (chimes, Odin's horn); other recorded kinds replace the synth. */
+const layered=new Set<Sfx>(['rare','victory','cry']);
 export type Mood='city'|'tense'|'boss';
 export interface AudioFrame {enabled:boolean;running:boolean;hidden:boolean;volume:number;mood:Mood;wind:number;walked:number;quality:number}
 const scales:Record<Mood,number[]>={city:[293.66,349.23,392,440,523.25,587.33,698.46],tense:[146.83,164.81,174.61,220,233.08,293.66],boss:[73.42,87.31,98,110,116.54]};
@@ -13,6 +22,7 @@ const drones:Record<Mood,[number,number]>={city:[146.83,220],tense:[73.42,110],b
 const SUSPEND_AFTER_MS=250;
 export class AudioDirector {
  ctx?:AudioContext;contexts=0;private master?:GainNode;private world?:GainNode;private fx?:GainNode;private windGain?:GainNode;private windFilter?:BiquadFilterNode;private droneGain?:GainNode;private droneOsc:OscillatorNode[]=[];
+ private samples=new Map<SampleName,AudioBuffer>();private loading=false;
  private noise?:AudioBuffer;private voices=0;private last=new Map<string,number>();private nextBeat=0;private beat=0;private stride=0;private mood:Mood='city';private wanted=false;private suspendTimer?:ReturnType<typeof setTimeout>;
  /** Call from a user gesture. Safe to call repeatedly: there is only ever one context. */
  unlock(enabled:boolean){
@@ -29,8 +39,19 @@ export class AudioDirector {
     const soft=c.createBiquadFilter();soft.type='lowpass';soft.frequency.value=520;this.droneGain=c.createGain();this.droneGain.gain.value=0;soft.connect(this.droneGain);this.droneGain.connect(this.world);
     for(const [n,hz] of drones.city.entries()){const o=c.createOscillator();o.type=n?'sine':'triangle';o.frequency.value=hz;o.detune.value=n?6:-5;o.connect(soft);o.start();this.droneOsc.push(o)}
    }
-   if(enabled)void this.ctx.resume();
+   if(enabled){void this.ctx.resume();this.loadSamples()}
   }catch{ /* audio stays optional */ }
+ }
+ /** Small MP3s fetched once, only when sound is on; a missing file keeps the synthesized effect. */
+ private loadSamples(){
+  const c=this.ctx;if(!c||this.loading||typeof fetch!=='function')return;this.loading=true;
+  const base=(import.meta.env?.BASE_URL??'/')+'audio/';
+  for(const name of SAMPLE_FILES)void fetch(base+name+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>c.decodeAudioData(b)).then(buf=>{this.samples.set(name,buf)},()=>undefined);
+ }
+ private sample(name:SampleName,gain:number){
+  const c=this.ctx!,buf=this.samples.get(name);if(!buf||!this.fx||!this.voice(buf.duration))return false;
+  const src=c.createBufferSource(),g=c.createGain();src.buffer=buf;src.playbackRate.value=.96+Math.random()*.08;g.gain.value=gain;
+  src.connect(g);g.connect(this.fx);src.start();return true;
  }
  private ready(){return !!this.ctx&&this.wanted&&this.ctx.state==='running'}
  /** Once per animation frame: mixes layers to the game state. Cheap when nothing changes. */
@@ -75,7 +96,9 @@ export class AudioDirector {
  private steel(gain:number){for(const [n,hz] of [1240,1870,2630,3410].entries())this.tone(hz*(1+Math.random()*.03),hz*.985,.2-n*.03,'sine',gain/(n+1));this.burst(.03,'highpass',3000,.5,gain*1.2)}
  /** One-shot effects. Rate-limited per kind and capped in polyphony so fights never turn into noise. */
  play(kind:Sfx){
-  if(!this.ready())return;const now=this.ctx!.currentTime,gap=kind==='hit'?.07:.12;if(now-(this.last.get(kind)??-1)<gap)return;this.last.set(kind,now);
+  if(!this.ready())return;const now=this.ctx!.currentTime,gap=kind==='hit'||kind==='ui'?.07:.12;if(now-(this.last.get(kind)??-1)<gap)return;this.last.set(kind,now);
+  const takes=recorded[kind];
+  if(takes&&takes.map(([name,gain])=>this.sample(name,gain)).some(Boolean)&&!layered.has(kind))return;
   switch(kind){
    case 'forge':this.tone(145,44,.22,'triangle',.12);this.burst(.07,'lowpass',1200,.7,.1);this.steel(.05);break;
    case 'hit':this.burst(.05,'highpass',2200,.6,.09);this.tone(190,70,.09,'square',.035);this.steel(.018);break;
@@ -98,6 +121,12 @@ export class AudioDirector {
    case 'dig':for(let n=0;n<3;n++)this.burst(.08,'bandpass',1000+Math.random()*600,.9,.07,this.fx,n*.16);break;
    case 'alarm':this.tone(146.83,146.83,.6,'triangle',.07);this.tone(207.65,207.65,.6,'triangle',.06);this.burst(.2,'bandpass',500,2,.04);break;
    case 'potion':this.tone(520,1040,.25,'sine',.05);this.tone(780,1560,.25,'sine',.03,.08);break;
+   case 'comic':this.tone(90,40,.25,'sine',.12);break;
+   case 'cry':for(const [n,hz] of [146.83,220].entries())this.tone(hz,hz*1.01,.7,'sawtooth',.035,n*.12);this.tone(73.42,73.42,.8,'triangle',.06);break;
+   case 'defeat':this.tone(196,98,.6,'triangle',.06);this.tone(147,73,.7,'sine',.05,.15);break;
+   case 'victory':for(const [n,hz] of [587.33,739.99,880,1174.66].entries())this.tone(hz,hz,.34,'triangle',.05,.1+n*.09);break;
+   case 'levelup':for(const [n,hz] of [523.25,659.25,783.99,1046.5].entries())this.tone(hz,hz,.25,'triangle',.05,n*.07);break;
+   case 'ui':this.tone(1400,1100,.03,'sine',.02);break;
    case 'feat':for(const [n,hz] of [783.99,987.77,1174.66,1567.98].entries())this.tone(hz,hz,.3,'triangle',.045,n*.06);break;
   }
  }
