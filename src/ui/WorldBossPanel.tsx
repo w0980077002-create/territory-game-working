@@ -23,43 +23,59 @@ const clock=(ms:number)=>{if(ms<=0)return '0:00';const s=Math.floor(ms/1000),h=M
 const reward=(r:BossReward)=>toReward(r);
 type Tab='fight'|'top'|'history'|'rewards'|'admin';
 
-/** The shared battle scene: existing actor animations, hero look and combat accents, no second engine. */
+/** The shared battle scene: the Arena ground, the boss facing the hero, idle threat and hit feedback. */
+const FIRE=/fire|abyss/;
 function BossScene({p,boss,hpFrac,hit,defeated,killer}:{p:Player;boss:string;hpFrac:number;hit:{n:number;damage:number;critical:boolean;killing?:boolean}|null;defeated:boolean;killer?:string}){
- const canvas=useRef<HTMLCanvasElement>(null),vfx=useRef(new CombatVfx()),texts=useRef<{t:number;text:string;crit:boolean}[]>([]),swing=useRef(0),hurt=useRef(0);
+ const canvas=useRef<HTMLCanvasElement>(null),vfx=useRef(new CombatVfx()),texts=useRef<{t:number;text:string;crit:boolean}[]>([]),swing=useRef(0),hurt=useRef(0),shake=useRef(0);
  const lastHit=useRef(0),player=useRef(p);player.current=p;
  useEffect(()=>{warmRun(boss);warmRun(heroArt[p.heroClass])},[boss,p.heroClass]);
  useEffect(()=>{
   if(!hit||hit.n===lastHit.current)return;lastHit.current=hit.n;
-  swing.current=.7;hurt.current=.35;
-  vfx.current.hit(300,150,hit.critical,'#fff4ce',true);
+  swing.current=.7;hurt.current=.35;shake.current=hit.critical?9:5;
+  vfx.current.hit(292,150,hit.critical,'#fff4ce',true);
   if(hit.killing)vfx.current.watchBoss('kill-'+hit.n,true,false,false,300,236);
   texts.current.push({t:0,text:(hit.critical?'✦ ':'')+num(hit.damage),crit:hit.critical});
  },[hit]);
  useEffect(()=>{
   const c=canvas.current?.getContext('2d');if(!c)return;
-  const sky=sceneImage('world-mountains');let raf=0,last=performance.now(),clockT=0;
-  const reduced=!!player.current.reducedMotion;
+  const ground=sceneImage('arena/battle');let raf=0,last=performance.now(),clockT=0,roar=2.2,breath=0;
+  const reduced=!!player.current.reducedMotion,fire=FIRE.test(boss);
+  const embers=Array.from({length:reduced?0:22},(_,i)=>({x:(i*97)%432,y:(i*53)%250,v:12+(i%5)*6,r:1+(i%3)*.6}));
   const frame=(now:number)=>{
    const dt=Math.min(.05,(now-last)/1000);last=now;clockT+=dt;
-   swing.current=Math.max(0,swing.current-dt);hurt.current=Math.max(0,hurt.current-dt);vfx.current.step(dt);
+   swing.current=Math.max(0,swing.current-dt);hurt.current=Math.max(0,hurt.current-dt);shake.current=Math.max(0,shake.current-dt*30);vfx.current.step(dt);
    const ratio=Math.min(2,window.devicePixelRatio||1),w=432,h=250;
    if(canvas.current!.width!==w*ratio){canvas.current!.width=w*ratio;canvas.current!.height=h*ratio}
    c.setTransform(ratio,0,0,ratio,0,0);
-   const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#2a1d3f');g.addColorStop(.6,'#6b3b4a');g.addColorStop(1,'#1b1420');
-   c.fillStyle=g;c.fillRect(0,0,w,h);
-   if(sky.complete&&sky.naturalWidth){c.globalAlpha=.55;c.drawImage(sky,0,0,sky.naturalWidth,sky.naturalHeight*.7,0,0,w,h*.75);c.globalAlpha=1}
-   const ground=c.createLinearGradient(0,h*.72,0,h);ground.addColorStop(0,'#3b2a2a');ground.addColorStop(1,'#140d10');c.fillStyle=ground;c.fillRect(0,h*.72,w,h*.28);
-   // Boss menace: a slow pulsing aura that grows as it weakens.
-   if(!defeated){const a=c.createRadialGradient(300,170,10,300,170,150);a.addColorStop(0,`rgba(255,120,60,${.18+(1-hpFrac)*.2+(reduced?0:.05*Math.sin(clockT*2))})`);a.addColorStop(1,'rgba(255,120,60,0)');c.fillStyle=a;c.fillRect(150,40,300,210)}
+   if(!reduced&&shake.current>0)c.translate((Math.random()-.5)*shake.current,(Math.random()-.5)*shake.current);
+   // The Arena: walls, banners and braziers above a stone floor (a landscape band of the portrait painting).
+   c.fillStyle='#1b1420';c.fillRect(-10,-10,w+20,h+20);
+   if(ground.complete&&ground.naturalWidth){const iw=ground.naturalWidth,ih=ground.naturalHeight,sh=iw*h/w;c.drawImage(ground,0,ih*.3,iw,sh,0,0,w,h)}
+   // Dusk over the field: deeper as the boss weakens and rages.
+   const dusk=c.createLinearGradient(0,0,0,h);dusk.addColorStop(0,`rgba(40,14,30,${.38+(1-hpFrac)*.12})`);dusk.addColorStop(.55,'rgba(40,14,30,.12)');dusk.addColorStop(1,'rgba(15,8,12,.55)');c.fillStyle=dusk;c.fillRect(0,0,w,h);
    const t=reduced?0:clockT;
-   drawActor(c,heroArt[player.current.heroClass],120,232,118,t,false,swing.current,0,0,0,defeated,false,false,heroLook(player.current,sceneImage('ui-wings'),clockT,1,reduced));
+   // Threat: every few seconds the boss lunges at the hero (cosmetic, no damage).
+   if(!defeated&&!reduced){roar-=dt;if(roar<=0){roar=3.2+Math.random()*1.6;breath=.9}}
+   breath=Math.max(0,breath-dt);
+   if(!defeated){const a=c.createRadialGradient(305,170,10,305,170,170);a.addColorStop(0,`rgba(255,${fire?110:150},60,${.22+(1-hpFrac)*.22+(reduced?0:.06*Math.sin(clockT*2))})`);a.addColorStop(1,'rgba(255,120,60,0)');c.fillStyle=a;c.fillRect(120,0,312,250)}
+   const shadow=(x:number,y:number,rx:number)=>{c.save();c.fillStyle='rgba(0,0,0,.42)';c.beginPath();c.ellipse(x,y,rx,rx*.16,0,0,Math.PI*2);c.fill();c.restore()};
+   shadow(118,236,46);shadow(312,240,104);
+   const flinch=breath>.5?.55:0;
+   drawActor(c,heroArt[player.current.heroClass],112,236,112,t,false,swing.current,flinch*.4,0,0,defeated,false,false,heroLook(player.current,sceneImage('ui-wings'),clockT,1,reduced));
    // A defeated boss stays on the field, upright but dimmed, so the finished event never shows an empty scene.
    if(defeated){c.save();c.filter='grayscale(.65) brightness(.62)'}
-   drawActor(c,boss,305,236,190,t,false,0,defeated?.3:hurt.current,0,0,false,true,true);
+   drawActor(c,boss,315,240,232,t,false,breath>.3?breath-.2:0,defeated?.3:hurt.current,0,breath>.6?1:0,false,true,false);
    if(defeated)c.restore();
+   // Breath of the boss towards the hero while it lunges.
+   if(breath>.25&&breath<.75&&!defeated){const k=(.75-breath)/.5;c.save();c.globalCompositeOperation='lighter';
+    const g=c.createLinearGradient(240,150,140,190);g.addColorStop(0,fire?'rgba(255,170,60,.75)':'rgba(190,230,255,.6)');g.addColorStop(1,'rgba(255,90,30,0)');
+    c.fillStyle=g;c.globalAlpha=Math.sin(k*Math.PI);c.beginPath();c.moveTo(250,140);c.lineTo(140,150+k*10);c.lineTo(140,215);c.closePath();c.fill();c.restore()}
+   for(const e of embers){e.y-=e.v*dt;e.x+=Math.sin(clockT+e.y*.05)*8*dt;if(e.y<-4){e.y=h+4;e.x=Math.random()*w}
+    c.fillStyle=fire?`rgba(255,${150+((e.x|0)%80)},70,.75)`:'rgba(255,230,180,.55)';c.beginPath();c.arc(e.x,e.y,e.r,0,Math.PI*2);c.fill()}
    vfx.current.draw(c,1,reduced);
-   for(const x of texts.current){x.t+=dt;const k=x.t/1.1;c.save();c.globalAlpha=Math.max(0,1-k);c.font=`900 ${x.crit?30:24}px system-ui`;c.textAlign='center';c.lineWidth=5;c.strokeStyle='#26354c';c.fillStyle=x.crit?'#ffd86b':'#fff4ce';c.strokeText(x.text,300,110-k*40);c.fillText(x.text,300,110-k*40);c.restore()}
+   for(const x of texts.current){x.t+=dt;const k=x.t/1.1;c.save();c.globalAlpha=Math.max(0,1-k);c.font=`900 ${x.crit?30:24}px system-ui`;c.textAlign='center';c.lineWidth=5;c.strokeStyle='#26354c';c.fillStyle=x.crit?'#ffd86b':'#fff4ce';c.strokeText(x.text,300,84-k*40);c.fillText(x.text,300,84-k*40);c.restore()}
    texts.current=texts.current.filter(x=>x.t<1.1);
+   const v=c.createRadialGradient(w/2,h/2,h*.45,w/2,h/2,w*.62);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.5)');c.fillStyle=v;c.fillRect(-10,-10,w+20,h+20);
    raf=requestAnimationFrame(frame);
   };
   raf=requestAnimationFrame(frame);
@@ -68,8 +84,8 @@ function BossScene({p,boss,hpFrac,hit,defeated,killer}:{p:Player;boss:string;hpF
   el.addEventListener('contextrestored',restored);
   return ()=>{cancelAnimationFrame(raf);el.removeEventListener('contextrestored',restored)};
  },[boss,hpFrac,defeated]);
- // The painted stage behind the canvas keeps the sky and the boss visible even if the canvas is blank.
- return <div className={'wb-stage'+(defeated?' is-defeated':'')} style={{'--wb-sky':`url(${art('world-mountains')})`,'--wb-boss':`url(${art('bosses/'+boss)})`} as React.CSSProperties}>
+ // The painted stage behind the canvas keeps the field and the boss visible even if the canvas is blank.
+ return <div className={'wb-stage'+(defeated?' is-defeated':'')} style={{'--wb-sky':`url(${art('arena/battle')})`,'--wb-boss':`url(${art('bosses/'+boss)})`} as React.CSSProperties}>
   <canvas ref={canvas} className="wb-scene" aria-hidden="true"/>
   {defeated&&<div className="wb-defeat" role="status"><Icon name="crown"/><b>Босс повержен</b>{killer&&<small>Последний удар · {killer}</small>}</div>}
  </div>;
@@ -104,7 +120,7 @@ export function WorldBossPanel({p}:{p:Player}){
  return <section className="world-boss">
   <GameTabs label="Мировой босс" value={tab} items={tabs} onChange={setTab}/>
   {tab==='fight'&&(e?<>
-   <header className="wb-head"><strong>{e.title}</strong><span>{nameOf(e.boss)}</span>
+   <header className="wb-head"><strong>{e.title}</strong>{nameOf(e.boss).toLowerCase()!==e.title.toLowerCase()&&<span>{nameOf(e.boss)}</span>}
     <em>{e.active?'До конца · '+clock(Date.parse(e.endsAt)-serverNow):Date.parse(e.startsAt)>serverNow?'Начало через '+clock(Date.parse(e.startsAt)-serverNow):e.status==='defeated'?'Повержен':'Время вышло'}</em></header>
    <BossScene p={p} boss={e.boss} hpFrac={e.hp/e.maxHp} hit={hit} defeated={e.status==='defeated'} killer={e.lastHit?(e.lastHit.me?'ваш':e.lastHit.name):undefined}/>
    <div className={'wb-hp'+(e.status==='defeated'?' is-defeated':'')} role="progressbar" aria-label="Здоровье босса" aria-valuemin={0} aria-valuemax={e.maxHp} aria-valuenow={e.hp}>
