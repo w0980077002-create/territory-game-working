@@ -30,6 +30,7 @@ if(communityEnabled&&telegramProfile){
  const account=telegramProfile;
  const startParam=new URLSearchParams(tg()?.initData).get('start_param');
  void import('./community/analytics').then(module=>module.startAnalytics(startParam));
+ void import('./community/reminders').then(module=>module.startReminderSchedule());
  startCampaignProof(telegramProfile,()=>useGame.getState().notice('Победа над боссом кампании подтверждена'));
  let loadingReferral=false;
  const loadReferral=()=>{
