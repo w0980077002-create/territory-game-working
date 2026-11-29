@@ -48,6 +48,7 @@ begin
  assert public.vvr_stars_paid(offer,'53001',500,'pass-charge')->>'status'='ok';
  assert public.vvr_assortment_state(buyer)->'season' @> '{"pass":true,"freeGoal":false}';
  assert public.vvr_assortment_state(viewer)->'season' @> '{"pass":false,"freeGoal":false}';
+ assert public.vvr_assortment_state(viewer)->'season'->>'participation'='0' and public.vvr_assortment_state(viewer)->'season' ? 'id';
  for i in 1..3 loop
   one_ad:=public.vvr_rewarded_ad_begin(buyer);
   assert one_ad is not null;

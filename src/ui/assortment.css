@@ -11,3 +11,10 @@
 .assortment-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0; min-width:0; }
 .assortment-row > span, .assortment-row > select { min-width:0; flex:1 1 auto; overflow-wrap:anywhere; }
 .treasure-shop .assortment-row > .shop-buy { flex:0 0 auto; width:auto; min-width:0; min-height:44px; padding:0 12px; }
+/* Bought appearance themes: visible on the hero frame, the power banner, dialogs and the harbor. */
+[data-vvr-style="edition-north"] .avatar { border-color:#a8d9ee; box-shadow:0 0 0 4px #0e2a3a,0 0 18px #a8d9eecc,inset 0 0 0 4px #2f5d78; }
+[data-vvr-style="edition-north"] .power-face { background:linear-gradient(#64bde6,#1d5c88); box-shadow:inset 0 0 0 4px #123c58; }
+[data-vvr-style="edition-north"] .saga-modal { box-shadow:0 0 0 2px #a8d9ee,0 0 24px #6fb6dc88; }
+[data-vvr-style="edition-rome"] .avatar { border-color:#e1b876; box-shadow:0 0 0 4px #3a0f2e,0 0 18px #e1b876cc,inset 0 0 0 4px #6b1f4f; }
+[data-vvr-style="edition-rome"] .power-face { background:linear-gradient(#9b3cc0,#4d0f66); box-shadow:inset 0 0 0 4px #e1b876; }
+[data-vvr-style="edition-rome"] .saga-modal { box-shadow:0 0 0 2px #e1b876,0 0 24px #9b3cc088; }
