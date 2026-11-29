@@ -1,4 +1,9 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
+import {AdminShell,Empty,Panel,Stat,Switch,type Confirm,type Tab} from './admin/AdminShell';
+import {materials} from '../saga/gear';
+import {bossState,type BossState} from '../worldBoss/client';
+import {BossAdmin} from './WorldBossPanel';
+import {BrotherhoodAdmin} from './Brotherhood';
 import {community,requestRedLedger} from '../community/client';
 import {redText} from '../core/redLedger';
 
@@ -69,49 +74,11 @@ export function AdminGate(){
 type Report={days:number;newPlayers:number;activePlayers:number;funnel:{m5:number;m15:number;m30:number};
  d1:{eligible:number;returned:number};d7:{eligible:number;returned:number};
  battles:Record<string,{count:number;wins:number}>;purchases:{sku:string;currency:string;count:number;total:number}[];
- errors:{code:string;count:number;players:number;example?:string}[];
+ errors:{code:string;count:number;players:number;example?:string}[];ads?:{started:number;confirmed:number;players:number};
  sources?:{source:string;players:number;m5:number;d1Eligible:number;d1:number}[]};
 const share=(part:number,whole:number)=>whole?`${part} из ${whole} · ${Math.round(part/whole*100)} %`:'нет данных';
 
 /** Launch metrics from W066: first-session funnel, D1/D7, battles, purchases and client errors. */
-function AdminAnalytics(){
- const [days,setDays]=useState(14);
- const [report,setReport]=useState<Report>();
- const [notice,setNotice]=useState('');
- const [busy,setBusy]=useState(false);
- async function load(range:number){
-  setDays(range);setBusy(true);setNotice('');
-  try{setReport(await community<Report>('admin_analytics',{days:range}));}
-  catch{setNotice('Отчёт временно недоступен. Войдите в администрирование снова.');}
-  finally{setBusy(false);}
- }
- return <details className="saga-disclosure" onToggle={event=>{if((event.target as HTMLDetailsElement).open&&!report&&!busy)void load(days)}}>
-  <summary>Аналитика</summary>
-  <div className="admin-analytics">
-   {[1,7,14,30].map(range=><button type="button" key={range} className="action secondary" disabled={busy}
-    aria-pressed={days===range} onClick={()=>void load(range)}>{range===1?'Сутки':range+' дн.'}</button>)}
-   {report&&<>
-    <p>Новых игроков · {report.newPlayers} · активных · {report.activePlayers}</p>
-    <p>Первая сессия ≥5 мин · {share(report.funnel.m5,report.newPlayers)}</p>
-    <p>≥15 мин · {share(report.funnel.m15,report.newPlayers)}</p>
-    <p>≥30 мин · {share(report.funnel.m30,report.newPlayers)}</p>
-    <p>Вернулись на 1-й день · {share(report.d1.returned,report.d1.eligible)}</p>
-    <p>Вернулись на 7-й день · {share(report.d7.returned,report.d7.eligible)}</p>
-    <h3>Откуда пришли</h3>
-    {report.sources?.length?report.sources.map(x=><p key={x.source}>{x.source==='direct'?'напрямую':x.source==='referral'?'приглашение Братства':x.source} · {x.players} · ≥5 мин {share(x.m5,x.players)} · 1-й день {share(x.d1,x.d1Eligible)}</p>):<p>Новых игроков пока нет.</p>}
-    <p><small>Ссылка для канала: ?startapp=src_название (латиница, цифры и _ до 20 знаков)</small></p>
-    <h3>Бои</h3>
-    {Object.keys(report.battles).length?Object.entries(report.battles).map(([mode,b])=><p key={mode}>{mode} · {b.count} · побед {share(b.wins,b.count)}</p>):<p>Боёв пока нет.</p>}
-    <h3>Покупки</h3>
-    {report.purchases.length?report.purchases.map(p=><p key={p.sku+p.currency}>{p.sku} · {p.currency} · {p.count} шт. · {p.total}</p>):<p>Покупок пока нет.</p>}
-    <h3>Ошибки клиента</h3>
-    {report.errors.length?report.errors.map(e=><p key={e.code}>{e.code} · {e.count} раз · игроков {e.players}{e.example?' · '+e.example:''}</p>):<p>Ошибок нет.</p>}
-   </>}
-   {notice&&<p role="status">{notice}</p>}
-  </div>
- </details>;
-}
-
 type Bot={status:string;bot:string|null;webhook:{ours:boolean;url:string;pending:number;lastError:string|null};stars:{amount?:number}|number|null;current?:string;error?:string};
 type Finance={sales:number;support:number;refunds:number;test:number;testCount:number;earned:number;withdrawable:number;payers:number;pending:number;
  orders:{id:string;sku:string;stars:number;gems:number;status:string;created_at:string;telegram:string}[]};
@@ -145,27 +112,29 @@ function AdminRed(){
   return (redCheck[reason]??reason)+(settled&&settled!=='ok'?' · закрытие: '+settled:'');
  };
  const yesterday=new Date(Date.now()-86_400_000).toISOString().slice(0,10);
- return <details className="saga-disclosure" onToggle={event=>{if((event.target as HTMLDetailsElement).open&&!data)void load()}}>
-  <summary>Красные алмазы · USDT</summary>
-  {data&&<div className="admin-analytics">
+ useEffect(()=>{void load()// eslint-disable-line react-hooks/exhaustive-deps
+ },[]);
+ return <Panel title="Обеспеченные красные алмазы · USDT">
+  <p className="hint">Только владелец. Пополнение фонда и выплаты подтверждаются по TXID; заявки проверяются вручную.</p>
+  {data&&<div className="adm-report">
    <p>Реестр {data.enabled?'включён':'выключен'} · раздача {data.rewardsOpen?'открыта':'закрыта'} · заявки {data.requestsOpen?'открыты':'закрыты'}</p>
    <p>Фонд {redText(data.fund)} · лимит в сутки {redText(data.dailyBudget)} · обязательства {redText(data.liabilities)}</p>
    <p>Пополнено {redText(data.deposits)} · выплачено {redText(data.paid)} · отчётов флота сегодня {data.reportsToday}</p>
    {data.days.slice(0,3).map(d=><p key={d.day}>{d.day} · ×{Number(d.factor).toFixed(2)} · {redText(d.awarded)} · игроков {d.players}</p>)}
    <input aria-label="TXID" placeholder="TXID перевода USDT" value={tx} onChange={event=>setTx(event.target.value.trim())}/>
-   <button type="button" className="action secondary" disabled={busy||!tx} onClick={()=>void run({kind:'deposit',tx},explain)}>Пополнить фонд по TXID</button>
-   <button type="button" className="action secondary" disabled={busy} onClick={()=>void run({kind:'close_day',day:yesterday},
+   <button type="button" className="adm-btn" disabled={busy||!tx} onClick={()=>void run({kind:'deposit',tx},explain)}>Пополнить фонд по TXID</button>
+   <button type="button" className="adm-btn" disabled={busy} onClick={()=>void run({kind:'close_day',day:yesterday},
     r=>r.status==='ok'?`Закрыто ${yesterday}: ${redText(String(r.awarded??0))} · ×${Number(r.factor??0).toFixed(2)}`:String(r.status))}>Закрыть {yesterday}</button>
    {data.queue.map(q=><div key={q.id} className="admin-analytics">
     <p>{redText(q.units)} USDT · {q.status==='reviewed'?'одобрена':'на проверке'} · {q.created_at.slice(0,10)} · комментарий: vvr-w-{q.id}</p>
     {q.status==='requested'?<>
-     <button type="button" className="action secondary" disabled={busy} onClick={()=>void run({kind:'approve',operation:crypto.randomUUID(),request:q.id})}>Одобрить</button>
-     <button type="button" className="action secondary" disabled={busy} onClick={()=>void run({kind:'reject',operation:crypto.randomUUID(),request:q.id})}>Отклонить</button>
-    </>:<button type="button" className="action secondary" disabled={busy||!tx} onClick={()=>void run({kind:'payout',request:q.id,tx},explain)}>Проверить выплату по TXID</button>}
+     <button type="button" className="adm-btn" disabled={busy} onClick={()=>void run({kind:'approve',operation:crypto.randomUUID(),request:q.id})}>Одобрить</button>
+     <button type="button" className="adm-btn" disabled={busy} onClick={()=>void run({kind:'reject',operation:crypto.randomUUID(),request:q.id})}>Отклонить</button>
+    </>:<button type="button" className="adm-btn" disabled={busy||!tx} onClick={()=>void run({kind:'payout',request:q.id,tx},explain)}>Проверить выплату по TXID</button>}
    </div>)}
   </div>}
   {notice&&<p role="status">{notice}</p>}
- </details>;
+ </Panel>;
 }
 
 function AdminFinance({owner}:{owner:boolean}){
@@ -192,38 +161,39 @@ function AdminFinance({owner}:{owner:boolean}){
   finally{setBusy(false);void load();}
  }
  async function refund(order:string){
-  if(busy||!window.confirm('Вернуть Stars игроку и списать начисленные самоцветы?'))return;
+  if(busy||!window.confirm('Вернуть Stars игроку и списать начисленные самоцветы?'))return; // second confirm on purpose: real money
   setBusy(true);
   try{const r=await community<{status:string}>('admin_stars_refund',{order});setNotice(refundText[r.status]??'Возврат отклонён.');}
   catch{setNotice('Возврат не выполнен · попробуйте ещё раз.');}
   finally{setBusy(false);void load();}
  }
  const balance=typeof bot?.stars==='number'?bot.stars:bot?.stars?.amount;
- return <details className="saga-disclosure" onToggle={event=>{if((event.target as HTMLDetailsElement).open&&!finance&&!busy)void load()}}>
-  <summary>Финансы и Stars</summary>
-  <div className="admin-analytics">
+ useEffect(()=>{void load()// eslint-disable-line react-hooks/exhaustive-deps
+ },[]);
+ return <Panel title="Покупки, возвраты и доход (Telegram Stars)">
+  <div className="adm-report">
    {bot&&<>
     <p>@{bot.bot??'?'} · платежи {bot.webhook.ours?'✓':'не подключены'}{balance!==undefined?` · баланс бота ⭐ ${balance}`:''}{bot.webhook.pending?` · в очереди ${bot.webhook.pending}`:''}</p>
     {bot.webhook.lastError&&<p>Ошибка Telegram · {bot.webhook.lastError}</p>}
-    {owner&&!bot.webhook.ours&&<button type="button" className="action secondary" disabled={busy} onClick={()=>void load(true)}>Подключить приём платежей</button>}
+    {owner&&!bot.webhook.ours&&<button type="button" className="adm-btn" disabled={busy} onClick={()=>void load(true)}>Подключить приём платежей</button>}
    </>}
    {finance&&<>
     <p>Заработано ⭐ {finance.earned} · к выводу ⭐ {finance.withdrawable} ≈ ${(finance.withdrawable*STAR_USD).toFixed(2)}</p>
     <p>Продажи ⭐ {finance.sales} · поддержка ⭐ {finance.support} · возвраты ⭐ {finance.refunds} · платящих {finance.payers}</p>
     <p className="hint">К выводу — Stars старше 21 дня (правило Telegram), вывод через Fragment от 1000 ⭐; $ — оценка.{finance.testCount?` Тестовых покупок: ${finance.testCount}, в итоги не входят.`:''}</p>
     {treasury&&<p>Казна TON · <code>{treasury.ton.slice(0,6)}…{treasury.ton.slice(-6)}</code> · поступило {treasury.cryptoTon??0} TON · кошельков {treasury.verifiedWallets??0}/{treasury.linkedWallets} подтв.
-     {' '}<button type="button" className="action secondary" disabled={busy} onClick={()=>void syncCrypto()}>Проверить поступления</button></p>}
+     {' '}<button type="button" className="adm-btn" disabled={busy} onClick={()=>void syncCrypto()}>Проверить поступления</button></p>}
     <details className="saga-disclosure"><summary>Заказы · {finance.orders.length}</summary>
     {finance.orders.map(o=><div key={o.id}>
      <p>{new Date(o.created_at).toLocaleString()} · {o.sku} · ⭐ {o.stars} · {o.gems} самоц. · {orderStatus[o.status]??o.status} · игрок {o.telegram}</p>
-     {owner&&o.status==='paid'&&<button type="button" className="action secondary" disabled={busy} onClick={()=>void refund(o.id)}>Вернуть Stars</button>}
+     {owner&&o.status==='paid'&&<button type="button" className="adm-btn" disabled={busy} onClick={()=>void refund(o.id)}>Вернуть Stars</button>}
     </div>)}
     </details>
    </>}
-   <button type="button" className="action secondary" disabled={busy} onClick={()=>void load()}>Обновить</button>
+   <button type="button" className="adm-btn" disabled={busy} onClick={()=>void load()}>Обновить</button>
    {notice&&<p role="status">{notice}</p>}
   </div>
- </details>;
+ </Panel>;
 }
 
 const passwordText:Record<string,string>={
@@ -251,146 +221,318 @@ function AdminPassword(){
   }catch{setNotice('Изменение временно недоступно. Войдите снова.');}
   finally{setBusy(false);}
  }
- return <details className="saga-disclosure"><summary>Логин и пароль</summary>
-  <form onSubmit={event=>void submit(event)}>
+ return <Panel title="Логин и пароль входа">
+  <form className="adm-form" onSubmit={event=>void submit(event)}>
    <label>Текущий пароль<input type="password" autoComplete="current-password" maxLength={72} required value={oldPassword} onChange={event=>setOld(event.target.value)}/></label>
    <label>Новый логин<input autoComplete="username" autoCapitalize="none" maxLength={32} required value={login} onChange={event=>setLogin(event.target.value)}/></label>
    <label>Новый пароль<input type="password" autoComplete="new-password" minLength={8} maxLength={72} required value={password} onChange={event=>setPassword(event.target.value)}/></label>
    <label>Повторите пароль<input type="password" autoComplete="new-password" minLength={8} maxLength={72} required value={repeat} onChange={event=>setRepeat(event.target.value)}/></label>
-   <button className="action secondary" disabled={busy}>Сохранить</button>
+   <button className="adm-btn" disabled={busy}>Сохранить</button>
    {notice&&<p role="status">{notice}</p>}
   </form>
- </details>;
+ </Panel>;
 }
+
+function AdminAnalytics(){
+ const [days,setDays]=useState(14);
+ const [scope,setScope]=useState<'real'|'test'|'all'>('real');
+ const [report,setReport]=useState<Report>();
+ const [notice,setNotice]=useState('');
+ const [busy,setBusy]=useState(false);
+ async function load(range:number,which=scope){
+  setDays(range);setScope(which);setBusy(true);setNotice('');
+  try{setReport(await community<Report>('admin_analytics',{days:range,scope:which}));}
+  catch{setNotice('Отчёт временно недоступен. Войдите в администрирование снова.');}
+  finally{setBusy(false);}
+ }
+ useEffect(()=>{void load(14,'real')// eslint-disable-line react-hooks/exhaustive-deps
+ },[]);
+ return <Panel title="Аналитика">
+  <div className="adm-chips">{([['real','Реальные игроки'],['test','Тестовые'],['all','Все']] as const).map(([id,name])=>
+   <button type="button" key={id} disabled={busy} aria-pressed={scope===id} onClick={()=>void load(days,id)}>{name}</button>)}</div>
+  <div className="adm-chips">
+   {[1,7,14,30].map(range=><button type="button" key={range} disabled={busy}
+    aria-pressed={days===range} onClick={()=>void load(range)}>{range===1?'Сутки':range+' дн.'}</button>)}</div>
+  <div className="adm-report">
+   {report&&<>
+    <p>Новых игроков · {report.newPlayers} · активных · {report.activePlayers}</p>
+    <p>Первая сессия ≥5 мин · {share(report.funnel.m5,report.newPlayers)}</p>
+    <p>≥15 мин · {share(report.funnel.m15,report.newPlayers)}</p>
+    <p>≥30 мин · {share(report.funnel.m30,report.newPlayers)}</p>
+    <p>Вернулись на 1-й день · {share(report.d1.returned,report.d1.eligible)}</p>
+    <p>Вернулись на 7-й день · {share(report.d7.returned,report.d7.eligible)}</p>
+    <h3>Откуда пришли</h3>
+    {report.sources?.length?report.sources.map(x=><p key={x.source}>{x.source==='direct'?'напрямую':x.source==='referral'?'приглашение Братства':x.source} · {x.players} · ≥5 мин {share(x.m5,x.players)} · 1-й день {share(x.d1,x.d1Eligible)}</p>):<p>Новых игроков пока нет.</p>}
+    <p><small>Ссылка для канала: ?startapp=src_название (латиница, цифры и _ до 20 знаков)</small></p>
+    <h3>Бои</h3>
+    {Object.keys(report.battles).length?Object.entries(report.battles).map(([mode,b])=><p key={mode}>{mode} · {b.count} · побед {share(b.wins,b.count)}</p>):<p>Боёв пока нет.</p>}
+    <h3>Покупки</h3>
+    {report.purchases.length?report.purchases.map(p=><p key={p.sku+p.currency}>{p.sku} · {p.currency} · {p.count} шт. · {p.total}</p>):<p>Покупок пока нет.</p>}
+    <h3>Реклама</h3>
+    {report.ads?<p>Начато просмотров · {report.ads.started} · подтверждено сетью · {report.ads.confirmed} · игроков · {report.ads.players}</p>:<p>Нет данных.</p>}
+    <h3>Ошибки клиента</h3>
+    {report.errors.length?report.errors.map(e=><p key={e.code}>{e.code} · {e.count} раз · игроков {e.players}{e.example?' · '+e.example:''}</p>):<p>Ошибок нет.</p>}
+   </>}
+   {notice&&<p role="status">{notice}</p>}
+  </div>
+ </Panel>;
+}
+
+
+const giftKeys:[string,string][]=[['gold','Золото'],['gems','Самоцветы'],['chaosite','Хаосит'],['horn','Заряды Рога Трофеев'],['tokens','Жетоны Арены'],
+ ['res.seal','Печати призыва'],['res.shard','Осколки реликвий'],['res.ess','Тёмная эссенция'],
+ ...Object.entries(materials).filter(([id])=>id!=='dusk'&&id!=='pearl').map(([id,m])=>['mats.'+id,m.name] as [string,string])];
+const giftName=Object.fromEntries(giftKeys);
+type Gift=Record<string,number|Record<string,number>>;
+const giftText=(g:Gift)=>Object.entries(g).flatMap(([k,v])=>typeof v==='number'?[`${giftName[k]??k} × ${v.toLocaleString('ru')}`]:
+ Object.entries(v).map(([i,n])=>`${giftName[k+'.'+i]??i} × ${n.toLocaleString('ru')}`)).join(', ')||'без подарка';
+type MailTarget='one'|'list'|'active'|'all';
+const targets:[MailTarget,string][]=[['one','Одному игроку'],['list','Списку ID'],['active','Активным за 7 дней'],['all','Всем игрокам']];
+type Sent={id:string;subject:string;target:MailTarget;payload:Gift;recipients:number;claimed:number;createdAt:string;expiresAt:string;by:string};
+/** Hand-made letters and gifts, like the TERRITORY mail tab. The server checks the role, logs it, and the game grants each gift once. */
+function AdminMailTab({confirm,owner,preset}:{confirm:Confirm;owner:boolean;preset?:string}){
+ const [target,setTarget]=useState<MailTarget>(preset?'one':'active');
+ const [ids,setIds]=useState(preset??'');
+ const [subject,setSubject]=useState('');
+ const [body,setBody]=useState('');
+ const [days,setDays]=useState('14');
+ const [rows,setRows]=useState([{key:'gold',qty:''},{key:'gems',qty:''},{key:'res.seal',qty:''}]);
+ const [error,setError]=useState('');
+ const [history,setHistory]=useState<Sent[]>();
+ const refresh=useCallback(()=>community<Sent[]>('admin_mail_history').then(setHistory).catch(()=>setHistory([])),[]);
+ useEffect(()=>{void refresh()},[refresh]);
+ function submit(event:FormEvent){
+  event.preventDefault();setError('');
+  const telegram=ids.split(/[\s,;]+/).filter(Boolean);
+  if(!subject.trim()||!body.trim())return setError('Заполните тему и текст письма.');
+  if((target==='one'&&telegram.length!==1)||(target==='list'&&(telegram.length<1||telegram.length>500))||
+   (target==='one'||target==='list')&&telegram.some(t=>!/^[1-9][0-9]{0,15}$/.test(t)))return setError('Укажите Telegram ID цифрами (для списка — через запятую или пробел).');
+  const payload:Gift={},used=new Set<string>();
+  for(const row of rows){
+   if(!row.qty.trim())continue;
+   const n=Number(row.qty);
+   if(!Number.isSafeInteger(n)||n<1)return setError('Количество — целое число больше нуля.');
+   if(used.has(row.key))return setError('Выберите разные награды в строках.');used.add(row.key);
+   const [group,id]=row.key.split('.');
+   if(id){const box=(payload[group]??={}) as Record<string,number>;box[id]=n}else payload[group]=n;
+  }
+  const life=Number(days);if(!Number.isSafeInteger(life)||life<1||life>90)return setError('Срок письма — от 1 до 90 дней.');
+  const who=target==='one'?`игроку ${telegram[0]}`:target==='list'?`${telegram.length} игрокам из списка`:target==='all'?'ВСЕМ игрокам':'всем, кто играл за 7 дней';
+  const operationId=crypto.randomUUID();
+  confirm(`Отправить письмо «${subject.trim()}» ${who}? Подарок: ${giftText(payload)}. Срок: ${life} дн.`,async()=>{
+   const r=await community<{status:string;sent:number}>('admin_mail_send',{operationId,target,subject:subject.trim(),body:body.trim(),payload,
+    ...(target==='one'||target==='list'?{telegram}:{})}).catch(()=>{throw new Error('Отправка отклонена: проверьте ID и права роли')});
+   setSubject('');setBody('');setRows(rows.map(x=>({...x,qty:''})));void refresh();
+   return `Письмо отправлено · получателей: ${r.sent}`;
+  });
+ }
+ return <>
+  <Panel title="Новое письмо или подарок">
+   <form className="adm-form" onSubmit={submit}>
+    <div className="adm-chips">{targets.map(([id,name])=><button type="button" key={id} aria-pressed={target===id}
+     disabled={(id==='all'||id==='active')&&!owner} onClick={()=>setTarget(id)}>{name}</button>)}</div>
+    {(target==='one'||target==='list')&&<label>{target==='one'?'Telegram ID игрока':'Telegram ID через запятую (до 500)'}
+     {target==='one'?<input inputMode="numeric" value={ids} onChange={e=>setIds(e.target.value)}/>:<textarea value={ids} onChange={e=>setIds(e.target.value)}/>}</label>}
+    <label>Тема<input maxLength={80} value={subject} onChange={e=>setSubject(e.target.value)} placeholder="Еженедельный подарок"/></label>
+    <label>Текст<textarea maxLength={1000} value={body} onChange={e=>setBody(e.target.value)} placeholder="Спасибо, что играете в VIKING VS ROME!"/></label>
+    <h3>Подарок (необязательно)</h3>
+    {rows.map((row,i)=><div className="adm-row" key={i}>
+     <label>Награда<select value={row.key} onChange={e=>setRows(rows.map((x,j)=>j===i?{...x,key:e.target.value}:x))}>
+      {giftKeys.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+     <label>Количество<input inputMode="numeric" value={row.qty} placeholder="0" onChange={e=>setRows(rows.map((x,j)=>j===i?{...x,qty:e.target.value.replace(/\D/g,'')}:x))}/></label>
+    </div>)}
+    {rows.length<6&&<button type="button" className="adm-btn" onClick={()=>setRows([...rows,{key:'chaosite',qty:''}])}>+ Ещё награда</button>}
+    <label>Срок хранения в почте, дней<input inputMode="numeric" value={days} onChange={e=>setDays(e.target.value.replace(/\D/g,''))}/></label>
+    <p className="hint">Обеспеченные красные алмазы (USDT) почтой не отправляются. Игрок получает подарок один раз, повторное начисление невозможно.</p>
+    {error&&<p className="adm-error">{error}</p>}
+    <button className="adm-primary">Отправить</button>
+   </form>
+  </Panel>
+  <Panel title="Отправленные письма" right={<button type="button" className="adm-btn" onClick={()=>void refresh()}>Обновить</button>}>
+   {!history?<Empty text="Загрузка…"/>:!history.length?<Empty text="Писем пока не было."/>:<ul className="adm-list">{history.map(m=><li key={m.id}>
+    <b>{m.subject}</b><span>{m.claimed}/{m.recipients}</span>
+    <small>{new Date(m.createdAt).toLocaleString('ru')} · {targets.find(t=>t[0]===m.target)?.[1]} · {giftText(m.payload)} · до {new Date(m.expiresAt).toLocaleDateString('ru')}</small>
+   </li>)}</ul>}
+  </Panel>
+ </>;
+}
+
+type Row={id:string;telegram:string;name:string;created:string;last_seen:string|null;stage:number|null;paid_gems:number;test:boolean;sanctions:number;paying:boolean};
+const filters:[string,string][]=[['all','Все'],['real','Реальные'],['test','Тестовые'],['sanctioned','С ограничениями'],['paying','Платящие']];
+const ago=(iso:string|null)=>{if(!iso)return 'не заходил';const m=Math.round((Date.now()-Date.parse(iso))/60000);return m<60?m+' мин назад':m<1440?Math.round(m/60)+' ч назад':Math.round(m/1440)+' дн. назад'};
+/** Player list with search and filters; a row opens the profile with every management action. */
+function AdminPlayers({confirm,role,onGift}:{confirm:Confirm;role:string;onGift:(telegram:string)=>void}){
+ const [query,setQuery]=useState('');
+ const [filter,setFilter]=useState('all');
+ const [rows,setRows]=useState<Row[]>();
+ const [open,setOpen]=useState<Row>();
+ const load=useCallback((q:string,f:string)=>{setRows(undefined);return community<Row[]>('admin_players',{...(q?{query:q}:{}),filter:f}).then(setRows).catch(()=>setRows([]))},[]);
+ useEffect(()=>{void load('','all')},[load]);
+ if(open)return <AdminProfile row={open} role={role} confirm={confirm} onBack={()=>{setOpen(undefined);void load(query,filter)}} onGift={onGift}/>;
+ return <Panel title="Игроки">
+  <form className="adm-row" onSubmit={e=>{e.preventDefault();void load(query.trim(),filter)}}>
+   <label>Имя или Telegram ID<input value={query} maxLength={64} onChange={e=>setQuery(e.target.value)}/></label>
+   <button className="adm-primary">Найти</button>
+  </form>
+  <div className="adm-chips">{filters.map(([id,name])=><button type="button" key={id} aria-pressed={filter===id} onClick={()=>{setFilter(id);void load(query.trim(),id)}}>{name}</button>)}</div>
+  {!rows?<Empty text="Загрузка…"/>:!rows.length?<Empty text="Никого не найдено."/>:<div className="adm-list">{rows.map(r=><button type="button" key={r.id} onClick={()=>setOpen(r)}>
+   <b>{r.name}{r.test&&<span className="adm-tag test">тест</span>}{r.sanctions>0&&<span className="adm-tag ban">огр.</span>}{r.paying&&<span className="adm-tag pay">покупки</span>}</b>
+   <span>{r.stage?'этап '+r.stage:''}</span>
+   <small>ID {r.telegram} · {ago(r.last_seen)} · платных самоцветов {r.paid_gems}</small>
+  </button>)}</div>}
+ </Panel>;
+}
+
+function AdminProfile({row,role,confirm,onBack,onGift}:{row:Row;role:string;confirm:Confirm;onBack:()=>void;onGift:(telegram:string)=>void}){
+ const [player,setPlayer]=useState<Player|null>();
+ const [test,setTest]=useState(row.test);
+ const [amount,setAmount]=useState('');
+ const [reason,setReason]=useState('');
+ const [sanction,setSanction]=useState<Sanction>('chat_mute');
+ const [expires,setExpires]=useState('');
+ const reload=useCallback(()=>community<Player|null>('admin_find_player',{telegramId:row.telegram}).then(setPlayer).catch(()=>setPlayer(null)),[row.telegram]);
+ useEffect(()=>{void reload()},[reload]);
+ const apply=(kind:string,payload:object,question:string)=>{
+  if(reason.trim().length<3)return void confirm('Сначала укажите причину (от 3 символов) — она попадёт в журнал.',async()=>'Укажите причину');
+  const operationId=crypto.randomUUID();
+  confirm(question,async()=>{const r=await community<{status:string}>('admin_apply',{kind,payload,reason:reason.trim(),operationId});
+   await reload();if(r.status!=='ok')throw new Error(resultText[r.status]??'Операция отклонена');setReason('');return resultText.ok});
+ };
+ return <>
+  <button type="button" className="adm-btn" onClick={onBack}>← Все игроки</button>
+  <Panel title={row.name} right={<span className="hint">ID {row.telegram}</span>}>
+   <div className="adm-grid">
+    <Stat label="Последний вход" value={ago(row.last_seen)}/><Stat label="Этап" value={row.stage??'—'}/>
+    <Stat label="Платные самоцветы" value={player?.paidGems??row.paid_gems}/><Stat label="В игре с" value={new Date(row.created).toLocaleDateString('ru')}/>
+   </div>
+   <Switch label="Тестовый аккаунт" hint="Не учитывается в обычной аналитике прогрессии" on={test} onToggle={()=>confirm(
+    `${test?'Вернуть':'Отметить'} ${row.name} ${test?'в реальные игроки':'как тестовый аккаунт'}?`,async()=>{
+     const r=await community<{test:boolean}>('admin_mark_test',{player:row.id,test:!test});setTest(r.test);return r.test?'Отмечен как тестовый':'Учитывается как реальный игрок'})}/>
+   <button type="button" className="adm-primary" onClick={()=>onGift(row.telegram)}>✉️ Отправить письмо или подарок</button>
+  </Panel>
+  <Panel title="Управление">
+   <label>Причина действия (обязательно, попадёт в журнал)<input maxLength={280} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+   <div className="adm-row">
+    <label>Компенсация платными самоцветами<input inputMode="numeric" value={amount} onChange={e=>setAmount(e.target.value.replace(/\D/g,''))}/></label>
+    <button type="button" className="adm-btn" disabled={!Number(amount)} onClick={()=>apply('credit',{player:row.id,amount:Number(amount)},
+     `Начислить ${row.name} ${amount} платных самоцветов как компенсацию?`)}>Начислить</button>
+   </div>
+   <h3>Ограничения</h3>
+   {player?.sanctions.length?player.sanctions.map(s=><div className="adm-row" key={s.kind}>
+    <p>{sanctions[s.kind]} · {s.expires_at?'до '+new Date(s.expires_at).toLocaleString('ru'):'бессрочно'} · {s.reason}</p>
+    <button type="button" className="adm-btn" disabled={s.assigned_role!==role} onClick={()=>apply('lift',{player:row.id,kind:s.kind},`Снять «${sanctions[s.kind]}» с ${row.name}?`)}>Снять</button>
+   </div>):<p className="hint">Ограничений нет.</p>}
+   <div className="adm-row">
+    <label>Ограничение<select value={sanction} onChange={e=>setSanction(e.target.value as Sanction)}>
+     {Object.entries(sanctions).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label>
+    <label>До (пусто — бессрочно)<input type="datetime-local" value={expires} onChange={e=>setExpires(e.target.value)}/></label>
+    <button type="button" className="adm-btn danger" onClick={()=>{
+     const at=expires?new Date(expires):null;
+     if(at&&!(at.getTime()>Date.now()))return confirm('Дата окончания должна быть в будущем.',async()=>'Исправьте дату');
+     apply('sanction',{player:row.id,kind:sanction,expiresAt:at?.toISOString()??null},`Установить «${sanctions[sanction]}» для ${row.name} ${at?'до '+at.toLocaleString('ru'):'бессрочно'}?`);
+    }}>Установить</button>
+   </div>
+   {!!player?.orders.length&&<><h3>Покупки</h3><ul className="adm-list">{player.orders.map(o=><li key={o.operation_id}>
+    <b>{o.sku} · {o.price}</b>{o.refunded_at?<span className="hint">отменена</span>:<button type="button" className="adm-btn"
+     onClick={()=>apply('cancel_purchase',{player:row.id,purchase:o.operation_id},`Отменить покупку ${o.sku} и вернуть ${o.price} самоцветов?`)}>Отменить</button>}
+    <small>{new Date(o.created_at).toLocaleString('ru')}</small></li>)}</ul></>}
+  </Panel>
+ </>;
+}
+
+function AdminMain({status,confirm,onStatus,go}:{status:Status;confirm:Confirm;onStatus:(s:Status)=>void;go:(t:Tab)=>void}){
+ const [today,setToday]=useState<Report>();const [week,setWeek]=useState<Report>();
+ useEffect(()=>{void community<Report>('admin_analytics',{days:1,scope:'real'}).then(setToday).catch(()=>undefined);
+  void community<Report>('admin_analytics',{days:7,scope:'real'}).then(setWeek).catch(()=>undefined)},[]);
+ const toggle=(name:Feature)=>confirm(`${status.flags[name]?'Выключить':'Включить'} «${flags[name]}» для всех игроков?`,async()=>{
+  const r=await community<{status:string}>('admin_apply',{kind:'flag',operationId:crypto.randomUUID(),reason:'Переключено в админ-панели',
+   payload:{name,enabled:!status.flags[name]}});
+  onStatus(await community<Status>('admin_status'));
+  if(r.status!=='ok')throw new Error(resultText[r.status]??'Отклонено');return resultText.ok;
+ });
+ const purchases=(r?:Report)=>r?r.purchases.reduce((n,p)=>n+p.count,0):'…';
+ return <>
+  <Panel title="Сегодня · реальные игроки">
+   <div className="adm-grid">
+    <Stat label="Активных" value={today?.activePlayers??'…'}/><Stat label="Новых" value={today?.newPlayers??'…'}/>
+    <Stat label="Покупок" value={purchases(today)}/><Stat label="Рекламы досмотрено" value={today?.ads?.confirmed??'…'}/>
+   </div>
+  </Panel>
+  <Panel title="За 7 дней" right={<button type="button" className="adm-btn" onClick={()=>go('stats')}>Подробно</button>}>
+   <div className="adm-grid">
+    <Stat label="Активных" value={week?.activePlayers??'…'}/><Stat label="Новых" value={week?.newPlayers??'…'}/>
+    <Stat label="Вернулись на 1-й день" value={week?share(week.d1.returned,week.d1.eligible):'…'}/><Stat label="Покупок" value={purchases(week)}/>
+   </div>
+  </Panel>
+  <Panel title="Быстрые действия">
+   <div className="adm-row">
+    <button type="button" className="adm-primary" onClick={()=>go('mail')}>✉️ Подарок игрокам</button>
+    <button type="button" className="adm-btn" onClick={()=>go('players')}>👥 Найти игрока</button>
+    <button type="button" className="adm-btn" onClick={()=>go('events')}>⚔️ Мировой босс</button>
+   </div>
+  </Panel>
+  <Panel title="Игровые функции">
+   {(Object.keys(flags) as Feature[]).map(name=><Switch key={name} label={flags[name]} on={!!status.flags[name]}
+    disabled={name==='premium_shop'&&!status.flags[name]} onToggle={()=>toggle(name)}/>)}
+   <p className="hint">Продажи за Stars и платные самоцветы открываются только с решения владельца.</p>
+  </Panel>
+ </>;
+}
+
+/** Events: today's world boss (start, stop, settings) and the Brotherhood switch. */
+function AdminEvents(){
+ const [state,setState]=useState<BossState|null>();
+ useEffect(()=>{void bossState().then(setState).catch(()=>setState(null))},[]);
+ return <>
+  <Panel title="Мировой босс">
+   <p className="hint">Новый босс запускается сам раз в сутки; здоровье считается по числу активных игроков. Здесь можно запустить своего или завершить текущего.</p>
+   {state===undefined?<Empty text="Загрузка…"/>:!state?<Empty text="Сервер мирового босса недоступен."/>:!state.isAdmin?<Empty text="Ваш Telegram ID не в списке администраторов босса."/>
+    :<div className="wb-admin"><BossAdmin state={state} onState={setState} brotherhood={false}/></div>}
+  </Panel>
+  <Panel title="Братство (приглашения)"><BrotherhoodAdmin/></Panel>
+ </>;
+}
+
+function AdminLog({status}:{status:Status}){
+ const [more,setMore]=useState<Entry[]>([]);
+ const [end,setEnd]=useState(false);
+ async function older(){
+  const before=[...status.history,...more].at(-1)?.id;if(!before)return;
+  const page=await community<Status>('admin_status',{before}).catch(()=>undefined);
+  if(page?.history.length)setMore(m=>[...m,...page.history]);else setEnd(true);
+ }
+ return <>
+  <Panel title="Журнал действий администрации">
+   <ul className="adm-list">{[...status.history,...more].map(e=><li key={e.id}>
+    <b>{kindName[e.kind]??e.kind}</b><span className="hint">{new Date(e.occurred_at).toLocaleString('ru')}</span>
+    <small>{e.actor_role} · {e.actor_telegram} · {e.reason}</small></li>)}</ul>
+   {!end&&status.history.length>=30&&<button type="button" className="adm-btn" onClick={()=>void older()}>Предыдущие записи</button>}
+  </Panel>
+  <AdminPassword/>
+ </>;
+}
+const kindName:Record<string,string>={mail:'Письмо / подарок',credit:'Компенсация',sanction:'Ограничение',lift:'Снятие ограничения',flag:'Функция игры',
+ cancel_purchase:'Отмена покупки',search:'Поиск игрока',login:'Вход',password_changed:'Смена пароля',stars_refund:'Возврат Stars',test_account:'Тестовый аккаунт'};
 
 export function NetworkAdmin({onExit}:{onExit:()=>void}){
  const [status,setStatus]=useState<Status>();
- const [history,setHistory]=useState<Entry[]>([]);
- const [player,setPlayer]=useState<Player|null>();
- const [telegramId,setTelegramId]=useState('');
- const [reason,setReason]=useState('');
- const [amount,setAmount]=useState('');
- const [sanction,setSanction]=useState<Sanction>('chat_mute');
- const [expires,setExpires]=useState('');
- const [notice,setNotice]=useState('');
- const [busy,setBusy]=useState(false);
- const retry=useRef<{key:string;operationId:string}|undefined>(undefined);
- const target=useRef('');
+ const [giftTo,setGiftTo]=useState<string>();
  useEffect(()=>{
   const abort=new AbortController();
   void community<Status>('admin_status',{},abort.signal).then(setStatus,()=>{if(!abort.signal.aborted)onExit();});
   return ()=>abort.abort();
  },[onExit]);
  if(!status)return null;
-
- async function find(event:FormEvent){
-  event.preventDefault();
-  target.current='';
-  setPlayer(undefined);
-  setBusy(true);
-  setNotice('');
-  try{
-   const found=await community<Player|null>('admin_find_player',{telegramId});
-   target.current=telegramId;
-   setPlayer(found);
-   setStatus(await community<Status>('admin_status'));
-   setHistory([]);
-  }catch{setNotice('Поиск временно недоступен.');}
-  finally{setBusy(false);}
- }
- async function action(kind:string,payload:object){
-  if(busy||reason.trim().length<3)return;
-  const key=JSON.stringify({kind,payload,reason});
-  const operationId=retry.current?.key===key?retry.current.operationId:crypto.randomUUID();
-  retry.current={key,operationId};
-  setBusy(true);
-  setNotice('');
-  try{
-   const result=await community<{status:string}>('admin_apply',{kind,payload,reason,operationId});
-   retry.current=undefined;
-   setNotice(resultText[result.status]??'Операция отклонена.');
-   if(result.status==='ok')setReason('');
-   try{
-    if(target.current)setPlayer(await community<Player|null>('admin_find_player',{telegramId:target.current}));
-    setStatus(await community<Status>('admin_status'));
-    setHistory([]);
-   }catch{setNotice((resultText[result.status]??'Операция отклонена.')+' Обновите данные игрока через поиск.');}
-  }catch{setNotice('Проверьте связь и повторите то же действие.');}
-  finally{setBusy(false);}
- }
- async function older(){
-  const entries=history.length?history:status?.history??[];
-  const before=entries.at(-1)?.id;
-  if(!before)return;
-  try{
-   const page=await community<Status>('admin_status',{before});
-   if(page.history.length)setHistory(current=>[...current,...page.history]);
-   else setNotice('Более ранних записей нет.');
-  }catch{setNotice('Журнал временно недоступен.');}
- }
- const disabled=busy||reason.trim().length<3;
- return <details className="saga-disclosure" open>
-  <summary>Администрирование</summary>
-  <div className="wb-admin">
-   <form onSubmit={event=>void find(event)}>
-    <label>Telegram ID<input inputMode="numeric" pattern="[1-9][0-9]{0,15}" required
-     value={telegramId} onChange={event=>setTelegramId(event.target.value)}/></label>
-    <button className="action secondary" disabled={busy}>Найти игрока</button>
-   </form>
-   <label>Причина действия<input value={reason} maxLength={280} onChange={event=>setReason(event.target.value)}/></label>
-   {player===null&&<p>Игрок не найден.</p>}
-   {player&&<>
-    <h3>{player.name}</h3>
-    <p>Платные самоцветы · {player.paidGems}</p>
-    <form onSubmit={event=>{event.preventDefault();void action('credit',{player:player.id,amount:Number(amount)});}}>
-     <label>Компенсация за подтверждённый сбой<input type="number" min={1} max={1_000_000} step={1}
-      required value={amount} onChange={event=>setAmount(event.target.value)}/></label>
-     <button className="action secondary" disabled={disabled}>Начислить</button>
-    </form>
-    {player.orders.length>0&&<details className="saga-disclosure"><summary>Последние покупки</summary>
-     {player.orders.map(order=><div key={order.operation_id}>
-      <p>{order.sku} · {order.price} · {new Date(order.created_at).toLocaleString()}</p>
-      {order.refunded_at?<span>Отменена</span>:<button type="button" className="action secondary" disabled={disabled}
-       onClick={()=>void action('cancel_purchase',{player:player.id,purchase:order.operation_id})}>Отменить покупку</button>}
-     </div>)}
-    </details>}
-    <form onSubmit={event=>{
-     event.preventDefault();
-     const expiresAt=expires?new Date(expires):null;
-     if(expiresAt&&(!Number.isFinite(expiresAt.getTime())||expiresAt.getTime()<=Date.now())){
-      setNotice('Укажите будущую дату окончания.');return;
-     }
-     void action('sanction',{player:player.id,kind:sanction,expiresAt:expiresAt?.toISOString()??null});
-    }}>
-     <label>Ограничение<select value={sanction} onChange={event=>setSanction(event.target.value as Sanction)}>
-      {Object.entries(sanctions).map(([key,name])=><option key={key} value={key}>{name}</option>)}
-     </select></label>
-     <label>До (пусто — бессрочно)<input type="datetime-local" value={expires} onChange={event=>setExpires(event.target.value)}/></label>
-     <button className="action secondary" disabled={disabled}>Установить</button>
-    </form>
-    {player.sanctions.map(entry=><div key={entry.kind}>
-     <p>{sanctions[entry.kind]} · {entry.expires_at?new Date(entry.expires_at).toLocaleString():'бессрочно'} · {entry.reason}</p>
-     <button type="button" className="action secondary" disabled={disabled||entry.assigned_role!==status.role}
-      onClick={()=>void action('lift',{player:player.id,kind:entry.kind})}>Снять</button>
-    </div>)}
-   </>}
-   <details className="saga-disclosure"><summary>Сетевые функции</summary>
-    {(Object.keys(flags) as Feature[]).map(name=><button type="button" key={name} className="action secondary"
-     disabled={disabled||name==='premium_shop'&&!status.flags[name]}
-     onClick={()=>void action('flag',{name,enabled:!status.flags[name]})}>{flags[name]} · {status.flags[name]?'вкл':'выкл'}</button>)}
-   </details>
-   <details className="saga-disclosure"><summary>Журнал действий</summary>
-    <ul>{[...status.history,...history].map(entry=><li key={entry.id}>
-     {new Date(entry.occurred_at).toLocaleString()} · {entry.actor_role} · {entry.actor_telegram} · {entry.kind} · {entry.reason}
-    </li>)}</ul>
-    {status.history.length>=30&&<button type="button" className="action secondary" onClick={()=>void older()}>Предыдущие записи</button>}
-   </details>
-   <AdminFinance owner={status.role==='owner'}/>
-   <AdminAnalytics/>
-   {status.role==='owner'&&<AdminRed/>}
-   <AdminPassword/>
-   <button type="button" className="action secondary" onClick={()=>{void community('admin_lock').catch(()=>{});onExit();}}>Выйти из администрирования</button>
-   {notice&&<p role="status">{notice}</p>}
-  </div>
- </details>;
+ const owner=status.role==='owner'||status.role==='project_lead';
+ return <AdminShell role={status.role} onExit={onExit}>{(tab,confirm,go)=>{
+  switch(tab){
+   case 'main':return <AdminMain status={status} confirm={confirm} onStatus={setStatus} go={go}/>;
+   case 'players':return <AdminPlayers confirm={confirm} role={status.role} onGift={t=>{setGiftTo(t);go('mail')}}/>;
+   case 'mail':return <AdminMailTab key={giftTo??'mail'} confirm={confirm} owner={owner} preset={giftTo}/>;
+   case 'events':return <AdminEvents/>;
+   case 'stats':return <AdminAnalytics/>;
+   case 'finance':return <>{status.role==='owner'?<AdminRed/>:<Panel title="Обеспеченные красные алмазы"><Empty text="Раздел доступен только владельцу."/></Panel>}<AdminFinance owner={status.role==='owner'}/></>;
+   case 'log':return <AdminLog status={status}/>;
+  }
+ }}</AdminShell>;
 }

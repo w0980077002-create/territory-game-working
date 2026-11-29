@@ -23,6 +23,7 @@ const networkActions:Partial<Record<string,string>>={
 actions.add('market_workshop');
 actions.add('reminders');
 actions.add('remind');
+for(const action of ['mail_inbox','mail_claim','admin_mail_send','admin_mail_history','admin_players','admin_mark_test'])actions.add(action);
 const maxInput=16_384;
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -64,7 +65,18 @@ function valid(action:string,body:Record<string,unknown>){
   case 'admin_apply':return validAdmin(body);
   case 'admin_unlock':return keys===2&&text(body.login,32)&&text(body.password,72);
   case 'admin_lock':return keys===0;
-  case 'admin_analytics':return keys===0||keys===1&&Number.isSafeInteger(body.days)&&Number(body.days)>=1&&Number(body.days)<=90;
+  case 'admin_analytics':return keys===0||keys===1&&Number.isSafeInteger(body.days)&&Number(body.days)>=1&&Number(body.days)<=90||
+   keys===2&&Number.isSafeInteger(body.days)&&Number(body.days)>=1&&Number(body.days)<=90&&['real','test','all'].includes(String(body.scope));
+  case 'mail_inbox':case 'admin_mail_history':return keys===0;
+  case 'mail_claim':return keys===1&&isUuid(body.mail);
+  case 'admin_mail_send':return keys>=5&&keys<=6&&isUuid(body.operationId)&&['one','list','active','all'].includes(String(body.target))&&
+   text(body.subject,80)&&text(body.body,1000)&&isRecord(body.payload)&&
+   (body.telegram===undefined?keys===5:keys===6&&Array.isArray(body.telegram)&&body.telegram.length<=500&&body.telegram.every(t=>typeof t==='string'&&/^[1-9][0-9]{0,15}$/.test(t)));
+  case 'admin_players':return keys<=3&&(body.query===undefined||typeof body.query==='string'&&body.query.length<=64)&&
+   (body.filter===undefined||['all','real','test','sanctioned','paying'].includes(String(body.filter)))&&
+   (body.offset===undefined||Number.isSafeInteger(body.offset)&&Number(body.offset)>=0&&Number(body.offset)<=100000)&&
+   Object.keys(body).every(k=>['query','filter','offset'].includes(k));
+  case 'admin_mark_test':return keys===2&&isUuid(body.player)&&typeof body.test==='boolean';
   case 'assortment':case 'rewarded_ad':case 'rewarded_claims':return keys===0;
   case 'assortment_invoice':return keys===1&&typeof body.sku==='string'&&/^edition-[a-z]{3,8}$/.test(body.sku);
   case 'reminders':return keys===1&&typeof body.enabled==='boolean';
@@ -341,8 +353,19 @@ Deno.serve(async request=>{
    const result=await rpc('vvr_track',{p_player:player,p_events:value.body.events});
    return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'track_rejected'});
   }
+  if(['mail_inbox','mail_claim','admin_mail_send','admin_mail_history','admin_players','admin_mark_test'].includes(value.action)){
+   const b=value.body,call=value.action==='mail_inbox'?rpc('vvr_mail_inbox',{p_player:player})
+    :value.action==='mail_claim'?rpc('vvr_mail_claim',{p_player:player,p_mail:b.mail})
+    :value.action==='admin_mail_history'?rpc('vvr_admin_mail_history',{p_actor:player})
+    :value.action==='admin_players'?rpc('vvr_admin_players',{p_actor:player,p_query:b.query??null,p_filter:b.filter??'all',p_offset:b.offset??0})
+    :value.action==='admin_mark_test'?rpc('vvr_admin_mark_test',{p_actor:player,p_player:b.player,p_test:b.test})
+    :rpc('vvr_admin_mail_send',{p_actor:player,p_operation:b.operationId,p_target:b.target,p_telegram:b.telegram??null,
+     p_subject:b.subject,p_body:b.body,p_payload:b.payload});
+   const result=await call;
+   return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:value.action.startsWith('admin')?'admin_request_rejected':'mail_rejected'});
+  }
   if(value.action==='admin_analytics'){
-   const result=await rpc('vvr_analytics_report',{p_actor:player,p_days:value.body.days??14});
+   const result=await rpc('vvr_analytics_report',{p_actor:player,p_days:value.body.days??14,p_scope:value.body.scope??'real'});
    return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'admin_request_rejected'});
   }
   if(value.action==='admin_find_player'){
