@@ -19,7 +19,7 @@ import {useWorld,type WorldCard} from './worldUi';
 import {audio} from './AudioDirector';
 import {haptic} from '../core/telegram';
 type State='none'|'approach'|'decide'|'act'|'after';
-const decideSeconds:Record<EventKind,number>={cache:9,caravan:9,altar:12,ambush:7,omen:0};
+const decideSeconds:Record<EventKind,number>={cache:6,caravan:6,altar:9,ambush:6,omen:0};
 const actSeconds:Record<EventKind,number>={cache:2.6,caravan:3.2,altar:1.5,ambush:1,omen:0};
 const INK='#1b2b44';
 const raiders:Record<string,string[]>={sled:['03_pirate_bandit','04_club_raider'],courier:['02_roman_spearman','01_sword_shield_veteran'],boar:['08_armored_boar']};
