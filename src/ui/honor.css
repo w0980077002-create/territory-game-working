@@ -25,8 +25,16 @@
 }
 .game .combat-controls .battle-cry .icon { width: 66px; height: 58px; opacity: 1; filter: drop-shadow(0 4px 3px #000a); }
 .game .combat-controls .battle-cry b { font-size: 23px; line-height: 1; }
-.game .combat-controls .battle-cry:disabled { border-color: #86745c; background: #25252b; }
-.game .combat-controls .battle-cry:disabled .icon { opacity: .65; }
+/* Cooldown: the frame stays golden, a dark sweep shows the time left, the number stays readable. */
+.game .combat-controls .battle-cry { overflow: hidden; }
+.game .combat-controls .battle-cry::before { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(#0b0d14d0 calc(var(--cd, 0) * 360deg), #0000 0); }
+.game .combat-controls .battle-cry .icon, .game .combat-controls .battle-cry b { position: relative; z-index: 1; }
+.game .combat-controls .battle-cry:disabled { border-color: #a88654; background: radial-gradient(ellipse at 50% 25%, #6e5236, #1e1a22 72%); opacity: 1; filter: none; }
+.game .combat-controls .battle-cry:disabled .icon { opacity: .9; filter: saturate(.7) drop-shadow(0 4px 3px #000a); }
+.game .combat-controls .battle-cry:disabled b { font-size: 34px; color: #fff; text-shadow: 0 0 6px #000, 0 2px 3px #000; }
+.game .combat-controls .battle-cry:not(:disabled) { animation: cry-ready 1.4s ease-in-out infinite; }
+@keyframes cry-ready { 50% { box-shadow: 0 0 0 4px #18212d, 0 0 26px 6px #ffcf6a, inset 0 0 0 4px #ffc3a77a; } }
 
 .saga-modal[data-panel="honor"] .modal-body {
   padding: 8px clamp(8px, 3vw, 18px);
