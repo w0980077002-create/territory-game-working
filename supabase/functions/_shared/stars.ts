@@ -18,7 +18,10 @@ export async function botApi(botToken:string,method:string,body:object={}):Promi
 
 const isRecord=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const terms='Покупки в VIKING VS ROME оплачиваются Telegram Stars и дают игровые самоцветы. Неиспользованную покупку можно вернуть в течение 14 дней: напишите /paysupport. Добровольная поддержка проекта не даёт игровых преимуществ.';
+// Full texts live next to the game (public/legal); the base can move with the game's address.
+const legal=(globalThis as {Deno?:{env:{get(k:string):string|undefined}}}).Deno?.env.get('VVR_LEGAL_URL')??'https://w0980077002-create.github.io/territory-game-working/legal/';
+const terms='Покупки в VIKING VS ROME оплачиваются Telegram Stars и дают игровые товары. Неиспользованную покупку можно вернуть в течение 14 дней: напишите /paysupport. Добровольная поддержка проекта не даёт игровых преимуществ.\n\n'+
+ 'Условия: '+legal+'terms.html\nКонфиденциальность: '+legal+'privacy.html\nВозвраты: '+legal+'refunds.html';
 
 /** Telegram → bot webhook. Non-200 makes Telegram retry, so database failures on payment return 500. */
 export async function handleWebhook(request:Request,sessionKey:string,botToken:string,rpc:Rpc){

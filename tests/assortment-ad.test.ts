@@ -12,5 +12,5 @@ test('Monetag postback: only the secret, our zone, our attempt and a paid reward
   assert.equal((await adPostback(url(ok),undefined,'123456')).status,'forbidden','not configured');
   assert.equal((await adPostback(url(ok.replace('valued','non_valued')),'s3cret','123456')).status,'ignored');
   assert.equal((await adPostback(url(ok.replace('123456','999')),'s3cret','123456')).status,'ignored');
-  assert.equal((await adPostback(url(ok.replace(attempt,'770693083')),'s3cret','123456')).status,'ignored','telegram ids are never ymid');
+  assert.equal((await adPostback(url(ok.replace(attempt,'123456789')),'s3cret','123456')).status,'ignored','telegram ids are never ymid');
 });
