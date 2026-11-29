@@ -50,7 +50,10 @@ export async function handle(input:unknown,deps:Deps):Promise<Reply>{
    await deps.rpc('vvr_network_policy',{p_telegram:id,p_feature:'world_boss'})!==true)
    return {status:403,body:{error:'world_boss_unavailable'}};
   switch(body.action){
-   case 'state':return ok(await deps.rpc('vvr_world_boss_state',{p_telegram_id:id}));
+   case 'state':
+    // One boss a day starts by itself on the first look after the previous day (vvr_world_boss_ensure).
+    await Promise.resolve(deps.rpc('vvr_world_boss_ensure',{})).catch(()=>undefined);
+    return ok(await deps.rpc('vvr_world_boss_state',{p_telegram_id:id}));
    case 'attack':
     if(typeof body.requestId!=='string'||!UUID.test(body.requestId))return bad();
     return ok(await deps.rpc('vvr_world_boss_attack',{p_telegram_id:id,p_name:who.name,p_request_id:body.requestId}));
