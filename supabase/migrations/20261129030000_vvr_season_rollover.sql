@@ -1,6 +1,5 @@
 -- Seasons rolled only by hand: after the last one ended, Arena wins and world boss damage were silently dropped
--- from rankings. A new 28-day season now starts by itself when the first result arrives after the previous one,
--- and every rating season gets a matching game season for the season pass and badge.
+-- from rankings. A new 28-day season now starts by itself when the first result arrives after the previous one.
 create function vvr.ensure_season(p_at timestamptz)
 returns void language plpgsql security definer set search_path=pg_catalog as $$
 declare last_end timestamptz; n integer; names constant text[]:=array['Сезон Севера','Сезон Рима','Сезон Драккаров','Сезон Валгаллы','Сезон Легионов','Сезон Штормов'];
@@ -18,20 +17,6 @@ begin
 end;
 $$;
 revoke all on function vvr.ensure_season(timestamptz) from public,anon,authenticated,service_role;
-
-create function vvr.mirror_assortment_season()
-returns trigger language plpgsql security definer set search_path=pg_catalog as $$
-begin
- insert into vvr.assortment_seasons(title,starts_at,ends_at) values(new.name,new.starts_at,new.ends_at);
- return new;
-end;
-$$;
-revoke all on function vvr.mirror_assortment_season() from public,anon,authenticated,service_role;
-create trigger mirror_assortment_season after insert on vvr.seasons for each row execute function vvr.mirror_assortment_season();
--- The running rating season gets its game season now.
-insert into vvr.assortment_seasons(title,starts_at,ends_at)
- select s.name,s.starts_at,s.ends_at from vvr.seasons s where s.ends_at>clock_timestamp()
-  and not exists(select from vvr.assortment_seasons a where a.starts_at<s.ends_at and a.ends_at>s.starts_at);
 
 create or replace function vvr.record_score(p_player uuid,p_metric text,p_event uuid,p_points bigint,p_occurred_at timestamptz)
 returns boolean language plpgsql security definer set search_path=pg_catalog
