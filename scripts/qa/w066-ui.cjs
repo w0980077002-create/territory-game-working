@@ -103,7 +103,7 @@ const rewards={
      }
      return route.fulfill({headers,json:{status:'ineligible'}});
     });
-    let balance=100,posted='',trade,chatPost,guild=null,claimed=false,equipped=null,enhanced=false,premium=15,premiumOrders=new Map(),premiumClosed=false,adminUnlocked=false,adminCalls=[],tracked=[];
+    let balance=100,posted='',trade,chatPost,guild=null,claimed=false,equipped=null,enhanced=false,premium=15,premiumOrders=new Map(),premiumClosed=false,adminUnlocked=false,adminCalls=[],tracked=[],adShown=false;
     await context.route(endpoint,async route=>{
      const request=route.request();
      const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type,authorization'};
@@ -180,6 +180,8 @@ const rewards={
       ['gems-100',50,200,true],['gems-320',150,640,true],['gems-550',250,550,false],['gems-1150',500,2300,true],['gems-2400',1000,4800,true],
       ['gems-6200',2500,12400,true],['gems-13000',5000,26000,true],['support-50',50,0,false],['support-250',250,0,false],['support-1000',1000,0,false]]
       .map(([sku,stars,gems,bonus])=>({sku,kind:sku.startsWith('support')?'support':'gems',title:sku,stars,gems,bonus}))};
+     if(action==='rewarded_ad')data={status:'ok',attempt:'0f8e5a2c-1111-4222-8333-444455556666',zone:'123456',sdk:'https://sdk.qa.invalid/monetag.js'};
+     if(action==='rewarded_claims')data={status:'ok',receipts:adShown?[{attempt:'0f8e5a2c-1111-4222-8333-444455556666',day:'2026-11-29',n:1}]:[]};
      if(action==='assortment')data=process.env.QA_STARS_OPEN?{open:true,adsReady:true,adTokens:0,owned:['edition-flag'],vipUntil:null,season:null,
       offers:[['edition-north','Северный набор',150],['edition-rome','Римский набор',150],['edition-vip','VIP на 30 дней',250],['edition-pass','Сезонный пропуск',500],['edition-flag','Флаг морехода',100]]
        .map(([sku,title,stars])=>({sku,title,stars}))}:{open:false,adsReady:false,adTokens:0,owned:[],vipUntil:null,season:null,offers:[]};
@@ -200,6 +202,11 @@ const rewards={
      if(action==='ranking')data={season:{name:'Северный сезон'},seasons:[],rows:[{rank:1,name:'Алиса',points:70,mine:true}]};
      await route.fulfill({json:data,headers});
     });
+    // Fake Monetag SDK: defines show_<zone>, records the ymid it was called with.
+    await context.route('https://sdk.qa.invalid/monetag.js',route=>route.fulfill({contentType:'application/javascript',
+     body:"window.show_123456=o=>{window.__adYmid=o.ymid;return Promise.resolve()};"}));
+    await context.exposeFunction('__qaAdShown',()=>{adShown=true});
+    await context.addInitScript(()=>{const t=setInterval(()=>{if(window.__adYmid){clearInterval(t);window.__qaAdShown()}},100)});
     await context.route(endpoint+'/backup',async route=>{
      const req=route.request();
      const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type,authorization'};
@@ -444,6 +451,12 @@ const rewards={
       await page.screenshot({path:`.tmp/donate-${width}.png`});
       await stars.getByRole('button',{name:'▶ Смотреть'}).scrollIntoViewIfNeeded();
       await page.screenshot({path:`.tmp/donate-more-${width}.png`});
+      // Voluntary ad: SDK shows with our attempt as ymid; the reward arrives only from the server receipt, once.
+      const goldBefore=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).gold,saveKey);
+      await stars.getByRole('button',{name:'▶ Смотреть'}).tap();
+      await stars.getByText(/Получено: 300 золота/).waitFor({timeout:15000});
+      assert.equal(await page.evaluate(()=>window.__adYmid),'0f8e5a2c-1111-4222-8333-444455556666','ymid is the attempt, not the Telegram id');
+      await page.waitForFunction(([key,before])=>JSON.parse(localStorage.getItem(key)).gold===before+300,[saveKey,goldBefore]);
      }else{
       await stars.getByText('Покупки за Stars скоро откроются.').waitFor();
       assert.equal(await stars.getByRole('button').count(),0,'closed shop shows no Stars buttons');
