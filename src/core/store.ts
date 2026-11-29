@@ -107,8 +107,9 @@ const inventoryCapacity=balance.loot_test_settings.starter_inventory_capacity;
 /** The warehouse holds what the backpack cannot; beyond this, plain new gear is dismantled at once so the save stays
  * within Telegram's cloud limit (about 760 stored items stopped progress). Items already stored are never touched. */
 export const STORAGE_CAPACITY=300;
-/** Gear worth a player's look is always stored: sets, perks, named items, mythic and above, upgrades, protected items. */
-const keepsake=(p:Player,item:Item)=>!!item.set||!!item.perk||!!item.uniqueId||item.rarity>=6||compareItem(item,p)>0||requiresSalvageConfirmation(p,item)||!!salvageRestriction(p,item);
+/** Gear worth a player's look is always stored: sets, perks, named items, mythic and above, wings, the active trophy and upgrades. */
+const keepsake=(p:Player,item:Item)=>!!item.set||!!item.perk||!!item.uniqueId||!!uniqueOf(item)||item.rarity>=6||item.slot==='wings'||
+ p.rewardOffer?.itemId===item.id||compareItem(item,p)>0||!!salvageRestriction(p,item);
 const protectedOrigin=/босс|трофей|награда|покупка|boss|trophy|reward|shop/i;
 export function salvageProtection(p:Player,item:Item):string|undefined{
  if(item.slot==='wings')return 'крылья';
@@ -167,7 +168,8 @@ function placeLoot(p:Player,item:Item,allowAutoSalvage=false){
   return 'salvaged';
  }
  if(p.inventory.length>=inventoryCapacity){
-  if((p.pendingLoot?.length??0)>=STORAGE_CAPACITY&&!keepsake(p,item)){salvageReward(p,item);return 'salvaged';}
+  // Only ordinary drops (waves, Horn) are dismantled; trophies, purchases and rewards are always stored.
+  if(allowAutoSalvage&&(p.pendingLoot?.length??0)>=STORAGE_CAPACITY&&!keepsake(p,item)){salvageReward(p,item);return 'salvaged';}
   (p.pendingLoot??=[]).push(item);
   return 'stored';
  }

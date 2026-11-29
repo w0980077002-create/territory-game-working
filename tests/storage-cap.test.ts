@@ -10,11 +10,12 @@ test('a full warehouse dismantles plain new gear but keeps valuable items and ne
  p.inventory=Array.from({length:balance.loot_test_settings.starter_inventory_capacity},(_,n)=>plain(1000+n));
  p.pendingLoot=Array.from({length:STORAGE_CAPACITY},(_,n)=>plain(n));
  const stored=JSON.stringify(p.pendingLoot),gold=p.gold;
- addLoot(p,plain(9999));
+ addLoot(p,plain(9999),true);
  assert.equal(p.pendingLoot.length,STORAGE_CAPACITY,'plain gear is not stored');
  assert.ok(p.gold>gold,'it is dismantled into gold');
  assert.equal(JSON.stringify(p.pendingLoot),stored,'stored items are untouched');
- addLoot(p,{...makeItem('ring1',1,6),id:'mythic'});
- addLoot(p,{...makeItem('ring1',1,2),id:'set-piece',set:'stone'});
- assert.equal(p.pendingLoot.length,STORAGE_CAPACITY+2,'mythic and set gear are kept');
+ addLoot(p,{...makeItem('ring1',1,6),id:'mythic'},true);
+ addLoot(p,{...makeItem('ring1',1,2),id:'set-piece',set:'stone'},true);
+ addLoot(p,plain(8888));
+ assert.equal(p.pendingLoot.length,STORAGE_CAPACITY+3,'mythic and set gear and trophies/rewards are kept');
 });
