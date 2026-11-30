@@ -38,3 +38,12 @@ test('one flight, two passes: the dragon mirrors only while fully off screen and
  assert.ok(before.x-GLOW>=LANE&&after.x-GLOW>=LANE,'fully past the right edge around the mirror');
  assert.ok(!/scaleX\(\.|rotate\(/.test(block('ad-dragon-face')+block('ad-dragon-bob')+block('ad-dragon-fly')),'no squeeze or rotation');
 });
+
+test('the dragon answers a tap in both passes whether or not rewarded ads are ready', async () => {
+ const {readFileSync}=await import('node:fs');
+ const css=readFileSync('src/ui/adDragon.css','utf8'),tsx=readFileSync('src/ui/AdDragon.tsx','utf8');
+ assert.match(css,/\.game \.ad-dragon \{[^}]*pointer-events: auto/);
+ assert.ok(!/\.ad-dragon[^{]*\{[^}]*pointer-events: none/.test(css.replace(/\.game \.ad-dragon-lane \{[^}]*\}/,'')),'only the empty lane lets taps through');
+ assert.ok(!/disabled=\{!?(tappable|ready)/.test(tsx),'the flying dragon is never a disabled button');
+ assert.match(tsx,/Дракон пока бережёт подарок для героев/);
+});
