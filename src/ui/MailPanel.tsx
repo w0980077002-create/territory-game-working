@@ -11,6 +11,8 @@ import {RewardArt} from './RewardArt';
 import {CardDialog, DialogShell} from './SagaUI';
 import './mail.css';
 import {WorldBossMail} from './WorldBossPanel';
+import {AdminMail} from './AdminMail';
+import {communityEnabled} from '../community/client';
 import {worldBossEnabled} from '../worldBoss/client';
 
 const dateFormat = new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'});
@@ -31,6 +33,7 @@ export function MailPanel({p}: {p:Player}) {
       onClick={()=>action({kind:'claimAll'})}>Забрать всё</button>
   </footer>;
   return <DialogShell panel="mail" title="Почта" footer={footer}>
+    {communityEnabled&&<AdminMail p={p}/>}
     {worldBossEnabled()&&<WorldBossMail p={p} onLetters={setBossLetters}/>}
     {letters.length ? <ul className="mail-list">{letters.map(entry => <li key={entry.id}>
       <button type="button" className="mail-letter" data-unread={!entry.read} onClick={()=>{
