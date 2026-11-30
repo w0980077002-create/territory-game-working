@@ -2,9 +2,7 @@
  * the enemies' name plates (≈480), below the chapter title and the «Войти» button, and under the side menus (z-index 3), so it never covers the hero, enemies, HP or the battle controls. */
 .game .ad-dragon-lane { position: absolute; z-index: 2; left: 0; top: 246px; width: 864px; height: 200px; pointer-events: none; overflow: hidden; }
 .game .ad-dragon { position: absolute; left: 0; top: 2px; width: 300px; height: 157px; padding: 0; border: 0; background: none;
-  pointer-events: none; animation: ad-dragon-fly 14s linear both; }
-.game .ad-dragon.is-tappable { pointer-events: auto; cursor: pointer; }
-.game .ad-dragon:disabled { opacity: 1; filter: none; box-shadow: none; }
+  pointer-events: auto; cursor: pointer; touch-action: manipulation; animation: ad-dragon-fly 14s linear both; }
 .game .ad-dragon .ad-dragon-face { display: block; width: 100%; height: 100%; animation: ad-dragon-face 14s step-end both; }
 .game .ad-dragon .ad-dragon-bob { display: block; width: 100%; height: 100%; animation: ad-dragon-bob 1.3s ease-in-out infinite alternate; }
 .dragon-art { display: block; position: relative; width: 100%; height: 100%; }
