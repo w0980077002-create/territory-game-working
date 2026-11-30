@@ -1,0 +1,38 @@
+/* Reward dragon over the battlefield, in the 864-unit game space. The lane sits between the stage title and the top of
+ * the enemies' name plates (≈480), below the chapter title and the «Войти» button, and under the side menus (z-index 3), so it never covers the hero, enemies, HP or the battle controls. */
+.game .ad-dragon-lane { position: absolute; z-index: 2; left: 0; top: 246px; width: 864px; height: 200px; pointer-events: none; overflow: hidden; }
+.game .ad-dragon { position: absolute; left: 0; top: 2px; width: 300px; height: 157px; padding: 0; border: 0; background: none;
+  pointer-events: none; animation: ad-dragon-fly 14s linear both; }
+.game .ad-dragon.is-tappable { pointer-events: auto; cursor: pointer; }
+.game .ad-dragon:disabled { opacity: 1; filter: none; box-shadow: none; }
+.game .ad-dragon .ad-dragon-face { display: block; width: 100%; height: 100%; animation: ad-dragon-face 14s step-end both; }
+.game .ad-dragon .ad-dragon-bob { display: block; width: 100%; height: 100%; animation: ad-dragon-bob 1.3s ease-in-out infinite alternate; }
+.dragon-art { display: block; position: relative; width: 100%; height: 100%; }
+.dragon-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.dragon-art img[hidden] { display: block; visibility: hidden; }
+.game .ad-dragon .dragon-art { filter: drop-shadow(0 6px 4px #0006); }
+.game .ad-dragon.is-tappable .dragon-art { animation: ad-dragon-glow 1.6s ease-in-out infinite; }
+/* One flight in two passes. The dragon box is 300 × 157 game units; the glow adds ≤ 14 more, so
+ * ±340 / 904 keeps every wing tip and the tail outside the 864-wide lane, which clips (overflow: hidden).
+ * Pass 1: from fully off the left edge to fully off the right edge. Off screen it mirrors at once (ad-dragon-face, a
+ * step at 50 %, while the box is at x ≥ 904). Pass 2: from fully off the right edge back to fully off the left edge.
+ * No turn on screen, no squeeze, no rotation of the picture. */
+@keyframes ad-dragon-fly {
+  0% { transform: translate(-340px, 12px); }
+  24% { transform: translate(282px, -6px); }
+  47% { transform: translate(904px, 8px); }
+  53% { transform: translate(904px, 8px); }
+  76% { transform: translate(282px, -8px); }
+  100% { transform: translate(-340px, 10px); }
+}
+@keyframes ad-dragon-face { 0% { transform: scaleX(1); } 50%, 100% { transform: scaleX(-1); } }
+@keyframes ad-dragon-bob { from { transform: translateY(-7px); } to { transform: translateY(7px); } }
+@keyframes ad-dragon-glow { 50% { filter: drop-shadow(0 0 14px #ffd86b) drop-shadow(0 6px 4px #0006); } }
+.ad-dragon-offer { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.ad-dragon-offer .dragon-art { width: 240px; height: 125px; }
+@media (prefers-reduced-motion: reduce) {
+  .game .ad-dragon .ad-dragon-bob { animation: none; }
+}
+/* Reduced motion: the dragon waits in place (still tappable) instead of flying, and never flips. */
+.game .ad-dragon.is-static { animation: none; transform: translate(282px, 0); }
+.game .ad-dragon.is-static .ad-dragon-face { animation: none; }

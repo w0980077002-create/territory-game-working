@@ -30,3 +30,30 @@ export async function claimAdRewards(){
  useGame.getState().mutate(p=>{given=applyAdReceipts(p,r.receipts!)});
  return given;
 }
+
+/** Whether a voluntary rewarded view can start now (owner enabled ads and Monetag is configured). Cached briefly. */
+let readyCache:{at:number;ready:boolean}|undefined;
+export async function adsAvailable(now=Date.now()){
+ if(readyCache&&now-readyCache.at<5*60_000)return readyCache.ready;
+ const r=await community<{adsReady?:boolean}>('assortment',{},AbortSignal.timeout(8000)).catch(()=>({adsReady:false}));
+ readyCache={at:now,ready:r.adsReady===true};
+ return readyCache.ready;
+}
+export const forgetAdsAvailability=()=>{readyCache=undefined};
+
+export type AdOutcome={status:'given';given:string[]}|{status:'pending'|'unavailable'|'error'};
+/** One voluntary view through the single Monetag integration; the reward comes only from the provider's confirmed postback. */
+export async function watchRewardedAd(wait=(ms:number)=>new Promise(done=>setTimeout(done,ms))):Promise<AdOutcome>{
+ try{
+  const ad=await community<{status:string;attempt?:string;zone?:string;sdk?:string}>('rewarded_ad',{},AbortSignal.timeout(8000));
+  if(ad.status!=='ok'||!ad.attempt||!ad.zone||!ad.sdk)return {status:'unavailable'};
+  const show=await loadAdSdk(ad.sdk,ad.zone);
+  await show({ymid:ad.attempt}).catch(()=>undefined);
+  for(let i=0;i<6;i++){
+   await wait(2500);
+   const given=await claimAdRewards().catch(()=>[] as string[]);
+   if(given.length)return {status:'given',given};
+  }
+  return {status:'pending'};
+ }catch{return {status:'error'}}
+}
