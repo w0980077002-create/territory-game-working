@@ -3,8 +3,8 @@
 -- counts only on Monetag's postback with our secret, zone and a paid event, one receipt per view, attempts live 10 minutes.
 alter table vvr.rewarded_impressions add column place text not null default 'privileges'
  check (place in ('privileges','dragon','daily','pve','forge','companions','horn','wings','dark'));
-drop index if exists vvr.rewarded_impressions_player;
-create index rewarded_impressions_player on vvr.rewarded_impressions(player_id,completed_on,place,created_at);
+-- The existing index rewarded_impressions_player(player_id,completed_on,created_at) stays; this one serves the per-place counts.
+create index rewarded_impressions_place on vvr.rewarded_impressions(player_id,completed_on,place,created_at);
 
 create function vvr.ad_place_limit(p_place text)
 returns integer language sql immutable set search_path=pg_catalog as $$
