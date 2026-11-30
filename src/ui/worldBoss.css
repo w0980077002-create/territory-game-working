@@ -66,3 +66,7 @@
 .wb-mail h3 .icon { width: 18px; height: 18px; }
 .wb-me span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-height: 700px) { .wb-scene { height: 132px; aspect-ratio: auto; object-fit: cover; } .wb-stage { background-size: auto 80%, auto, cover, auto; } }
+/* Administration letters: subject opens the text; the gift and claim stay on the row. */
+.admin-mail .admin-mail-head { display: grid; min-width: 0; padding: 0; border: 0; background: none; text-align: left; color: inherit; }
+.admin-mail li.is-open { grid-template-columns: 1fr auto auto; }
+.admin-mail .admin-mail-body { grid-column: 1 / -1; margin: 2px 0 4px; color: #f3e2bd; font-size: 12px; line-height: 1.4; white-space: pre-line; }

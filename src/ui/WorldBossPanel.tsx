@@ -164,7 +164,7 @@ export function BossLetters({p,letters,onClaim}:{p:Player;letters:BossLetter[];o
  </li>})}</ul>;
 }
 
-function BossAdmin({state,onState}:{state:BossState;onState:(s:BossState)=>void}){
+export function BossAdmin({state,onState,brotherhood=true}:{state:BossState;onState:(s:BossState)=>void;brotherhood?:boolean}){
  const notice=useGame(s=>s.notice),e=state.event?.status==='open'?state.event:null;
  const [form,setForm]=useState({title:'Ётун Хримтурс',boss:'minotaur_echo',hp:5000000,minutes:1440,cooldown:8,daily:40,min:900,max:1400});
  const set=(k:keyof typeof form,v:string)=>setForm(f=>({...f,[k]:k==='title'||k==='boss'?v:Number(v)}));
@@ -184,7 +184,7 @@ function BossAdmin({state,onState}:{state:BossState;onState:(s:BossState)=>void}
    <button className="action" type="submit">Запустить босса</button>
    <p className="hint">Награды — по умолчанию сервера (золото, Хаосит, жетоны Арены). Изменение наград — параметр config события.</p>
   </form>}
-  {communityEnabled&&<BrotherhoodAdmin/>}
+  {brotherhood&&communityEnabled&&<BrotherhoodAdmin/>}
  </div>;
 }
 

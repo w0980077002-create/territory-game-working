@@ -104,6 +104,21 @@ export function rollItem(p:Player,forcedSlot?:Slot,setBase:number=dropRules.setC
  if(item.slot!=='wings'&&p.stage>1&&Math.random()<setChance(setBase,p.blessing)){const open=Math.min(5,regionIndex(p.stage)+legendLap(p.stage)*6);asSetItem(item,setOfRegion(setBase===dropRules.setChanceHorn?Math.floor(Math.random()*(open+1)):regionIndex(p.stage)))}
  return applyForgeMastery(item,p)}
 const inventoryCapacity=balance.loot_test_settings.starter_inventory_capacity;
+/** The warehouse holds what the backpack cannot; beyond this, plain new gear is dismantled at once so the save stays
+ * within Telegram's cloud limit (about 760 stored items stopped progress). Items already stored are never touched. */
+export const STORAGE_CAPACITY=300;
+/** Gear worth a player's look is always stored: sets, perks, named items, mythic and above, wings and upgrades. */
+const STORAGE_HARD_CAP=450;
+const keepsake=(p:Player,item:Item)=>{
+ const named=!!item.uniqueId||!!uniqueOf(item)||item.slot==='wings'||!!salvageRestriction(p,item);
+ // Past the hard cap only named gear and wings are stored, and only a first copy (repeat drops become gold).
+ if((p.pendingLoot?.length??0)>=STORAGE_HARD_CAP){
+  if(salvageRestriction(p,item))return true;
+  const key=(i:Item)=>uniqueOf(i)?.name??(i.slot==='wings'?'wings:'+i.name:undefined),own=key(item);
+  return named&&!!own&&![...p.inventory,...(p.pendingLoot??[]),...Object.values(p.equipment)].some(o=>!!o&&o.id!==item.id&&key(o)===own);
+ }
+ return named||!!item.perk||!!item.set||item.rarity>=6||compareItem(item,p)>0;
+};
 const protectedOrigin=/босс|трофей|награда|покупка|boss|trophy|reward|shop/i;
 export function salvageProtection(p:Player,item:Item):string|undefined{
  if(item.slot==='wings')return 'крылья';
@@ -162,6 +177,8 @@ function placeLoot(p:Player,item:Item,allowAutoSalvage=false){
   return 'salvaged';
  }
  if(p.inventory.length>=inventoryCapacity){
+  // Only ordinary drops (waves, Horn) are dismantled; trophies, purchases and rewards are always stored.
+  if(allowAutoSalvage&&(p.pendingLoot?.length??0)>=STORAGE_CAPACITY&&!keepsake(p,item)){salvageReward(p,item);return 'salvaged';}
   (p.pendingLoot??=[]).push(item);
   return 'stored';
  }
@@ -439,7 +456,12 @@ export const useGame=create<Store>((set,get)=>{
    g.notice(`Получено ${items.length} · осталось на хранении ${(get().p.pendingLoot??[]).length}`);
    return items.length;
   },
- keepReward:()=>{if(get().p.rewardOffer&&!get().p.rewardOffer!.resolved)get().mutate(p=>{p.rewardOffer!.resolved=true})},
+ keepReward:()=>{if(get().p.rewardOffer&&!get().p.rewardOffer!.resolved)get().mutate(p=>{
+  p.rewardOffer!.resolved=true;
+  // Kept automatically after every boss: with a full warehouse a plain trophy becomes gold and XP instead of piling up.
+  const id=p.rewardOffer!.itemId,stored=p.pendingLoot??[],item=stored.find(i=>i.id===id);
+  if(item&&stored.length>STORAGE_CAPACITY&&!keepsake(p,item)){p.pendingLoot=stored.filter(i=>i.id!==id);salvageReward(p,item)}
+ })},
  configure:settings=>{
   if(!writable())return;
   const g=get(),changes={

@@ -103,7 +103,7 @@ const rewards={
      }
      return route.fulfill({headers,json:{status:'ineligible'}});
     });
-    let balance=100,posted='',trade,chatPost,guild=null,claimed=false,equipped=null,enhanced=false,premium=15,premiumOrders=new Map(),premiumClosed=false,adminUnlocked=false,adminCalls=[],tracked=[],adShown=false;
+    let balance=100,posted='',trade,chatPost,guild=null,claimed=false,equipped=null,enhanced=false,premium=15,premiumOrders=new Map(),premiumClosed=false,adminUnlocked=false,adminCalls=[],mailSent=[],tracked=[],adShown=false;
     await context.route(endpoint,async route=>{
      const request=route.request();
      const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type,authorization'};
@@ -189,7 +189,15 @@ const rewards={
      if(action.startsWith('admin_'))adminCalls.push(action);
      if(action==='admin_analytics')data={days:body.days??14,newPlayers:4,activePlayers:9,funnel:{m5:3,m15:2,m30:1},
       d1:{eligible:4,returned:2},d7:{eligible:2,returned:1},battles:{campaign:{count:40,wins:31}},
-      purchases:[{sku:'horn',currency:'gems',count:3,total:300}],errors:[{code:'typeerror',count:2,players:1,example:'x is undefined'}]};
+      purchases:[{sku:'horn',currency:'gems',count:3,total:300}],errors:[{code:'typeerror',count:2,players:1,example:'x is undefined'}],
+      ads:{started:5,confirmed:4,players:2},scope:body.scope??'real'};
+     if(action==='admin_players')data=[{id:'11111111-1111-4111-8111-111111111111',telegram:'92002',name:'Бьорн',created:'2026-11-28T10:00:00Z',
+      last_seen:new Date().toISOString(),stage:41,paid_gems:0,test:false,sanctions:0,paying:false}];
+     if(action==='admin_find_player')data={id:'11111111-1111-4111-8111-111111111111',name:'Бьорн',paidGems:0,orders:[],sanctions:[]};
+     if(action==='admin_mail_history')data=mailSent.map((m,i)=>({id:'m'+i,subject:m.subject,target:m.target,payload:m.payload,recipients:3,claimed:0,
+      createdAt:new Date().toISOString(),expiresAt:new Date(Date.now()+864e6).toISOString(),by:'92001'}));
+     if(action==='admin_mail_send'){mailSent.push(body);data={status:'ok',id:'m',sent:3};}
+     if(action==='mail_inbox')data=[];
      if(action==='admin_unlock'){
       adminUnlocked=body.login==='owner'&&body.password==='qa-owner-pass';
       data={status:adminUnlocked?'ok':'invalid'};
@@ -335,27 +343,55 @@ const rewards={
     assert.equal(await menu.getByText('Администрирование').count(),0);
     assert.equal(adminCalls.length,0,'ordinary menu does not probe admin access');
     for(let i=0;i<5;i++)await menu.getByRole('heading',{name:'Меню'}).click();
+    if(process.env.QA_SHOTS&&width===390)await page.screenshot({path:process.env.QA_SHOTS+'/admin-login.png'});
     await menu.getByLabel('Логин').fill('owner');
     await menu.getByLabel('Пароль').fill('wrong');
     await menu.getByRole('button',{name:'Войти'}).click();
     await menu.getByText('Неверный логин или пароль.').waitFor();
     await menu.getByLabel('Пароль').fill('qa-owner-pass');
     await menu.getByRole('button',{name:'Войти'}).click();
-    await menu.getByText('Администрирование').waitFor();
-    await menu.getByText('Логин и пароль').waitFor();
-    await menu.getByText('Аналитика',{exact:true}).click();
-    await menu.getByText('Первая сессия ≥5 мин · 3 из 4 · 75 %').waitFor();
-    await menu.getByText('Вернулись на 1-й день · 2 из 4 · 50 %').waitFor();
-    await menu.getByText('typeerror · 2 раз · игроков 1 · x is undefined').waitFor();
-    await menu.getByRole('button',{name:'7 дн.'}).click();
-    for(let i=0;i<40&&adminCalls.filter(a=>a==='admin_analytics').length<2;i++)await page.waitForTimeout(100);
-    assert.ok(adminCalls.filter(a=>a==='admin_analytics').length>=2);
+    // The panel opens over the game like the TERRITORY admin: tabs, panels, confirmation for every significant action.
+    const admin=page.getByRole('dialog',{name:'Админ-панель'});
+    await admin.getByText('Игровые функции').waitFor();
+    if(process.env.QA_SHOTS&&width===390)await page.screenshot({path:process.env.QA_SHOTS+'/admin-main.png'});
+    await admin.getByRole('button',{name:/Аналитика/}).click();
+    await admin.getByText('Первая сессия ≥5 мин · 3 из 4 · 75 %').waitFor();
+    await admin.getByText('Вернулись на 1-й день · 2 из 4 · 50 %').waitFor();
+    await admin.getByText('typeerror · 2 раз · игроков 1 · x is undefined').waitFor();
+    await admin.getByText('Начато просмотров · 5 · подтверждено сетью · 4 · игроков · 2').waitFor();
+    if(process.env.QA_SHOTS&&width===390)await page.screenshot({path:process.env.QA_SHOTS+'/admin-stats.png'});
+    const reports=adminCalls.filter(a=>a==='admin_analytics').length;
+    await admin.getByRole('button',{name:'Тестовые'}).click();
+    await admin.getByRole('button',{name:'7 дн.'}).click();
+    for(let i=0;i<40&&adminCalls.filter(a=>a==='admin_analytics').length<reports+2;i++)await page.waitForTimeout(100);
+    assert.ok(adminCalls.filter(a=>a==='admin_analytics').length>=reports+2);
+    await admin.getByRole('button',{name:/Игроки/}).first().click();
+    await admin.getByRole('button',{name:/Бьорн/}).click();
+    await admin.getByText('Тестовый аккаунт').waitFor();
+    if(process.env.QA_SHOTS&&width===390)await page.screenshot({path:process.env.QA_SHOTS+'/admin-profile.png'});
+    await admin.getByRole('button',{name:/Отправить письмо или подарок/}).click();
+    await admin.getByLabel('Telegram ID игрока').waitFor();
+    assert.equal(await admin.getByLabel('Telegram ID игрока').inputValue(),'92002');
+    await admin.getByRole('button',{name:'Активным за 7 дней'}).click();
+    await admin.getByLabel('Тема').fill('Еженедельный подарок');
+    await admin.getByLabel('Текст').fill('Спасибо, что играете!');
+    await admin.getByLabel('Количество').first().fill('5000');
+    await admin.getByRole('button',{name:'Отправить',exact:true}).click();
+    await page.getByRole('alertdialog').getByText(/Отправить письмо «Еженедельный подарок» всем, кто играл за 7 дней\? Подарок: Золото × 5[\s\u00a0]000/).waitFor();
+    assert.equal(mailSent.length,0,'nothing is sent before confirmation');
+    if(process.env.QA_SHOTS&&width===390)await page.screenshot({path:process.env.QA_SHOTS+'/admin-confirm.png'});
+    await page.getByRole('alertdialog').getByRole('button',{name:'Подтвердить'}).click();
+    await admin.getByText('Письмо отправлено · получателей: 3').waitFor();
+    assert.deepEqual(mailSent[0].payload,{gold:5000});
+    assert.equal(mailSent[0].target,'active');
+    await admin.getByText(/Активным за 7 дней · Золото × 5/).waitFor();
+    if(process.env.QA_SHOTS&&width===390)await page.screenshot({path:process.env.QA_SHOTS+'/admin-mail.png'});
     // The first analytics batch leaves 3 s after launch.
     for(let i=0;i<40&&!tracked.some(event=>event.kind==='enter');i++)await page.waitForTimeout(250);
     assert.ok(tracked.some(event=>event.kind==='enter'),'the launch is reported');
-    assert.equal(await fits(menu),true);
-    await menu.getByRole('button',{name:'Выйти из администрирования'}).click();
-    await menu.getByText('Администрирование').waitFor({state:'detached'});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'admin panel fits the screen');
+    await admin.getByRole('button',{name:'Выйти'}).click();
+    await admin.waitFor({state:'detached'});
     assert.equal(adminUnlocked,false);
     await menu.getByRole('button',{name:'Закрыть'}).click();
     if(width===430){
