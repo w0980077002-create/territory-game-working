@@ -5,36 +5,34 @@
   pointer-events: none; animation: ad-dragon-fly 14s linear both; }
 .game .ad-dragon.is-tappable { pointer-events: auto; cursor: pointer; }
 .game .ad-dragon:disabled { opacity: 1; filter: none; box-shadow: none; }
-.game .ad-dragon .ad-dragon-turn { display: block; width: 100%; height: 100%; animation: ad-dragon-turn 14s ease-in-out both; }
+.game .ad-dragon .ad-dragon-face { display: block; width: 100%; height: 100%; animation: ad-dragon-face 14s step-end both; }
 .game .ad-dragon .ad-dragon-bob { display: block; width: 100%; height: 100%; animation: ad-dragon-bob 1.3s ease-in-out infinite alternate; }
 .dragon-art { display: block; position: relative; width: 100%; height: 100%; }
 .dragon-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .dragon-art img[hidden] { display: block; visibility: hidden; }
 .game .ad-dragon .dragon-art { filter: drop-shadow(0 6px 4px #0006); }
 .game .ad-dragon.is-tappable .dragon-art { animation: ad-dragon-glow 1.6s ease-in-out infinite; }
-/* One flight: in from the left, out to the right side, a smooth turn, back out to the left. */
+/* One flight in two passes. The dragon box is 300 × 157 game units; the glow adds ≤ 14 more, so
+ * ±340 / 904 keeps every wing tip and the tail outside the 864-wide lane, which clips (overflow: hidden).
+ * Pass 1: from fully off the left edge to fully off the right edge. Off screen it mirrors at once (ad-dragon-face, a
+ * step at 50 %, while the box is at x ≥ 904). Pass 2: from fully off the right edge back to fully off the left edge.
+ * No turn on screen, no squeeze, no rotation of the picture. */
 @keyframes ad-dragon-fly {
-  0% { transform: translate(-320px, 14px); }
-  22% { transform: translate(160px, -8px); }
-  44% { transform: translate(520px, 6px); }
-  50% { transform: translate(556px, -6px); }
-  56% { transform: translate(520px, 4px); }
-  78% { transform: translate(160px, -10px); }
-  100% { transform: translate(-330px, 12px); }
+  0% { transform: translate(-340px, 12px); }
+  24% { transform: translate(282px, -6px); }
+  47% { transform: translate(904px, 8px); }
+  53% { transform: translate(904px, 8px); }
+  76% { transform: translate(282px, -8px); }
+  100% { transform: translate(-340px, 10px); }
 }
-/* The flat picture has no 3/4 view, so the flip itself is kept short: the dragon banks, narrows to 45 %, mirrors within
- * ~0.15 s and opens up again. A painted turn frame would replace this squeeze. */
-@keyframes ad-dragon-turn {
-  0%, 44% { transform: scaleX(1) rotate(0); }
-  49.4% { transform: scaleX(.45) translateY(-6px) rotate(-5deg); }
-  50.6% { transform: scaleX(-.45) translateY(-6px) rotate(-5deg); }
-  56%, 100% { transform: scaleX(-1) rotate(0); }
-}
-@keyframes ad-dragon-bob { from { transform: translateY(-7px) rotate(-3deg); } to { transform: translateY(7px) rotate(3deg); } }
+@keyframes ad-dragon-face { 0% { transform: scaleX(1); } 50%, 100% { transform: scaleX(-1); } }
+@keyframes ad-dragon-bob { from { transform: translateY(-7px); } to { transform: translateY(7px); } }
 @keyframes ad-dragon-glow { 50% { filter: drop-shadow(0 0 14px #ffd86b) drop-shadow(0 6px 4px #0006); } }
 .ad-dragon-offer { display: grid; justify-items: center; gap: 8px; text-align: center; }
 .ad-dragon-offer .dragon-art { width: 240px; height: 125px; }
 @media (prefers-reduced-motion: reduce) {
   .game .ad-dragon .ad-dragon-bob { animation: none; }
 }
-.game .ad-dragon.is-static { transform: translate(530px, 0); }
+/* Reduced motion: the dragon waits in place (still tappable) instead of flying, and never flips. */
+.game .ad-dragon.is-static { animation: none; transform: translate(282px, 0); }
+.game .ad-dragon.is-static .ad-dragon-face { animation: none; }

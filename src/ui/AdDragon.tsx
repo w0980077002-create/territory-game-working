@@ -11,7 +11,7 @@ import {art} from '../data/catalog';
 import './adDragon.css';
 
 
-/** The reward dragon: one flight left → right, a turn, and back right → left. Tapping it during the flight offers a
+/** The reward dragon: one flight in two passes, left → right, mirrored while fully off screen, then right → left. Tapping it during the flight offers a
  * voluntary rewarded view; the reward comes only from Monetag's confirmed postback. Without configured ads it is just a
  * passing dragon that cannot be tapped. */
 export function AdDragon(){
@@ -57,7 +57,7 @@ export function AdDragon(){
   {flight>0&&<div className="ad-dragon-lane" key={flight} aria-hidden={!tappable}>
    <button type="button" className={'ad-dragon'+(tappable?' is-tappable':'')+(reduced?' is-static':'')} tabIndex={tappable?0:-1} disabled={!tappable}
     aria-label="Дракон с подарком: посмотреть рекламу за награду" onClick={()=>{setFlight(0);setOffer(true)}}>
-    <span className="ad-dragon-turn"><span className="ad-dragon-bob"><DragonArt/></span></span>
+    <span className="ad-dragon-face"><span className="ad-dragon-bob"><DragonArt/></span></span>
    </button>
   </div>}
   {offer&&<CardDialog title="Дракон с подарком" onClose={()=>{if(!busy)setOffer(false)}} actions={<>
@@ -69,7 +69,7 @@ export function AdDragon(){
 }
 
 /** Flight frames of the approved painted dragon (transparent WebP, right-facing side view), listed in
- * src/data/dragon-frames.json. The frames carry the wing beat; the flight path, bob and the turn (a squeeze and mirror) are
+ * src/data/dragon-frames.json. The frames carry the wing beat; the flight path, bob and the off-screen mirror are
  * CSS. Every frame stays mounted, so the beat never waits for a decode. Without frames there is no dragon at all. */
 const FRAMES=(dragonFrames as {fly:string[]}).fly;
 export const dragonArtReady=FRAMES.length>=4;
