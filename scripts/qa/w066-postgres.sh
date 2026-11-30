@@ -37,8 +37,10 @@ pg < tests/pg/w066-admin-mail.sql
 pg < tests/pg/w066-promo-codes.sql
 # Two players redeem a single-use promo code at the same moment: exactly one gets the letter.
 pg <<'SQL'
-do $$declare o uuid:=vvr.resolve_player('31101','Race owner');begin
- insert into vvr.admin_access(player_id,role) values(o,'owner') on conflict (player_id) do update set role='owner';
+do $$declare o uuid:=vvr.resolve_player('31101','Race lead');begin
+ -- Scratch cluster: earlier steps already have an owner, so the race uses the project lead role (it may create codes too).
+ delete from vvr.admin_access where role='project_lead' and player_id<>o;
+ insert into vvr.admin_access(player_id,role) values(o,'project_lead') on conflict (player_id) do update set role='project_lead';
  insert into vvr.admin_credentials(player_id,login,password_hash,unlocked_until)
   values(o,'raceowner',extensions.crypt('x',extensions.gen_salt('bf',4)),clock_timestamp()+interval '1 hour')
   on conflict (player_id) do update set unlocked_until=excluded.unlocked_until;
