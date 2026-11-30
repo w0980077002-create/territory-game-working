@@ -18,7 +18,7 @@ export function adReward(p:Player,place:AdPlace,n:number):Reward{
   case 'dragon':return {gold:150,mats:mats(2)};
   case 'daily':return {gold:200,solo:{awakeShard:5}};
   case 'pve':return {mats:mats(3)};
-  case 'forge':return {gold:400};
+  case 'forge':return {gold:100,mats:mats(2)};
   case 'companions':return {solo:{soul:4}};
   case 'horn':return {horn:3,chaosite:3};
   case 'wings':return {solo:{wing:6}};

@@ -22,7 +22,7 @@ const limits={privileges:10,dragon:2,daily:1,pve:2,forge:1,companions:1,horn:1,w
    const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
    const used={},receipts=[],begun=[];let shows=0;
    const seed=require('./ui-fixture.cjs')(1,true);
-   seed.stage=120;seed.forge=3;
+   seed.stage=120;seed.forge=3;seed.horn=0;seed.hornAt=Date.now();
    await context.route('https://telegram.org/**',route=>route.abort());
    await context.route('https://libtl.com/**',route=>route.fulfill({contentType:'text/javascript',
     body:'window.show_12389375=function(o){window.__shows=(window.__shows||0)+1;window.__ymid=o.ymid;return Promise.resolve()}'}));
@@ -70,15 +70,15 @@ const limits={privileges:10,dragon:2,daily:1,pve:2,forge:1,companions:1,horn:1,w
    }
    await open('forge');
    const forge=page.locator('[data-ad-place="forge"]');
-   await forge.getByText('За просмотр: 400 золота').waitFor({timeout:15000});
+   await forge.getByText(/^За просмотр: 100 золота · 2 × /).waitFor({timeout:15000});
    await forge.getByText('Осталось сегодня: 1 из 1').waitFor();
    assert.equal(await page.evaluate(()=>window.__shows||0),0,'no ad without a tap');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'forge fits the screen');
    if(shots)await page.screenshot({path:`${shots}/ad-forge-${width}.png`});
    const before=await gold();
    await forge.getByRole('button',{name:/^Смотреть рекламу/}).tap();
-   await forge.getByText('Получено: 400 золота').waitFor({timeout:20000});
-   assert.equal(await gold(),before+400,'given once');
+   await forge.getByText(/^Получено: 100 золота · 2 × /).waitFor({timeout:20000});
+   assert.equal(await gold(),before+100,'given once');
    assert.equal(await page.evaluate(()=>window.__shows),1);
    assert.equal(await forge.getByRole('button',{name:/^Смотреть рекламу/}).count(),0,'the forge limit hides the button');
    assert.deepEqual(begun,['forge']);
@@ -96,7 +96,31 @@ const limits={privileges:10,dragon:2,daily:1,pve:2,forge:1,companions:1,horn:1,w
    await priv.getByRole('button',{name:/^Смотреть рекламу/}).tap();
    await priv.getByText(/^Получено: 300 золота/).waitFor({timeout:20000});
    await priv.getByText('Осталось сегодня: 9 из 10').waitFor();
-   assert.equal(await gold(),before+700);
+   assert.equal(await gold(),before+400);
+   if(width===390){
+    // The full day: Privileges' remaining 9, then the other places' 9 after the forge, each limit on its own.
+    for(let i=2;i<=10;i++){
+     await priv.getByRole('button',{name:/^Смотреть рекламу/}).tap();
+     await page.waitForFunction(n=>window.__shows===n,i+1);
+     if(i<10)await priv.getByText(`Осталось сегодня: ${10-i} из 10`).waitFor({timeout:20000});
+    }
+    await page.waitForFunction(()=>!document.querySelector('[data-ad-place="privileges"] .ad-offer-watch'),null,{timeout:20000});
+    await page.evaluate(()=>window.__lootborn.useGame.getState().open(null));
+    for(const [panel,place,count] of [['rewards','daily',1],['adventure','pve',2],['companions','companions',1],['loot','horn',1],['wings','wings',1],['realm','dark',1]]){
+     await open(panel);
+     const offer=page.locator(`[data-ad-place="${place}"]`);
+     for(let k=0;k<count;k++){
+      await offer.getByRole('button',{name:/^Смотреть рекламу/}).tap();
+      await offer.getByText(/^Получено: /).waitFor({timeout:20000});
+     }
+     assert.equal(await offer.getByRole('button',{name:/^Смотреть рекламу/}).count(),0,place+' limit');
+    }
+    const given=receipts.reduce((m,r)=>({...m,[r.place]:(m[r.place]??0)+1}),{});
+    assert.deepEqual(given,{forge:1,privileges:10,daily:1,pve:2,companions:1,horn:1,wings:1,dark:1});
+    assert.equal(receipts.length,18,'dragon (2) is checked by dragon-tap; 10 privileges + 8 here');
+    const claimed=await page.evaluate(()=>window.__lootborn.useGame.getState().p.claimed.filter(c=>c.startsWith('ad:')).length);
+    assert.equal(claimed,18,'each confirmed view is applied once');
+   }
    assert.deepEqual(errors,[]);
    console.log(`${width} px: forge and privileges offers, one view each, limits and widths`);
    await context.close();
