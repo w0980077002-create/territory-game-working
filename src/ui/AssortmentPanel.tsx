@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from 'react';
 import {community} from '../community/client';
-import {claimAdRewards,loadAdSdk} from '../community/ads';
+import {claimAdRewards,watchRewardedAd} from '../community/ads';
 import {claimVipGift,vipGiftReady,VIP_GIFT} from '../core/vip';
 import {claimPass,passClaims,PASS_TIERS} from '../core/seasonPass';
 import {rewardText} from '../saga/rewards';
@@ -76,21 +76,12 @@ export function AssortmentPanel() {
   }
   async function watch() {
     if(busy)return;
-    setBusy(true);setMessage('');
-    try{
-      const ad=await community<{status:string;attempt?:string;zone?:string;sdk?:string}>('rewarded_ad',{},AbortSignal.timeout(8000));
-      if(ad.status!=='ok'||!ad.attempt||!ad.zone||!ad.sdk){setMessage('Просмотр пока недоступен или дневной лимит исчерпан.');return}
-      const show=await loadAdSdk(ad.sdk,ad.zone);
-      await show({ymid:ad.attempt}).catch(()=>undefined);
-      setMessage('Проверяем просмотр…');
-      for(let i=0;i<6;i++){
-        await new Promise(done=>setTimeout(done,2500));
-        const given=await claimAdRewards().catch(()=>[] as string[]);
-        if(given.length){setMessage('Получено: '+given.join(' · '));void load().catch(()=>undefined);return}
-      }
-      setMessage('Подтверждение ещё не пришло. Награда появится при следующем открытии витрины.');
-    }catch{setMessage('Реклама сейчас недоступна')}
-    finally{setBusy(false)}
+    setBusy(true);setMessage('Проверяем просмотр…');
+    const r=await watchRewardedAd();
+    setMessage(r.status==='given'?'Получено: '+r.given.join(' · '):r.status==='pending'?'Подтверждение ещё не пришло. Награда появится при следующем открытии витрины.'
+      :r.status==='unavailable'?'Просмотр пока недоступен или дневной лимит исчерпан.':'Реклама сейчас недоступна');
+    if(r.status==='given')void load().catch(()=>undefined);
+    setBusy(false);
   }
 
   const icons:Record<string,string>={'edition-north':'rune','edition-rome':'chest','edition-vip':'crown','edition-pass':'scroll','edition-flag':'ship'};
