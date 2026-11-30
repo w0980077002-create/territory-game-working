@@ -88,10 +88,11 @@ export async function assortmentAction(kind:string, body:Record<string,unknown>,
   }
   const result = await rpc('vvr_assortment_order',{p_player:player,p_sku:body.sku});
   if (!result.ok || !result.data || typeof result.data!=='object') return reply(503,{error:'unavailable'});
-  const order = result.data as {status:string; order?:string;title?:string;stars?:number};
+  const order = result.data as {status:string; order?:string;title?:string;stars?:number;kind?:string};
   if (order.status!=='ok') return reply(200,order);
   const invoice = await botApi(bot,'createInvoiceLink',{title:order.title,
-    description:'Игровое оформление и удобства VIKING VS ROME. Возврат: /paysupport.',
+    description:order.kind==='bundle'?'Набор ресурсов VIKING VS ROME. Награды придут письмом в Почту игры. Возврат до получения: /paysupport.'
+      :'Игровое оформление и удобства VIKING VS ROME. Возврат: /paysupport.',
     payload:order.order,currency:'XTR',prices:[{label:order.title,amount:order.stars}]});
   return invoice.ok ? reply(200,{status:'ok',link:invoice.result}) : reply(503,{error:'invoice_failed'});
 }

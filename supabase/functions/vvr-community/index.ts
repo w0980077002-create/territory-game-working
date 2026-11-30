@@ -88,7 +88,7 @@ function valid(action:string,body:Record<string,unknown>){
    Number.isSafeInteger(body.days)&&Number(body.days)>=1&&Number(body.days)<=365&&
    Number.isSafeInteger(body.mailDays)&&Number(body.mailDays)>=1&&Number(body.mailDays)<=90;
   case 'assortment':case 'rewarded_ad':case 'rewarded_claims':return keys===0;
-  case 'assortment_invoice':return keys===1&&typeof body.sku==='string'&&/^edition-[a-z]{3,8}$/.test(body.sku);
+  case 'assortment_invoice':return keys===1&&typeof body.sku==='string'&&/^(edition-[a-z]{3,8}|bundle-[a-z0-9-]{3,24})$/.test(body.sku);
   case 'reminders':return keys===1&&typeof body.enabled==='boolean';
   case 'remind':return keys===2&&(body.kind==='ships'||body.kind==='horn')&&typeof body.at==='string'&&
    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(body.at)&&Number.isFinite(Date.parse(body.at));

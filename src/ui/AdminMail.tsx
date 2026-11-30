@@ -3,7 +3,7 @@ import {useGame} from '../core/store';
 import type {Player} from '../core/types';
 import {tg} from '../core/telegram';
 import {rewardText} from '../saga/rewards';
-import {adminInbox,adminLetterApplied,applyAdminLetter,claimAdminLetter,giftReward,hasGift,promoInputValid,promoText,redeemPromo,type AdminLetter} from '../community/adminMail';
+import {adminInbox,adminLetterApplied,applyAdminLetter,claimAdminLetter,giftReward,hasGift,hornRoomShort,promoInputValid,promoText,redeemPromo,type AdminLetter} from '../community/adminMail';
 import {CommunityError} from '../community/client';
 import {Icon} from './Icon';
 import {MiniReward} from './MiniReward';
@@ -45,13 +45,16 @@ export function AdminMail({p,onLetters}:{p:Player;onLetters?:(count:number)=>voi
  </form>;
  if(!letters.length)return <section className="world-boss wb-mail admin-mail" aria-label="Подарочный промокод">{promoForm}</section>;
  async function claim(l:AdminLetter){
-  if(busy)return;setBusy(l.id);
+  if(busy)return;
+  const room=hasGift(l.payload)&&!l.claimed?hornRoomShort(p,l.payload):undefined;
+  if(room!==undefined){notice(`Освободите место в Роге: в письме ${l.payload.horn} зарядов, свободно ${room}`);return}
+  setBusy(l.id);
   try{
    const r=await claimAdminLetter(l.id);
    if(r.status==='expired'){notice('Срок письма истёк');return}
    if((r.status==='ok'||r.status==='already')&&r.payload){
     let applied=false;mutate(draft=>{applied=applyAdminLetter(draft,l.id,r.payload!)});
-    notice(applied&&hasGift(r.payload)?'Подарок: '+rewardText(giftReward(r.payload)):'Подарок уже получен',applied?giftReward(r.payload):undefined);
+    notice(applied&&hasGift(r.payload)?'Подарок: '+rewardText(giftReward(r.payload,p)):'Подарок уже получен',applied?giftReward(r.payload,p):undefined);
    }
    await load();
   }catch{notice('Почта временно недоступна · попробуйте позже')}
@@ -64,7 +67,7 @@ export function AdminMail({p,onLetters}:{p:Player;onLetters?:(count:number)=>voi
     <button type="button" className="admin-mail-head" onClick={()=>setOpen(open===l.id?undefined:l.id)} aria-expanded={open===l.id}>
      <strong>{l.subject}</strong><small>{date.format(new Date(l.createdAt))} · до {date.format(new Date(l.expiresAt))}</small>
     </button>
-    {gift&&<MiniReward reward={giftReward(l.payload)}/>}
+    {gift&&<MiniReward reward={giftReward(l.payload,p)}/>}
     {done?<em>✓ Получено</em>:<button type="button" className="action" disabled={!!busy} onClick={()=>void claim(l)}>{gift?'Забрать':'Прочитано'}</button>}
     {open===l.id&&<p className="admin-mail-body">{l.body}</p>}
    </li>;})}</ul>

@@ -1,15 +1,13 @@
 import type {Player} from '../core/types';
 import {boxOf,peekBox} from '../saga/save';
-import {grant,type Reward} from '../saga/rewards';
+import {grant} from '../saga/rewards';
+import {giftReward,type AdminGift} from '../saga/gift';
+export {giftReward,hornRoomShort,type AdminGift} from '../saga/gift';
 import {community} from './client';
 
-/** A gift from the administration: only resources the server whitelists (never withdrawable red diamonds). */
-export interface AdminGift {gold?:number;gems?:number;chaosite?:number;horn?:number;tokens?:number;res?:Record<string,number>;mats?:Record<string,number>}
 export interface AdminLetter {id:string;subject:string;body:string;payload:AdminGift;createdAt:string;expiresAt:string;claimed:boolean}
 type AppliedBox={keys:string[]};
 
-export const giftReward=(g:AdminGift):Reward=>({...(g.gold?{gold:g.gold}:{}),...(g.gems?{gems:g.gems}:{}),...(g.chaosite?{chaosite:g.chaosite}:{}),
- ...(g.horn?{horn:g.horn}:{}),...(g.tokens?{tokens:g.tokens}:{}),...(g.res?{res:g.res}:{}),...(g.mats?{mats:g.mats}:{})} as Reward);
 export const hasGift=(g:AdminGift)=>Object.keys(g??{}).length>0;
 export function adminLetterApplied(p:Player,id:string){
  const keys=peekBox<AppliedBox>(p,'adminMail')?.keys;
@@ -22,7 +20,7 @@ export function applyAdminLetter(p:Player,id:string,gift:AdminGift){
  if(!Array.isArray(box.keys))box.keys=[];
  box.keys.push(id);
  if(box.keys.length>500)box.keys.splice(0,box.keys.length-500);
- grant(p,giftReward(gift));
+ grant(p,giftReward(gift,p));
  return true;
 }
 export const adminInbox=(signal?:AbortSignal)=>community<AdminLetter[]>('mail_inbox',{},signal??AbortSignal.timeout(8000));

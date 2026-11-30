@@ -1,0 +1,69 @@
+/* Shop 2.0 cards: one illustration per offer, contents, value at shop prices, limit and the Stars price. */
+.shop-bundles { display: grid; gap: 6px; min-width: 0; }
+.shop-bundles h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin: 6px 2px 0;
+  color: #ffe2a8; font: 800 14px/1.15 system-ui,sans-serif; text-shadow: 0 2px 0 #1a0c06; }
+.shop-bundles h3 small { color: #d8c4a2; font-weight: 600; font-size: 10px; }
+.bundle-note { margin: 0; padding: 6px 8px; border: 1px dashed #b88a57; border-radius: 8px; color: #f3dfc2; font-size: 11px; background: #2a170ecc; }
+.bundle-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+.bundle-card { min-width: 0; display: grid; grid-template-rows: 1fr auto; gap: 3px; padding: 3px;
+  border: 2px solid #9e6a43; border-radius: 10px 4px;
+  background: radial-gradient(ellipse at 50% 22%,#d9953f55,transparent 66%),var(--art-panel); box-shadow: var(--art-bevel); }
+.bundle-card[data-tier="premium"] { border-color: #e3b35c; background: radial-gradient(ellipse at 30% 30%,#ffcf6a40,transparent 60%),linear-gradient(#3a2210,#22130b); }
+.bundle-card[data-sku="bundle-p-odin"] { border-color: #8fb4ff; box-shadow: 0 0 0 1px #2a3e78,0 0 14px #5b86ff66,var(--art-bevel);
+  background: radial-gradient(ellipse at 28% 30%,#6f9cff3d,transparent 62%),linear-gradient(#1e2240,#140f1c); }
+.bundle-card[data-tier="carnival"] { border-color: #d77fd0; background: radial-gradient(ellipse at 50% 22%,#e57fd544,transparent 66%),var(--art-panel); }
+.bundle-face { display: grid; justify-items: center; gap: 2px; width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: #fff0d6; text-align: center; cursor: pointer; }
+.bundle-face img { width: 100%; max-width: 104px; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 4px 3px #12070388); }
+.bundle-text { display: grid; gap: 2px; min-width: 0; justify-items: center; }
+.bundle-text strong { font: 800 11px/1.12 system-ui,sans-serif; overflow-wrap: anywhere; }
+.bundle-text small { color: #d8c4a2; font-size: 9px; line-height: 1.15; }
+.bundle-text .mini-reward { justify-content: center; }
+.bundle-only { display: block; padding: 3px 5px; border-radius: 6px; background: #ffd56a22; color: #ffe7b0; font-size: 10px; line-height: 1.2; }
+.bundle-only b { color: #ffd56a; }
+.bundle-card.wide { grid-template-columns: minmax(0,1fr) auto; grid-template-rows: auto; align-items: center; }
+.bundle-card.wide .bundle-face { grid-template-columns: 96px minmax(0,1fr); justify-items: start; text-align: left; align-items: center; column-gap: 6px; }
+.bundle-card.wide .bundle-face img { max-width: 96px; }
+.bundle-card.wide .bundle-text { justify-items: start; }
+.bundle-card.wide .bundle-text .mini-reward { justify-content: flex-start; }
+.bundle-card.wide .bundle-buy { width: auto; min-width: 86px; padding: 0 8px; }
+.bundle-card[data-tier="premium"].wide .bundle-face { grid-template-columns: 112px minmax(0,1fr); }
+.bundle-card[data-tier="premium"].wide .bundle-face img { max-width: 112px; }
+.bundle-card.is-off .bundle-face img { filter: saturate(.7) drop-shadow(0 4px 3px #12070388); }
+.treasure-shop .bundle-buy:disabled b { font-size: 10px; line-height: 1.1; }
+.bundle-fund { display: grid; gap: 3px; }
+.bundle-message { margin: 0; color: #ffe2a8; }
+.bundle-detail-art { display: block; width: 150px; max-width: 46%; margin: 0 auto 4px; filter: drop-shadow(0 6px 4px #12070388); }
+.fund-steps { display: grid; gap: 3px; margin: 6px 0 0; padding: 0; list-style: none; }
+.fund-steps li { display: grid; grid-template-columns: 70px minmax(0,1fr) minmax(0,1fr); gap: 4px; align-items: center; padding: 4px 6px;
+  border-radius: 6px; background: #2a170e; color: #e9d6b6; font-size: 11px; opacity: .72; }
+.fund-steps li[data-reached="true"] { opacity: 1; background: #3b2312; }
+.fund-steps span[data-paid] { color: #ffd56a; }
+.fund-steps span[data-locked="true"]::before { content: '🔒 '; }
+.fund-steps span[data-claimed="true"] { text-decoration: line-through; opacity: .7; }
+@media (max-width: 359px) {
+  .bundle-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .bundle-card.wide { grid-template-columns: minmax(0,1fr); }
+  .bundle-card.wide .bundle-buy { width: 100%; }
+  .bundle-card.wide .bundle-face { grid-template-columns: 72px minmax(0,1fr); }
+  .bundle-card[data-tier="premium"].wide .bundle-face { grid-template-columns: 84px minmax(0,1fr); }
+  .fund-steps li { grid-template-columns: 54px minmax(0,1fr) minmax(0,1fr); font-size: 10px; }
+}
+/* New appearance themes (cosmetic only), the same elements as the Northern and Roman themes. */
+[data-vvr-style="edition-konung"] .avatar { border-color:#f2c45a; box-shadow:0 0 0 4px #3b2306,0 0 20px #f2c45acc,inset 0 0 0 4px #8a5a12; }
+[data-vvr-style="edition-konung"] .power-face { background:linear-gradient(#f6d071,#a86a12); box-shadow:inset 0 0 0 4px #5b3507; }
+[data-vvr-style="edition-konung"] .saga-modal { box-shadow:0 0 0 2px #f2c45a,0 0 24px #f2c45a88; }
+[data-vvr-style="edition-konung"] .harbor-scene { box-shadow:inset 0 0 0 2px #f2c45a; }
+[data-vvr-style="edition-odin"] .avatar { border-color:#9dbbff; box-shadow:0 0 0 4px #12183a,0 0 22px #6f9cffcc,inset 0 0 0 4px #c9a24a; animation: odin-runes 3s ease-in-out infinite; }
+[data-vvr-style="edition-odin"] .power-face { background:linear-gradient(#3c5fc8,#121a4a); box-shadow:inset 0 0 0 4px #c9a24a; }
+[data-vvr-style="edition-odin"] .saga-modal { box-shadow:0 0 0 2px #c9a24a,0 0 28px #6f9cff99; }
+[data-vvr-style="edition-odin"] .harbor-scene { box-shadow:inset 0 0 0 2px #9dbbff,inset 0 0 18px #6f9cff66; }
+[data-vvr-style="edition-carnival"] .avatar { border-color:#f08ad8; box-shadow:0 0 0 4px #3a0f33,0 0 18px #f08ad8cc,inset 0 0 0 4px #ffcf6a; }
+[data-vvr-style="edition-carnival"] .saga-modal { box-shadow:0 0 0 2px #f08ad8,0 0 24px #ffcf6a88; }
+@keyframes odin-runes { 50% { box-shadow:0 0 0 4px #12183a,0 0 30px #9dbbffee,inset 0 0 0 4px #e8c56a; } }
+@media (prefers-reduced-motion: reduce) { [data-vvr-style="edition-odin"] .avatar { animation: none; } }
+/* Contents wrap inside narrow cards instead of spilling into the neighbours. */
+.shop-bundles .bundle-text .mini-reward { display: flex; flex-wrap: wrap; gap: 2px 4px; max-width: 100%; overflow: hidden; }
+.shop-bundles .bundle-text .mini-reward .reward-piece { flex: 0 0 auto; font-size: 10px; }
+.shop-bundles .bundle-text .mini-reward .icon { width: 16px; height: 16px; }
+.shop-bundles .bundle-text strong, .shop-bundles .bundle-text small { max-width: 100%; overflow-wrap: anywhere; }
+.bundle-grid.two { grid-template-columns: repeat(2,minmax(0,1fr)); }

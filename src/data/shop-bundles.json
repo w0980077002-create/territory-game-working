@@ -1,0 +1,1143 @@
+[
+{
+"sku": "bundle-d1-s",
+"title": "Утренний дар · Кузница",
+"stars": 50,
+"tab": "special",
+"cadence": "day",
+"weekday": 1,
+"art": "gift-s",
+"value": 250,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 60,
+"gold": 1000,
+"res": {
+"ess": 20
+},
+"regionMats": 45
+}
+},
+{
+"sku": "bundle-d1-m",
+"title": "Дар воителя · Кузница",
+"stars": 100,
+"tab": "special",
+"cadence": "day",
+"weekday": 1,
+"art": "gift-m",
+"value": 541,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 120,
+"gold": 3000,
+"chaosite": 15,
+"res": {
+"ess": 40
+},
+"regionMats": 90
+}
+},
+{
+"sku": "bundle-d1-l",
+"title": "Дар ярла · Кузница",
+"stars": 150,
+"tab": "special",
+"cadence": "day",
+"weekday": 1,
+"art": "gift-l",
+"value": 918,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 200,
+"gold": 5000,
+"chaosite": 30,
+"res": {
+"ess": 70
+},
+"regionMats": 150
+}
+},
+{
+"sku": "bundle-d1-set",
+"title": "Комплект дня · Кузница",
+"stars": 300,
+"tab": "special",
+"cadence": "day",
+"weekday": 1,
+"art": "gift-set",
+"value": 1859,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 530,
+"gold": 9000,
+"chaosite": 45,
+"res": {
+"ess": 130
+},
+"regionMats": 285
+}
+},
+{
+"sku": "bundle-d2-s",
+"title": "Утренний дар · Спутники",
+"stars": 50,
+"tab": "special",
+"cadence": "day",
+"weekday": 2,
+"art": "gift-s",
+"value": 248,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 60,
+"res": {
+"seal": 5
+},
+"solo": {
+"soul": 20,
+"awakeShard": 40
+}
+}
+},
+{
+"sku": "bundle-d2-m",
+"title": "Дар воителя · Спутники",
+"stars": 100,
+"tab": "special",
+"cadence": "day",
+"weekday": 2,
+"art": "gift-m",
+"value": 552,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 120,
+"res": {
+"seal": 10
+},
+"solo": {
+"soul": 80,
+"awakeShard": 60
+}
+}
+},
+{
+"sku": "bundle-d2-l",
+"title": "Дар ярла · Спутники",
+"stars": 150,
+"tab": "special",
+"cadence": "day",
+"weekday": 2,
+"art": "gift-l",
+"value": 915,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 200,
+"res": {
+"seal": 18,
+"ess": 30
+},
+"solo": {
+"soul": 80,
+"awakeShard": 100
+}
+}
+},
+{
+"sku": "bundle-d2-set",
+"title": "Комплект дня · Спутники",
+"stars": 300,
+"tab": "special",
+"cadence": "day",
+"weekday": 2,
+"art": "gift-set",
+"value": 1865,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 530,
+"res": {
+"seal": 33,
+"ess": 30
+},
+"solo": {
+"soul": 180,
+"awakeShard": 200
+}
+}
+},
+{
+"sku": "bundle-d3-s",
+"title": "Утренний дар · Реликвии",
+"stars": 50,
+"tab": "special",
+"cadence": "day",
+"weekday": 3,
+"art": "gift-s",
+"value": 235,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 60,
+"res": {
+"shard": 18,
+"ess": 16
+}
+}
+},
+{
+"sku": "bundle-d3-m",
+"title": "Дар воителя · Реликвии",
+"stars": 100,
+"tab": "special",
+"cadence": "day",
+"weekday": 3,
+"art": "gift-m",
+"value": 551,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 120,
+"chaosite": 40,
+"res": {
+"shard": 40,
+"ess": 30
+}
+}
+},
+{
+"sku": "bundle-d3-l",
+"title": "Дар ярла · Реликвии",
+"stars": 150,
+"tab": "special",
+"cadence": "day",
+"weekday": 3,
+"art": "gift-l",
+"value": 917,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 200,
+"chaosite": 30,
+"res": {
+"shard": 70,
+"ess": 60
+}
+}
+},
+{
+"sku": "bundle-d3-set",
+"title": "Комплект дня · Реликвии",
+"stars": 300,
+"tab": "special",
+"cadence": "day",
+"weekday": 3,
+"art": "gift-set",
+"value": 1853,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 530,
+"chaosite": 70,
+"res": {
+"shard": 128,
+"ess": 106
+}
+}
+},
+{
+"sku": "bundle-d4-s",
+"title": "Утренний дар · Походы",
+"stars": 50,
+"tab": "special",
+"cadence": "day",
+"weekday": 4,
+"art": "gift-s",
+"value": 234,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 60,
+"horn": 40,
+"chaosite": 60,
+"res": {
+"ess": 20
+}
+}
+},
+{
+"sku": "bundle-d4-m",
+"title": "Дар воителя · Походы",
+"stars": 100,
+"tab": "special",
+"cadence": "day",
+"weekday": 4,
+"art": "gift-m",
+"value": 548,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 120,
+"gold": 2500,
+"horn": 50,
+"chaosite": 120,
+"res": {
+"ess": 40
+},
+"solo": {
+"awakeShard": 50
+}
+}
+},
+{
+"sku": "bundle-d4-l",
+"title": "Дар ярла · Походы",
+"stars": 150,
+"tab": "special",
+"cadence": "day",
+"weekday": 4,
+"art": "gift-l",
+"value": 922,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 200,
+"gold": 2500,
+"horn": 50,
+"chaosite": 250,
+"res": {
+"ess": 80
+},
+"solo": {
+"awakeShard": 60
+}
+}
+},
+{
+"sku": "bundle-d4-set",
+"title": "Комплект дня · Походы",
+"stars": 300,
+"tab": "special",
+"cadence": "day",
+"weekday": 4,
+"art": "gift-set",
+"value": 1854,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 530,
+"gold": 5000,
+"horn": 140,
+"chaosite": 430,
+"res": {
+"ess": 140
+},
+"solo": {
+"awakeShard": 110
+}
+}
+},
+{
+"sku": "bundle-d5-s",
+"title": "Утренний дар · Руны и крылья",
+"stars": 50,
+"tab": "special",
+"cadence": "day",
+"weekday": 5,
+"art": "gift-s",
+"value": 234,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 60,
+"solo": {
+"awakeShard": 20,
+"scroll": 200,
+"wing": 50
+}
+}
+},
+{
+"sku": "bundle-d5-m",
+"title": "Дар воителя · Руны и крылья",
+"stars": 100,
+"tab": "special",
+"cadence": "day",
+"weekday": 5,
+"art": "gift-m",
+"value": 544,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 120,
+"gold": 2000,
+"solo": {
+"awakeShard": 50,
+"scroll": 400,
+"wing": 120
+}
+}
+},
+{
+"sku": "bundle-d5-l",
+"title": "Дар ярла · Руны и крылья",
+"stars": 150,
+"tab": "special",
+"cadence": "day",
+"weekday": 5,
+"art": "gift-l",
+"value": 899,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 200,
+"solo": {
+"awakeShard": 100,
+"scroll": 700,
+"wing": 220
+}
+}
+},
+{
+"sku": "bundle-d5-set",
+"title": "Комплект дня · Руны и крылья",
+"stars": 300,
+"tab": "special",
+"cadence": "day",
+"weekday": 5,
+"art": "gift-set",
+"value": 1827,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 530,
+"gold": 2000,
+"solo": {
+"awakeShard": 170,
+"scroll": 1300,
+"wing": 390
+}
+}
+},
+{
+"sku": "bundle-d6-s",
+"title": "Утренний дар · Тьма",
+"stars": 50,
+"tab": "special",
+"cadence": "day",
+"weekday": 6,
+"art": "gift-s",
+"value": 238,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 60,
+"chaosite": 20,
+"res": {
+"ess": 60
+}
+}
+},
+{
+"sku": "bundle-d6-m",
+"title": "Дар воителя · Тьма",
+"stars": 100,
+"tab": "special",
+"cadence": "day",
+"weekday": 6,
+"art": "gift-m",
+"value": 556,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 120,
+"chaosite": 40,
+"res": {
+"shard": 4,
+"ess": 140
+}
+}
+},
+{
+"sku": "bundle-d6-l",
+"title": "Дар ярла · Тьма",
+"stars": 150,
+"tab": "special",
+"cadence": "day",
+"weekday": 6,
+"art": "gift-l",
+"value": 927,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 200,
+"chaosite": 80,
+"res": {
+"shard": 12,
+"ess": 210
+}
+}
+},
+{
+"sku": "bundle-d6-set",
+"title": "Комплект дня · Тьма",
+"stars": 300,
+"tab": "special",
+"cadence": "day",
+"weekday": 6,
+"art": "gift-set",
+"value": 1871,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 530,
+"chaosite": 140,
+"res": {
+"shard": 16,
+"ess": 410
+}
+}
+},
+{
+"sku": "bundle-d7-s",
+"title": "Утренний дар · Сборный",
+"stars": 50,
+"tab": "special",
+"cadence": "day",
+"weekday": 7,
+"art": "gift-s",
+"value": 225,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 120,
+"horn": 20,
+"res": {
+"seal": 3,
+"ess": 10
+}
+}
+},
+{
+"sku": "bundle-d7-m",
+"title": "Дар воителя · Сборный",
+"stars": 100,
+"tab": "special",
+"cadence": "day",
+"weekday": 7,
+"art": "gift-m",
+"value": 530,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 250,
+"res": {
+"seal": 6,
+"shard": 8,
+"ess": 40
+}
+}
+},
+{
+"sku": "bundle-d7-l",
+"title": "Дар ярла · Сборный",
+"stars": 150,
+"tab": "special",
+"cadence": "day",
+"weekday": 7,
+"art": "gift-l",
+"value": 868,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 400,
+"horn": 30,
+"res": {
+"seal": 10,
+"shard": 15,
+"ess": 50
+}
+}
+},
+{
+"sku": "bundle-d7-set",
+"title": "Комплект дня · Сборный",
+"stars": 300,
+"tab": "special",
+"cadence": "day",
+"weekday": 7,
+"art": "gift-set",
+"value": 1772,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 920,
+"horn": 50,
+"res": {
+"seal": 19,
+"shard": 23,
+"ess": 100
+}
+}
+},
+{
+"sku": "bundle-starter",
+"title": "Знамя новобранца",
+"stars": 250,
+"tab": "special",
+"cadence": "account",
+"weekday": null,
+"art": "banner-recruit",
+"value": 2017,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": 100,
+"gift": {
+"gems": 1000,
+"gold": 20000,
+"res": {
+"seal": 10,
+"shard": 20
+},
+"regionMats": 100
+}
+},
+{
+"sku": "bundle-fund-1",
+"title": "Фонд I «Путь дружинника»",
+"stars": 500,
+"tab": "special",
+"cadence": "account",
+"weekday": null,
+"art": "fund-1",
+"value": 4125,
+"cosmetics": [],
+"fund": 1,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": 150,
+"gift": {
+"gems": 3500,
+"res": {
+"seal": 20,
+"shard": 30
+}
+}
+},
+{
+"sku": "bundle-fund-2",
+"title": "Фонд II «Путь ярла»",
+"stars": 500,
+"tab": "special",
+"cadence": "account",
+"weekday": null,
+"art": "fund-2",
+"value": 5075,
+"cosmetics": [],
+"fund": 2,
+"vip_days": 0,
+"min_stage": 100,
+"max_stage": null,
+"gift": {
+"gems": 3600,
+"res": {
+"seal": 30,
+"shard": 50,
+"ess": 200
+}
+}
+},
+{
+"sku": "bundle-fund-3",
+"title": "Фонд III «Путь конунга»",
+"stars": 500,
+"tab": "special",
+"cadence": "account",
+"weekday": null,
+"art": "fund-3",
+"value": 5400,
+"cosmetics": [],
+"fund": 3,
+"vip_days": 0,
+"min_stage": 350,
+"max_stage": null,
+"gift": {
+"gems": 3600,
+"res": {
+"seal": 30,
+"shard": 60,
+"ess": 300
+}
+}
+},
+{
+"sku": "bundle-w-forge",
+"title": "Сундук кузнеца",
+"stars": 250,
+"tab": "sets",
+"cadence": "week",
+"weekday": null,
+"art": "chest-forge",
+"value": 1304,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 250,
+"gold": 10000,
+"chaosite": 50,
+"res": {
+"ess": 100
+},
+"regionMats": 200
+}
+},
+{
+"sku": "bundle-w-summon",
+"title": "Сундук призывателя",
+"stars": 500,
+"tab": "sets",
+"cadence": "week",
+"weekday": null,
+"art": "chest-summon",
+"value": 2480,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 1000,
+"res": {
+"seal": 30
+},
+"solo": {
+"soul": 350,
+"awakeShard": 150
+}
+}
+},
+{
+"sku": "bundle-w-relic",
+"title": "Сундук хранителя реликвий",
+"stars": 500,
+"tab": "sets",
+"cadence": "week",
+"weekday": null,
+"art": "chest-relic",
+"value": 2415,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 1000,
+"chaosite": 100,
+"res": {
+"shard": 120,
+"ess": 150
+}
+}
+},
+{
+"sku": "bundle-w-treasury",
+"title": "Казна дружины",
+"stars": 1000,
+"tab": "sets",
+"cadence": "week",
+"weekday": null,
+"art": "chest-treasury",
+"value": 4860,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 3000,
+"horn": 50,
+"res": {
+"seal": 25,
+"shard": 60,
+"ess": 200
+},
+"solo": {
+"awakeShard": 300
+}
+}
+},
+{
+"sku": "bundle-m-jarl",
+"title": "Сокровищница ярла",
+"stars": 2500,
+"tab": "sets",
+"cadence": "days30",
+"weekday": null,
+"art": "chest-jarl",
+"value": 15154,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 7500,
+"gold": 100000,
+"chaosite": 600,
+"res": {
+"ess": 500
+},
+"solo": {
+"awakeShard": 600,
+"scroll": 3000,
+"wing": 800
+},
+"regionMats": 200
+}
+},
+{
+"sku": "bundle-p-ladya",
+"title": "Ладья трофеев",
+"stars": 1500,
+"tab": "premium",
+"cadence": "days14",
+"weekday": null,
+"art": "premium-ladya",
+"value": 9834,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 3500,
+"gold": 50000,
+"horn": 50,
+"chaosite": 300,
+"res": {
+"seal": 15,
+"shard": 60,
+"ess": 400
+},
+"solo": {
+"soul": 300,
+"awakeShard": 300,
+"scroll": 2000,
+"wing": 600
+},
+"regionMats": 200
+}
+},
+{
+"sku": "bundle-p-konung",
+"title": "Сокровища конунга",
+"stars": 3000,
+"tab": "premium",
+"cadence": "days30",
+"weekday": null,
+"art": "premium-konung",
+"value": 20858,
+"cosmetics": [
+"edition-konung"
+],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 8000,
+"gold": 120000,
+"horn": 50,
+"chaosite": 600,
+"res": {
+"seal": 30,
+"shard": 120,
+"ess": 800
+},
+"solo": {
+"soul": 600,
+"awake": 40,
+"awakeShard": 400,
+"scroll": 4000,
+"wing": 1200,
+"monopoly": 60,
+"fortune": 60
+},
+"regionMats": 250
+}
+},
+{
+"sku": "bundle-p-odin",
+"title": "Наследие Одина",
+"stars": 5000,
+"tab": "premium",
+"cadence": "days30",
+"weekday": null,
+"art": "premium-odin",
+"value": 37301,
+"cosmetics": [
+"edition-odin",
+"edition-north",
+"edition-rome"
+],
+"fund": null,
+"vip_days": 30,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 15000,
+"gold": 200000,
+"horn": 50,
+"chaosite": 1000,
+"res": {
+"seal": 40,
+"shard": 180,
+"ess": 1200
+},
+"solo": {
+"soul": 1000,
+"awake": 80,
+"awakeShard": 600,
+"scroll": 6000,
+"wing": 2000,
+"monopoly": 120,
+"fortune": 120,
+"jackpot": 20
+},
+"regionMats": 300
+}
+},
+{
+"sku": "bundle-c-cup",
+"title": "Карнавальный кубок",
+"stars": 100,
+"tab": "carnival",
+"cadence": "carnival",
+"weekday": null,
+"art": "carnival-1",
+"value": 598,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 300,
+"res": {
+"seal": 5,
+"shard": 10,
+"ess": 30
+},
+"solo": {
+"awakeShard": 40
+}
+}
+},
+{
+"sku": "bundle-c-skald",
+"title": "Ларец скальда",
+"stars": 250,
+"tab": "carnival",
+"cadence": "carnival",
+"weekday": null,
+"art": "carnival-2",
+"value": 1496,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 900,
+"res": {
+"seal": 10,
+"shard": 20,
+"ess": 60
+},
+"solo": {
+"awakeShard": 80
+}
+}
+},
+{
+"sku": "bundle-c-feast",
+"title": "Сундук пира",
+"stars": 600,
+"tab": "carnival",
+"cadence": "carnival",
+"weekday": null,
+"art": "carnival-3",
+"value": 3828,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 2400,
+"horn": 50,
+"res": {
+"seal": 25,
+"shard": 45,
+"ess": 120
+},
+"solo": {
+"awakeShard": 200
+}
+}
+},
+{
+"sku": "bundle-c-treasury",
+"title": "Праздничная казна",
+"stars": 750,
+"tab": "carnival",
+"cadence": "carnival",
+"weekday": null,
+"art": "carnival-4",
+"value": 4685,
+"cosmetics": [],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 2600,
+"res": {
+"seal": 30,
+"shard": 60,
+"ess": 150
+},
+"solo": {
+"awakeShard": 250,
+"wing": 300
+}
+}
+},
+{
+"sku": "bundle-c-valhalla",
+"title": "Сокровищница Вальхаллы",
+"stars": 3000,
+"tab": "carnival",
+"cadence": "carnival",
+"weekday": null,
+"art": "carnival-5",
+"value": 21135,
+"cosmetics": [
+"edition-carnival"
+],
+"fund": null,
+"vip_days": 0,
+"min_stage": null,
+"max_stage": null,
+"gift": {
+"gems": 14000,
+"res": {
+"seal": 45,
+"shard": 150,
+"ess": 700
+},
+"solo": {
+"awake": 30,
+"awakeShard": 800,
+"scroll": 2000,
+"wing": 1000,
+"fortune": 60
+}
+}
+}
+]

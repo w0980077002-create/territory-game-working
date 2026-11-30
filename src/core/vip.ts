@@ -1,8 +1,9 @@
-/** VIP (30 days, bought on the server for Stars): a daily gift while the server says VIP is active. */
+/** Monthly card (VIP, 30 days on the server for Stars; 500 gems arrive by mail on activation): a daily gift while the
+ * server says it is active. A new card extends the end date. */
 import type {Player} from './types';
 import {grant,type Reward} from '../saga/rewards';
 
-export const VIP_GIFT:Reward={res:{seal:1},horn:2,gold:300};
+export const VIP_GIFT:Reward={res:{seal:1},gems:30,horn:2};
 const day=(now:number)=>new Date(now).toISOString().slice(0,10);
 export const vipGiftReady=(p:Player,vipUntil:string|null|undefined,now=Date.now())=>
  !!vipUntil&&Date.parse(vipUntil)>now&&!p.claimed.includes('vip:'+day(now));
