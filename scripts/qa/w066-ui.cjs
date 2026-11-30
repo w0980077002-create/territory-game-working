@@ -530,7 +530,9 @@ const rewards={
      await button('Донат').tap();
      const stars=page.getByRole('region',{name:'Telegram Stars'});
      if(process.env.QA_STARS_OPEN){
+      await stars.getByRole('button',{name:'Самоцветы',exact:true}).tap();
       await stars.getByRole('button',{name:/Купить · gems-100 · 50 Stars/}).waitFor();
+      await stars.getByRole('button',{name:'Привилегии',exact:true}).tap();
       await stars.getByRole('button',{name:/Купить · VIP на 30 дней · 250 Stars/}).waitFor();
       await stars.getByRole('button',{name:'Корабль за 250 Stars · открыть Верфь'}).waitFor();
       await stars.getByRole('button',{name:'▶ Смотреть'}).waitFor();
@@ -544,8 +546,9 @@ const rewards={
       assert.equal(await page.evaluate(()=>window.__adYmid),'0f8e5a2c-1111-4222-8333-444455556666','ymid is the attempt, not the Telegram id');
       await page.waitForFunction(([key,before])=>JSON.parse(localStorage.getItem(key)).gold===before+300,[saveKey,goldBefore]);
      }else{
+      await stars.getByRole('button',{name:'Самоцветы',exact:true}).tap();
       await stars.getByText('Покупки за Stars скоро откроются.').waitFor();
-      assert.equal(await stars.getByRole('button').count(),0,'closed shop shows no Stars buttons');
+      assert.equal(await stars.getByRole('button',{name:/^Купить/}).count(),0,'closed shop shows no Stars purchase buttons');
      }
      await button('Витрина').tap();
      assert.equal(await page.getByRole('region',{name:'Telegram Stars'}).count(),0,'the window holds no real-money offers');

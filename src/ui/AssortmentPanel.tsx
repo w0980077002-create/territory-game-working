@@ -15,10 +15,12 @@ type State = {open:boolean;adsReady:boolean;adTokens:number;owned:string[];vipUn
 const description:Record<string,string> = {
   'edition-north':'Ледяная тема: рамка героя, знамя силы, окна и гавань в северных цветах',
   'edition-rome':'Имперская тема: пурпур и золото на рамке героя, знамени силы, окнах и гавани',
-  'edition-vip':'30 дней: каждый день печать призыва, 2 заряда Рога и 300 золота, планировщик рейсов. Без боевых бонусов',
+  'edition-vip':'Месячная карта, 30 дней: 500 самоцветов письмом сразу, затем каждый день печать призыва, 30 самоцветов и 2 заряда Рога; планировщик рейсов. Новая карта продлевает действующую. Без боевых бонусов',
   'edition-pass':'Платная линия сезона: до 1500 самоцветов и 5 печатей призыва за участие, сезонная рамка',
   'edition-flag':'Морской флаг для гавани',
 };
+
+const themeNames:Record<string,string>={'edition-konung':'Золото конунга','edition-odin':'Наследие Одина','edition-carnival':'Карнавальная рамка'};
 
 export function AssortmentPanel() {
   const [state,setState] = useState<State>();
@@ -85,14 +87,14 @@ export function AssortmentPanel() {
   }
 
   const icons:Record<string,string>={'edition-north':'rune','edition-rome':'chest','edition-vip':'crown','edition-pass':'scroll','edition-flag':'ship'};
-  const short:Record<string,string>={'edition-north':'Северный','edition-rome':'Римский','edition-vip':'VIP · 30 дн.','edition-pass':'Пропуск','edition-flag':'Флаг'};
-  const offers=state.open?state.offers.filter(offer=>offer.sku!=='edition-pass'||state.season):[];
+  const short:Record<string,string>={'edition-north':'Северный','edition-rome':'Римский','edition-vip':'Месячная карта','edition-pass':'Пропуск','edition-flag':'Флаг'};
+  const offers=state.open?state.offers.filter(offer=>offer.sku!=='edition-flag'&&(offer.sku!=='edition-pass'||state.season)):[];
   return <section className="assortment" aria-label="Оформление и VIP">
     {(!!offers.length||shipOpen)&&<div className="shop-grid">{shipOpen&&<article className="shop-offer stars-offer" data-offer="ship" title="Корабль на аккаунт · разбор через 21 день">
       <div className="shop-item"><span className="shop-item-picture"><Icon name="ship"/></span><strong>Корабль</strong></div>
       <button type="button" className="shop-buy" aria-label="Корабль за 250 Stars · открыть Верфь" onClick={()=>useGame.getState().open('shipyard')}><b>⭐ 250</b></button>
     </article>}{offers.map(offer=>{
-      const owned=choices.has(offer.sku)||offer.sku==='edition-vip'&&!!state.vipUntil||offer.sku==='edition-pass'&&!!state.season?.pass;
+      const owned=choices.has(offer.sku)||offer.sku==='edition-pass'&&!!state.season?.pass;
       return <article className="shop-offer stars-offer" key={offer.sku} data-offer={offer.sku} title={description[offer.sku]}>
         <div className="shop-item"><span className="shop-item-picture"><Icon name={icons[offer.sku]??'gift'}/></span><strong>{short[offer.sku]??offer.title}</strong></div>
         <button type="button" className="shop-buy" disabled={busy||owned} aria-label={`Купить · ${offer.title} · ${offer.stars} Stars`}
@@ -102,7 +104,7 @@ export function AssortmentPanel() {
     {!!choices.size&&<label className="assortment-row"><span>Оформление</span><select value={choices.has(style)?style:''} onChange={e=>appearance(e.target.value)}>
       <option value="">Обычное</option>
       {Array.from(choices, id=><option key={id} value={id}>
-        {state.offers.find(offer=>offer.sku===id)?.title??(id==='season-free'?'Знак сезона':'Бронзовая рамка')}
+        {state.offers.find(offer=>offer.sku===id)?.title??themeNames[id]??(id==='season-free'?'Знак сезона':'Бронзовая рамка')}
       </option>)}
     </select></label>}
     {state.vipUntil&&<p className="assortment-row"><span>VIP до {new Date(state.vipUntil).toLocaleDateString('ru')} · {fleet?.filter(ship=>ship.voyage).length??0} в рейсе</span>

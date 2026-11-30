@@ -5,6 +5,7 @@ import {tg} from '../core/telegram';
 import {track} from '../core/analyticsBus';
 import {Icon} from './Icon';
 import {AssortmentPanel} from './AssortmentPanel';
+import {ShopBundles} from './ShopBundles';
 
 type Offer={sku:string;kind:'gems'|'support'|'test';title:string;stars:number;gems:number;bonus?:boolean};
 type Catalog={open:boolean;admin:boolean;balance:number;offers:Offer[]};
@@ -22,9 +23,12 @@ function applyTransfer(t:Transfer){
  return g.mutate(p=>{if(!p.claimed.includes(receipt(t.operationId))){p.gems+=t.amount;p.claimed.push(receipt(t.operationId))}});
 }
 
-/** Telegram Stars: gem packs, voluntary support and moving account gems to the hero. */
+type StoreTab='special'|'sets'|'gems'|'privileges';
+const storeTabs:[StoreTab,string][]=[['special','Особое'],['sets','Наборы'],['gems','Самоцветы'],['privileges','Привилегии']];
+/** Telegram Stars (Shop 2.0): special and daily offers, sets, gem packs with support, and privileges with appearance. */
 export function StarsStore(){
  const [catalog,setCatalog]=useState<Catalog>(),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const [tab,setTab]=useState<StoreTab>('special');
  const load=()=>community<Catalog>('stars_offers').then(setCatalog,error=>setMessage(error instanceof CommunityError&&error.status===401
   ?'Покупки за Stars доступны после входа через Telegram':'Магазин Stars временно недоступен'));
  useEffect(()=>{
@@ -83,7 +87,12 @@ export function StarsStore(){
     onClick={()=>void buy(o)}><b>⭐ {o.stars.toLocaleString('ru')}</b></button>
   </article>;
  };
+ const tabs=<nav className="shop-tabs stars-tabs" aria-label="Разделы Лавки">{storeTabs.map(([id,name])=>
+  <button type="button" key={id} aria-pressed={tab===id} onClick={()=>setTab(id)}><span>{name}</span></button>)}</nav>;
+ if(tab==='special'||tab==='sets')return <section className="stars-store" aria-label="Telegram Stars">{tabs}<ShopBundles key={tab} tab={tab}/></section>;
+ if(tab==='privileges')return <section className="stars-store" aria-label="Telegram Stars">{tabs}<AssortmentPanel/>{message&&<p role="status">{message}</p>}</section>;
  return <section className="stars-store" aria-label="Telegram Stars">
+  {tabs}
   <div className="stars-account">
    <Icon name="gem"/><span>На аккаунте <b>{catalog.balance.toLocaleString('ru')}</b></span>
    {catalog.balance>0&&<button type="button" className="shop-buy stars-transfer" disabled={busy} onClick={transfer}>Герою</button>}
@@ -91,7 +100,6 @@ export function StarsStore(){
   {!catalog.open&&<p className="hint">{catalog.admin?'Продажи закрыты для игроков · вам доступна проверка оплаты.':'Покупки за Stars скоро откроются.'}</p>}
   {available&&<div className="shop-grid">{catalog.offers.map(card)}</div>}
   <p className="hint">Оплата Telegram Stars · возврат неиспользованного 14 дней через /paysupport · поддержка не даёт преимуществ.</p>
-  <AssortmentPanel/>
   {message&&<p role="status">{message}</p>}
  </section>;
 }
