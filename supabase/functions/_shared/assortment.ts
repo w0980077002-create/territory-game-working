@@ -78,13 +78,13 @@ export async function assortmentAction(kind:string, body:Record<string,unknown>,
   }
   if (kind==='rewarded_ad') {
     if (!adReady) return reply(200,{status:'unavailable'});
-    const result = await rpc('vvr_rewarded_ad_begin',{p_player:player});
+    const result = await rpc('vvr_rewarded_ad_begin',{p_player:player,p_place:typeof body.place==='string'?body.place:'privileges'});
     if (!result.ok || typeof result.data!=='string') return reply(200,{status:'unavailable'});
     return reply(200,{status:'ok',attempt:result.data,zone:ad.zone,sdk:adSdk(ad.sdk)});
   }
   if (kind==='rewarded_claims') {
-    const result = await rpc('vvr_rewarded_ad_receipts',{p_player:player});
-    return result.ok ? reply(200,{status:'ok',receipts:result.data}) : reply(503,{error:'unavailable'});
+    const [result,left] = await Promise.all([rpc('vvr_rewarded_ad_receipts',{p_player:player}),rpc('vvr_rewarded_ad_left',{p_player:player})]);
+    return result.ok ? reply(200,{status:'ok',receipts:result.data,...(left.ok?{left:left.data}:{})}) : reply(503,{error:'unavailable'});
   }
   const result = await rpc('vvr_assortment_order',{p_player:player,p_sku:body.sku});
   if (!result.ok || !result.data || typeof result.data!=='object') return reply(503,{error:'unavailable'});
