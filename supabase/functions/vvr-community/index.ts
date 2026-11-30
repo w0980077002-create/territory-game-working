@@ -163,6 +163,21 @@ async function input(request:Request,limit=maxInput){
  }finally{stream.releaseLock();}
 }
 
+// Monetag zone and SDK are public; the postback secret comes from the Edge environment or, failing that, from Vault.
+const adZone=Deno.env.get('VVR_REWARDED_AD_ZONE')||'12389375';
+const adSdk=Deno.env.get('VVR_REWARDED_AD_SDK')||'https://libtl.com/sdk.js';
+let adCache:{secret?:string;at:number}|undefined;
+async function adSecret(){
+ const env=Deno.env.get('VVR_REWARDED_AD_SECRET');
+ if(env)return env;
+ if(adCache&&Date.now()-adCache.at<60_000)return adCache.secret;
+ try{
+  const r=await rpc('vvr_ad_secret',{});
+  adCache={secret:r.ok&&typeof r.data==='string'&&r.data.length>=32?r.data:undefined,at:Date.now()};
+ }catch{adCache={at:Date.now()}}
+ return adCache.secret;
+}
+
 async function rpc(name:string,body:unknown){
  const response=await fetch(project+'/rest/v1/rpc/'+name,{
   method:'POST',headers:{'Content-Type':'application/json',apikey:roleKey!,Authorization:'Bearer '+roleKey},
@@ -285,7 +300,7 @@ Deno.serve(async request=>{
  const path=new URL(request.url).pathname;
  if(path.endsWith('/rewarded-ad-postback')){
   // Monetag calls this server to server (GET); a non-200 answer makes it retry, so only database failures return 500.
-  const ad=await adPostback(new URL(request.url),Deno.env.get('VVR_REWARDED_AD_SECRET'),Deno.env.get('VVR_REWARDED_AD_ZONE'));
+  const ad=await adPostback(new URL(request.url),await adSecret(),adZone);
   if(ad.status==='forbidden')return reply(403,{error:'forbidden'});
   if(ad.status==='ignored'||!project||!roleKey)return reply(200,{accepted:false});
   try{
@@ -350,8 +365,7 @@ Deno.serve(async request=>{
   // Wallet ownership proofs live apart from Stars: ton_wallet is answered here, not by stars.ts.
   if(['ton_wallet','ton_proof_payload','admin_crypto_sync'].includes(value.action))return await handleTonAction(value.action,value.body,player,sessionKey,rpc,reply,rpcError);
   if(assortmentActions.has(value.action)){
-   return await assortmentAction(value.action,value.body,player,botToken,rpc,reply,{sdk:Deno.env.get('VVR_REWARDED_AD_SDK'),
-    zone:Deno.env.get('VVR_REWARDED_AD_ZONE'),secret:Deno.env.get('VVR_REWARDED_AD_SECRET')});
+   return await assortmentAction(value.action,value.body,player,botToken,rpc,reply,{sdk:adSdk,zone:adZone,secret:await adSecret()});
   }
   if(starsActions.has(value.action))return await handleStarsAction(value.action,value.body,player,botToken,sessionKey,project,rpc,reply,rpcError);
   if(value.action==='reminders'||value.action==='remind'){
