@@ -28,6 +28,8 @@ const key='lootborn-codex-v1:telegram:'+account;
    const {action,body}=route.request().postDataJSON();
    if(action==='referrals')return route.fulfill({json:{},headers});
    if(action==='track')return route.fulfill({json:{stored:body.events.length},headers});
+   // Voluntary ad offers ask whether ads are on; here they are off, so no offer is shown.
+   if(action==='assortment')return route.fulfill({json:{open:false,adsReady:false,adTokens:0,owned:[],offers:[]},headers});
    assert.equal(action,'login');
    assert.equal(body.initData,initData);
    await route.fulfill({json:{token:'campaign-browser-session'},headers});
