@@ -1,5 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {useGame} from '../core/store';
+import {adReward} from '../core/adReward';
+import {rewardText} from '../saga/rewards';
 import {tg} from '../core/telegram';
 import {isolatedProfile} from '../core/profile';
 import {adsAvailable,forgetAdsAvailability,watchRewardedAd} from '../community/ads';
@@ -55,7 +57,7 @@ export function AdDragon(){
  }
  async function watch(){
   if(busy)return;setBusy(true);
-  const r=await watchRewardedAd(),notice=useGame.getState().notice;
+  const r=await watchRewardedAd('dragon'),notice=useGame.getState().notice;
   forgetAdsAvailability();
   notice(r.status==='given'?'Дар дракона: '+r.given.join(' · '):r.status==='pending'?'Просмотр засчитается, как только придёт подтверждение'
    :r.status==='unavailable'?'Дракон улетел: просмотры на сегодня закончились':'Реклама сейчас недоступна');
@@ -72,7 +74,7 @@ export function AdDragon(){
   {offer==='ready'&&<CardDialog title="Дракон с подарком" onClose={()=>{if(!busy)setOffer(undefined)}} actions={<>
    <button type="button" className="action" disabled={busy} onClick={()=>void watch()}>{busy?'Проверяем просмотр…':'Смотреть рекламу'}</button>
    <button type="button" className="action secondary" disabled={busy} onClick={()=>setOffer(undefined)}>Нет, спасибо</button></>}>
-   <div className="ad-dragon-offer"><DragonArt still/><p>Посмотрите короткую рекламу по желанию — дракон оставит награду. Без просмотра награды нет.</p></div>
+   <div className="ad-dragon-offer"><DragonArt still/><p>Посмотрите короткую рекламу по желанию — дракон оставит {rewardText(adReward(useGame.getState().p,'dragon',1))}. Без просмотра награды нет. До 2 даров дракона в сутки.</p></div>
   </CardDialog>}
   {(offer==='closed'||offer==='checking')&&<CardDialog title="Дракон с подарком" onClose={()=>setOffer(undefined)} actions={
    <button type="button" className="action secondary" onClick={()=>setOffer(undefined)}>Понятно</button>}>

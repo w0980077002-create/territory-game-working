@@ -1,7 +1,7 @@
 /** Monetag Rewarded Interstitial loader. The SDK URL and zone come from the server only when the owner enabled ads;
  * nothing is loaded otherwise. The reward is decided by the provider's server postback, never by this promise. */
 import {community} from './client';
-import {applyAdReceipts,type AdReceipt} from '../core/adReward';
+import {applyAdReceipts,type AdPlace,type AdReceipt} from '../core/adReward';
 import {useGame} from '../core/store';
 
 type Show=(options:{ymid:string})=>Promise<unknown>;
@@ -23,8 +23,14 @@ export function loadAdSdk(sdk:string,zone:string):Promise<Show>{
 }
 
 /** Applies every provider-confirmed view not yet given in this save. */
+/** Views left today per place, as the server counted them at the last claim. */
+let adLeft:Partial<Record<AdPlace,number>>|undefined;
+const leftListeners=new Set<()=>void>();
+export const adsLeft=()=>adLeft;
+export function onAdsLeft(fn:()=>void){leftListeners.add(fn);return ()=>{leftListeners.delete(fn)}}
 export async function claimAdRewards(){
- const r=await community<{status:string;receipts?:AdReceipt[]}>('rewarded_claims',{},AbortSignal.timeout(8000));
+ const r=await community<{status:string;receipts?:AdReceipt[];left?:Partial<Record<AdPlace,number>>}>('rewarded_claims',{},AbortSignal.timeout(8000));
+ if(r.left&&typeof r.left==='object'){adLeft=r.left;leftListeners.forEach(fn=>fn())}
  if(r.status!=='ok'||!r.receipts?.length)return [] as string[];
  let given:string[]=[];
  useGame.getState().mutate(p=>{given=applyAdReceipts(p,r.receipts!)});
@@ -43,9 +49,9 @@ export const forgetAdsAvailability=()=>{readyCache=undefined};
 
 export type AdOutcome={status:'given';given:string[]}|{status:'pending'|'unavailable'|'error'};
 /** One voluntary view through the single Monetag integration; the reward comes only from the provider's confirmed postback. */
-export async function watchRewardedAd(wait=(ms:number)=>new Promise(done=>setTimeout(done,ms))):Promise<AdOutcome>{
+export async function watchRewardedAd(place:AdPlace='privileges',wait=(ms:number)=>new Promise(done=>setTimeout(done,ms))):Promise<AdOutcome>{
  try{
-  const ad=await community<{status:string;attempt?:string;zone?:string;sdk?:string}>('rewarded_ad',{},AbortSignal.timeout(8000));
+  const ad=await community<{status:string;attempt?:string;zone?:string;sdk?:string}>('rewarded_ad',place==='privileges'?{}:{place},AbortSignal.timeout(8000));
   if(ad.status!=='ok'||!ad.attempt||!ad.zone||!ad.sdk)return {status:'unavailable'};
   const show=await loadAdSdk(ad.sdk,ad.zone);
   await show({ymid:ad.attempt}).catch(()=>undefined);

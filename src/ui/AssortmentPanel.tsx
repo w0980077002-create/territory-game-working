@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useState} from 'react';
 import {community} from '../community/client';
-import {claimAdRewards,watchRewardedAd} from '../community/ads';
+import {claimAdRewards} from '../community/ads';
+import {AdOffer} from './AdOffer';
 import {claimVipGift,vipGiftReady,VIP_GIFT} from '../core/vip';
 import {claimPass,passClaims,PASS_TIERS} from '../core/seasonPass';
 import {rewardText} from '../saga/rewards';
@@ -76,16 +77,6 @@ export function AssortmentPanel() {
       });
     }catch{setMessage('Не удалось открыть счёт');setBusy(false)}
   }
-  async function watch() {
-    if(busy)return;
-    setBusy(true);setMessage('Проверяем просмотр…');
-    const r=await watchRewardedAd();
-    setMessage(r.status==='given'?'Получено: '+r.given.join(' · '):r.status==='pending'?'Подтверждение ещё не пришло. Награда появится при следующем открытии витрины.'
-      :r.status==='unavailable'?'Просмотр пока недоступен или дневной лимит исчерпан.':'Реклама сейчас недоступна');
-    if(r.status==='given')void load().catch(()=>undefined);
-    setBusy(false);
-  }
-
   const icons:Record<string,string>={'edition-north':'rune','edition-rome':'chest','edition-vip':'crown','edition-pass':'scroll','edition-flag':'ship'};
   const short:Record<string,string>={'edition-north':'Северный','edition-rome':'Римский','edition-vip':'Месячная карта','edition-pass':'Пропуск','edition-flag':'Флаг'};
   const offers=state.open?state.offers.filter(offer=>offer.sku!=='edition-flag'&&(offer.sku!=='edition-pass'||state.season)):[];
@@ -112,8 +103,7 @@ export function AssortmentPanel() {
         :<button type="button" className="shop-buy" onClick={()=>useGame.getState().open('shipyard')}>Верфь</button>}</p>}
     {state.season&&<p className="assortment-row"><span>{state.season.title} · до {new Date(state.season.endsAt).toLocaleDateString('ru')} · участие {state.season.participation??0}/{PASS_TIERS[PASS_TIERS.length-1].need}{state.season.pass?' · пропуск':''}</span>
       {passReady>0&&<button type="button" className="shop-buy" onClick={()=>{let n=0;useGame.getState().mutate(p=>{n=claimPass(p,state.season).length});setMessage(`Сезон: получено наград · ${n}`)}}>Забрать · {passReady}</button>}</p>}
-    {state.adsReady&&<p className="assortment-row"><span>Реклама по желанию · до 3 в сутки</span>
-      <button type="button" className="shop-buy" disabled={busy} onClick={()=>void watch()}>▶ Смотреть</button></p>}
+    {state.adsReady&&<AdOffer place="privileges" label="Реклама по желанию · до 10 в сутки"/>}
     {message&&<p role="status">{message}</p>}
   </section>;
 }

@@ -1,0 +1,105 @@
+// Voluntary rewarded ads in the game places at 320/360/390/430 px against a preview build and a mocked vvr-community:
+// the bonus is shown before the view, nothing plays without a tap, the confirmed view is given once and the place's
+// limit hides the offer; Privileges shows its own 10 views. The Monetag SDK is a local stub; the reward still comes only
+// from the (mocked) server receipts, as in production.
+// Run after `npm run build` with the VITE_* URLs of window-ui.yml and `vite preview --port 18791`.
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const {mkdirSync}=require('node:fs');
+
+const site=process.env.BASE_URL||'http://127.0.0.1:18791/';
+const endpoint=process.env.COMMUNITY_URL||'http://127.0.0.1:18792/functions/v1/vvr-community';
+const initData='user='+encodeURIComponent(JSON.stringify({id:92012,first_name:'Сигрид'}));
+const saveKey='lootborn-codex-v1:test:adqa';
+const shots=process.env.QA_SHOTS;
+const limits={privileges:10,dragon:2,daily:1,pve:2,forge:1,companions:1,horn:1,wings:1,dark:1};
+
+(async()=>{
+ if(shots)mkdirSync(shots,{recursive:true});
+ const browser=await chromium.launch({args:['--no-sandbox'],executablePath:process.env.CHROMIUM_PATH||chromium.executablePath()});
+ try{
+  for(const [width,height] of [[320,568],[360,780],[390,844],[430,932]]){
+   const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
+   const used={},receipts=[],begun=[];let shows=0;
+   const seed=require('./ui-fixture.cjs')(1,true);
+   seed.stage=120;seed.forge=3;
+   await context.route('https://telegram.org/**',route=>route.abort());
+   await context.route('https://libtl.com/**',route=>route.fulfill({contentType:'text/javascript',
+    body:'window.show_12389375=function(o){window.__shows=(window.__shows||0)+1;window.__ymid=o.ymid;return Promise.resolve()}'}));
+   await context.addInitScript(({initData,saveKey,seed})=>{
+    window.Telegram={WebApp:{initData,ready(){},expand(){}}};
+    if(!localStorage.getItem(saveKey))localStorage.setItem(saveKey,JSON.stringify(seed));
+   },{initData,saveKey,seed});
+   await context.route(endpoint,async route=>{
+    const request=route.request();
+    const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type,authorization'};
+    if(request.method()==='OPTIONS'){await route.fulfill({status:204,headers});return;}
+    const {action,body}=request.postDataJSON();
+    let data={};
+    if(action==='login')data={token:'ad-session'};
+    if(action==='assortment')data={open:false,adsReady:true,adTokens:receipts.length,owned:[],vipUntil:null,season:null,offers:[],stage:120,funds:[],
+     caps:{seals:0,shards:0,maxSeals:200,maxShards:800},bundles:[]};
+    if(action==='stars_offers')data={open:false,admin:false,balance:0,offers:[]};
+    if(action==='mail_inbox')data=[];
+    if(action==='rewarded_ad'){
+     const place=body.place??'privileges';begun.push(place);
+     if((used[place]??0)>=limits[place])data={status:'unavailable'};
+     else{
+      const attempt=`00000000-0000-4000-8000-${String(receipts.length+1).padStart(12,'0')}`;
+      used[place]=(used[place]??0)+1;
+      receipts.push({attempt,day:'2026-11-30',place,n:used[place]});  // Monetag's postback, confirmed by the server
+      data={status:'ok',attempt,zone:'12389375',sdk:'https://libtl.com/sdk.js'};
+     }
+    }
+    if(action==='rewarded_claims')data={status:'ok',receipts,left:Object.fromEntries(Object.entries(limits).map(([k,v])=>[k,v-(used[k]??0)]))};
+    await route.fulfill({json:data,headers});
+   });
+   const page=await context.newPage();
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   const button=name=>page.getByRole('button',{name,exact:true});
+   const gold=()=>page.evaluate(()=>window.__lootborn.useGame.getState().p.gold);
+   const open=async panel=>{await page.evaluate(panel=>window.__lootborn.useGame.getState().open(panel),panel);await page.locator(`[data-panel="${panel}"]`).waitFor()};
+   await page.goto(site+'?hero=adqa');
+   await button('Магазин').waitFor({timeout:30000});
+   // Forge: the bonus is shown first; nothing plays until «Смотреть».
+   // Every place shows its offer with the bonus before any view.
+   for(const [panel,place] of [['rewards','daily'],['adventure','pve'],['companions','companions'],['loot','horn'],['wings','wings'],['realm','dark']]){
+    await open(panel);
+    await page.locator(`[data-ad-place="${place}"]`).getByText(/^За просмотр: /).waitFor({timeout:15000});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,panel+' fits the screen');
+   }
+   await open('forge');
+   const forge=page.locator('[data-ad-place="forge"]');
+   await forge.getByText('За просмотр: 400 золота').waitFor({timeout:15000});
+   await forge.getByText('Осталось сегодня: 1 из 1').waitFor();
+   assert.equal(await page.evaluate(()=>window.__shows||0),0,'no ad without a tap');
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'forge fits the screen');
+   if(shots)await page.screenshot({path:`${shots}/ad-forge-${width}.png`});
+   const before=await gold();
+   await forge.getByRole('button',{name:/^Смотреть рекламу/}).tap();
+   await forge.getByText('Получено: 400 золота').waitFor({timeout:20000});
+   assert.equal(await gold(),before+400,'given once');
+   assert.equal(await page.evaluate(()=>window.__shows),1);
+   assert.equal(await forge.getByRole('button',{name:/^Смотреть рекламу/}).count(),0,'the forge limit hides the button');
+   assert.deepEqual(begun,['forge']);
+   await page.evaluate(()=>window.__lootborn.useGame.getState().open(null));
+   // Privileges: its own ten views, untouched by the forge view.
+   await button('Магазин').tap();
+   await button('Донат').tap();
+   const store=page.getByRole('region',{name:'Telegram Stars'});
+   await store.getByRole('button',{name:'Привилегии',exact:true}).tap();
+   const priv=page.locator('[data-ad-place="privileges"]');
+   await priv.getByText('Осталось сегодня: 10 из 10').waitFor({timeout:15000});
+   await priv.getByText('За просмотр: 300 золота').waitFor();
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'privileges fit the screen');
+   if(shots)await page.screenshot({path:`${shots}/ad-privileges-${width}.png`});
+   await priv.getByRole('button',{name:/^Смотреть рекламу/}).tap();
+   await priv.getByText(/^Получено: 300 золота/).waitFor({timeout:20000});
+   await priv.getByText('Осталось сегодня: 9 из 10').waitFor();
+   assert.equal(await gold(),before+700);
+   assert.deepEqual(errors,[]);
+   console.log(`${width} px: forge and privileges offers, one view each, limits and widths`);
+   await context.close();
+  }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exit(1)});

@@ -49,7 +49,7 @@ begin
  assert public.vvr_assortment_state(buyer)->'season' @> '{"pass":true,"freeGoal":false}';
  assert public.vvr_assortment_state(viewer)->'season' @> '{"pass":false,"freeGoal":false}';
  assert public.vvr_assortment_state(viewer)->'season'->>'participation'='0' and public.vvr_assortment_state(viewer)->'season' ? 'id';
- for i in 1..3 loop
+ for i in 1..10 loop
   one_ad:=public.vvr_rewarded_ad_begin(buyer);
   assert one_ad is not null;
   assert public.vvr_rewarded_ad_begin(buyer)=one_ad;
@@ -58,11 +58,11 @@ begin
  end loop;
  assert public.vvr_rewarded_ad_begin(buyer) is null;
  assert not public.vvr_rewarded_ad_finish(public.vvr_rewarded_ad_begin(viewer),'ad-receipt-1');
- assert public.vvr_assortment_state(buyer)->>'adTokens'='3';
+ assert public.vvr_assortment_state(buyer)->>'adTokens'='10';
  assert public.vvr_assortment_state(viewer)->>'adTokens'='0';
  -- Confirmed views are listed once each with their order within the UTC day.
- assert jsonb_array_length(public.vvr_rewarded_ad_receipts(buyer))=3;
- assert (select array_agg((x->>'n')::int order by (x->>'n')::int) from jsonb_array_elements(public.vvr_rewarded_ad_receipts(buyer)) x)='{1,2,3}';
+ assert jsonb_array_length(public.vvr_rewarded_ad_receipts(buyer))=10;
+ assert (select array_agg((x->>'n')::int order by (x->>'n')::int) from jsonb_array_elements(public.vvr_rewarded_ad_receipts(buyer)) x)='{1,2,3,4,5,6,7,8,9,10}';
  assert public.vvr_rewarded_ad_receipts(viewer)='[]';
  assert not has_function_privilege('anon','public.vvr_rewarded_ad_receipts(uuid)','EXECUTE');
 end $$;

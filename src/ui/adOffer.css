@@ -1,0 +1,7 @@
+.ad-offer{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0;padding:8px 10px;border-radius:10px;
+ background:color-mix(in srgb,#ffd27a 12%,transparent);border:1px solid color-mix(in srgb,#ffd27a 35%,transparent);min-width:0}
+.ad-offer-text{display:flex;flex-direction:column;gap:2px;flex:1 1 160px;min-width:0;font-size:13px;line-height:1.25}
+.ad-offer-text span,.ad-offer-text small{overflow-wrap:anywhere}
+.ad-offer-text small{opacity:.75;font-size:11px}
+.ad-offer-watch{flex:0 0 auto;white-space:nowrap}
+.ad-offer-status{flex:1 1 100%;margin:0;font-size:12px}
