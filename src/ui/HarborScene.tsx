@@ -4,6 +4,7 @@ import './harbor.css';
 import {NAVAL, HULLS} from '../core/navalBalance';
 import type {Ship} from '../core/shipyard';
 import './harborLife.css';
+import './harborNpcs.css';
 
 const buildings = [
   {id:'blessing',label:'Благословение',icon:'crown',x:17,y:18,color:'gold'},
@@ -55,6 +56,13 @@ export function HarborScene({view,ships,selectedShipId,onNavigate,onChooseShip,b
         {ships.slice(0,3).map((ship,index) => <span key={ship.id} className={'harbor-vessel vessel-'+index}>
           <Icon name="ship" className="harbor-bob"/><i className="harbor-mast-light"/>
         </span>)}
+      </div>
+      <div className="harbor-npcs" aria-hidden="true">
+        <div className="harbor-traveler">
+          <div className="harbor-traveler-walk"/>
+          <div className="harbor-traveler-idle"/>
+        </div>
+        <div className="harbor-smith"/>
       </div>
       <div className="harbor-snow" aria-hidden="true"/>
       <nav className="harbor-links" aria-label="Постройки гавани">
