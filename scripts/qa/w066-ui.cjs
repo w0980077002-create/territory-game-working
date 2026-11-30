@@ -103,7 +103,7 @@ const rewards={
      }
      return route.fulfill({headers,json:{status:'ineligible'}});
     });
-    let balance=100,posted='',trade,chatPost,guild=null,claimed=false,equipped=null,enhanced=false,premium=15,premiumOrders=new Map(),premiumClosed=false,adminUnlocked=false,adminCalls=[],mailSent=[],tracked=[],adShown=false;
+    let balance=100,posted='',trade,chatPost,guild=null,claimed=false,equipped=null,enhanced=false,premium=15,premiumOrders=new Map(),premiumClosed=false,adminUnlocked=false,adminCalls=[],mailSent=[],promos=[],promoTries=[],tracked=[],adShown=false;
     await context.route(endpoint,async route=>{
      const request=route.request();
      const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type,authorization'};
@@ -197,7 +197,14 @@ const rewards={
      if(action==='admin_mail_history')data=mailSent.map((m,i)=>({id:'m'+i,subject:m.subject,target:m.target,payload:m.payload,recipients:3,claimed:0,
       createdAt:new Date().toISOString(),expiresAt:new Date(Date.now()+864e6).toISOString(),by:'92001'}));
      if(action==='admin_mail_send'){mailSent.push(body);data={status:'ok',id:'m',sent:3};}
-     if(action==='mail_inbox')data=[];
+     if(action==='mail_inbox')data=promoTries.includes('VIKING2026')?[{id:'22222222-2222-4222-8222-222222222222',subject:'Подарок по промокоду',
+      body:'Спасибо, что играете в VIKING VS ROME!',payload:{gold:777},createdAt:new Date().toISOString(),expiresAt:new Date(Date.now()+864e6).toISOString(),claimed:false}]:[];
+     if(action==='promo_redeem'){promoTries.push(body.code);data=body.code==='VIKING2026'?{status:'ok',mail:'22222222-2222-4222-8222-222222222222'}:{status:'unknown'};}
+     if(action==='admin_promo_list')data=promos;
+     if(action==='admin_promo_create'){promos.unshift({id:'33333333-3333-4333-8333-33333333333'+promos.length,code:body.code,subject:body.subject,payload:body.payload,
+      maxUses:body.maxUses,uses:0,testUses:0,active:true,startsAt:new Date().toISOString(),expiresAt:new Date(Date.now()+body.days*864e5).toISOString(),
+      mailDays:body.mailDays,createdAt:new Date().toISOString(),by:'92001'});data={status:'ok',id:promos[0].id,code:body.code};}
+     if(action==='admin_promo_toggle'){const c=promos.find(x=>x.id===body.id);if(c)c.active=body.active;data={status:'ok',active:body.active};}
      if(action==='admin_unlock'){
       adminUnlocked=body.login==='owner'&&body.password==='qa-owner-pass';
       data={status:adminUnlocked?'ok':'invalid'};
@@ -373,8 +380,8 @@ const rewards={
     await admin.getByLabel('Telegram ID игрока').waitFor();
     assert.equal(await admin.getByLabel('Telegram ID игрока').inputValue(),'92002');
     await admin.getByRole('button',{name:'Активным за 7 дней'}).click();
-    await admin.getByLabel('Тема').fill('Еженедельный подарок');
-    await admin.getByLabel('Текст').fill('Спасибо, что играете!');
+    await admin.getByLabel('Тема',{exact:true}).fill('Еженедельный подарок');
+    await admin.getByLabel('Текст',{exact:true}).fill('Спасибо, что играете!');
     await admin.getByLabel('Количество').first().fill('5000');
     await admin.getByRole('button',{name:'Отправить',exact:true}).click();
     await page.getByRole('alertdialog').getByText(/Отправить письмо «Еженедельный подарок» всем, кто играл за 7 дней\? Подарок: Золото × 5[\s\u00a0]000/).waitFor();
@@ -386,6 +393,29 @@ const rewards={
     assert.equal(mailSent[0].target,'active');
     await admin.getByText(/Активным за 7 дней · Золото × 5/).waitFor();
     if(process.env.QA_SHOTS&&width===390)await page.screenshot({path:process.env.QA_SHOTS+'/admin-mail.png'});
+    // Gift promo codes: the owner creates one with a gift, a limit and a period; nothing is created before confirmation.
+    const promoForm=admin.locator('form').filter({has:page.getByRole('button',{name:'Создать промокод'})});
+    await promoForm.getByLabel('Код').fill('viking2026');
+    assert.equal(await promoForm.getByLabel('Код').inputValue(),'VIKING2026');
+    await promoForm.getByRole('button',{name:'Создать промокод'}).click();
+    await promoForm.getByText('Добавьте подарок: промокод без подарка не создаётся.').waitFor();
+    await promoForm.getByLabel('Количество').first().fill('777');
+    await promoForm.getByLabel('Лимит активаций').fill('500');
+    await promoForm.getByRole('button',{name:'Создать промокод'}).click();
+    await page.getByRole('alertdialog').getByText(/Создать промокод VIKING2026\? Подарок: Золото × 777\. Активаций: до 500, по одной на игрока\. Действует 7 дн\./).waitFor();
+    assert.equal(promos.length,0,'no code before confirmation');
+    await page.getByRole('alertdialog').getByRole('button',{name:'Подтвердить'}).click();
+    await admin.getByText('Промокод VIKING2026 создан').waitFor();
+    assert.deepEqual(promos[0].payload,{gold:777});
+    assert.equal(promos[0].maxUses,500);
+    await admin.getByText(/^VIKING2026/).waitFor();
+    await admin.getByText('0/500').waitFor();
+    if(process.env.QA_SHOTS&&width===390){await promoForm.scrollIntoViewIfNeeded();await page.screenshot({path:process.env.QA_SHOTS+'/admin-promo.png'});}
+    await admin.getByRole('button',{name:'Отключить'}).click();
+    await page.getByRole('alertdialog').getByRole('button',{name:'Подтвердить'}).click();
+    await admin.getByText('отключён',{exact:true}).waitFor();
+    assert.equal(promos[0].active,false);
+    promos[0].active=true;
     // The first analytics batch leaves 3 s after launch.
     for(let i=0;i<40&&!tracked.some(event=>event.kind==='enter');i++)await page.waitForTimeout(250);
     assert.ok(tracked.some(event=>event.kind==='enter'),'the launch is reported');
@@ -394,6 +424,26 @@ const rewards={
     await admin.waitFor({state:'detached'});
     assert.equal(adminUnlocked,false);
     await menu.getByRole('button',{name:'Закрыть'}).click();
+    // A player enters a gift promo code in Mail: a wrong one is refused, the right one brings an administration letter.
+    await page.getByRole('button',{name:'Почта',exact:true}).click();
+    const promoInput=page.getByRole('textbox',{name:'Промокод'});
+    await promoInput.fill('wrong1');
+    assert.equal(await promoInput.inputValue(),'WRONG1');
+    await page.getByRole('button',{name:'Ввести'}).click();
+    await page.getByText('Такого промокода нет').waitFor();
+    await promoInput.fill('viking2026');
+    await page.getByRole('button',{name:'Ввести'}).click();
+    await page.getByText('Промокод принят · подарок в письме ниже').waitFor();
+    await page.getByText('Подарок по промокоду').waitFor();
+    await page.getByText('Спасибо, что играете в VIKING VS ROME!').waitFor();
+    assert.equal(await page.getByText('Писем пока нет').count(),0,'no empty-mail placeholder under an administration letter');
+    assert.deepEqual(promoTries,['WRONG1','VIKING2026']);
+    assert.equal(await promoInput.inputValue(),'');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'mail fits the screen');
+    if(process.env.QA_SHOTS)await page.screenshot({path:`${process.env.QA_SHOTS}/mail-promo-${width}.png`});
+    promoTries.length=0;
+    await page.getByRole('dialog',{name:'Почта'}).getByRole('button',{name:'Закрыть'}).first().click();
+    await promoInput.waitFor({state:'detached'});
     if(width===430){
      await button('Приключения').click();
      await page.getByRole('button',{name:/^Мировой босс/}).click();

@@ -34,6 +34,30 @@ pg < tests/pg/w066-admin-access.sql
 pg < tests/pg/w066-admin-password.sql
 pg < tests/pg/w066-analytics.sql
 pg < tests/pg/w066-admin-mail.sql
+pg < tests/pg/w066-promo-codes.sql
+# Two players redeem a single-use promo code at the same moment: exactly one gets the letter.
+pg <<'SQL'
+do $$declare o uuid:=vvr.resolve_player('31101','Race owner');begin
+ insert into vvr.admin_access(player_id,role) values(o,'owner') on conflict (player_id) do update set role='owner';
+ insert into vvr.admin_credentials(player_id,login,password_hash,unlocked_until)
+  values(o,'raceowner',extensions.crypt('x',extensions.gen_salt('bf',4)),clock_timestamp()+interval '1 hour')
+  on conflict (player_id) do update set unlocked_until=excluded.unlocked_until;
+ perform vvr.resolve_player('31102','Race A');perform vvr.resolve_player('31103','Race B');
+ perform public.vvr_admin_promo_create(o,gen_random_uuid(),'RACE1','S','B','{"gold":1}',1,1);end$$;
+SQL
+redeem_promo() {
+  pg -At -v telegram="$1" <<'SQL'
+select id from vvr.players where telegram_id=:'telegram' \gset
+set role service_role;
+select public.vvr_promo_redeem(:'id','RACE1')->>'status';
+SQL
+}
+redeem_promo 31102 > "$results/promo-a" & first=$!
+redeem_promo 31103 > "$results/promo-b" & second=$!
+wait "$first"
+wait "$second"
+test "$(sort "$results/promo-a" "$results/promo-b")" = "$(printf 'exhausted\nok')"
+test "$(pg -At -c "select uses from vvr.promo_codes where code='RACE1'")" = 1
 pg < tests/pg/w066-stars.sql
 pg < tests/pg/w066-shipyard.sql
 pg -c "update vvr.network_features set enabled=true where name='premium_shop';"

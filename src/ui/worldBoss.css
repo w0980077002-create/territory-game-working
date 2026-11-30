@@ -70,3 +70,14 @@
 .admin-mail .admin-mail-head { display: grid; min-width: 0; padding: 0; border: 0; background: none; text-align: left; color: inherit; }
 .admin-mail li.is-open { grid-template-columns: 1fr auto auto; }
 .admin-mail .admin-mail-body { grid-column: 1 / -1; margin: 2px 0 4px; color: #f3e2bd; font-size: 12px; line-height: 1.4; white-space: pre-line; }
+/* Gift promo code at the top of the administration letters. */
+.admin-mail .promo-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; align-items: center; margin: 0 0 8px; }
+.admin-mail .promo-entry label { grid-column: 1 / -1; color: #ffe5a8; font-size: 13px; font-weight: 700; }
+.admin-mail .promo-entry input { min-width: 0; height: 40px; padding: 0 10px; border: 2px solid #8b6f4e; border-radius: 9px; background: #10202d;
+  color: #fff4d6; font: inherit; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; }
+.admin-mail .promo-entry input::placeholder { color: #8ea3b0; letter-spacing: 0; text-transform: none; }
+.admin-mail .promo-entry input:focus-visible { outline: 2px solid #ffd86b; outline-offset: 1px; }
+.admin-mail .promo-entry .action { width: auto; min-height: 40px; margin: 0; padding: 6px 14px; font-size: 14px; }
+.admin-mail .promo-entry p { grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 1.3; }
+.admin-mail .promo-entry p.promo-ok { color: #9ff0b0; }
+.admin-mail .promo-entry p.promo-error { color: #ffb0a8; }

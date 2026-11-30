@@ -24,6 +24,8 @@ actions.add('market_workshop');
 actions.add('reminders');
 actions.add('remind');
 for(const action of ['mail_inbox','mail_claim','admin_mail_send','admin_mail_history','admin_players','admin_mark_test'])actions.add(action);
+for(const action of ['promo_redeem','admin_promo_list','admin_promo_create','admin_promo_toggle'])actions.add(action);
+const promoCode=/^[A-Za-z0-9][A-Za-z0-9 -]{2,30}$/;
 const maxInput=16_384;
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -77,6 +79,14 @@ function valid(action:string,body:Record<string,unknown>){
    (body.offset===undefined||Number.isSafeInteger(body.offset)&&Number(body.offset)>=0&&Number(body.offset)<=100000)&&
    Object.keys(body).every(k=>['query','filter','offset'].includes(k));
   case 'admin_mark_test':return keys===2&&isUuid(body.player)&&typeof body.test==='boolean';
+  case 'promo_redeem':return keys===1&&typeof body.code==='string'&&promoCode.test(body.code);
+  case 'admin_promo_list':return keys===0;
+  case 'admin_promo_toggle':return keys===2&&isUuid(body.id)&&typeof body.active==='boolean';
+  case 'admin_promo_create':return keys===8&&isUuid(body.operationId)&&typeof body.code==='string'&&/^[A-Za-z0-9][A-Za-z0-9-]{2,22}[A-Za-z0-9]$/.test(body.code)&&
+   text(body.subject,80)&&text(body.body,1000)&&isRecord(body.payload)&&
+   Number.isSafeInteger(body.maxUses)&&Number(body.maxUses)>=1&&Number(body.maxUses)<=1_000_000&&
+   Number.isSafeInteger(body.days)&&Number(body.days)>=1&&Number(body.days)<=365&&
+   Number.isSafeInteger(body.mailDays)&&Number(body.mailDays)>=1&&Number(body.mailDays)<=90;
   case 'assortment':case 'rewarded_ad':case 'rewarded_claims':return keys===0;
   case 'assortment_invoice':return keys===1&&typeof body.sku==='string'&&/^edition-[a-z]{3,8}$/.test(body.sku);
   case 'reminders':return keys===1&&typeof body.enabled==='boolean';
@@ -363,6 +373,15 @@ Deno.serve(async request=>{
      p_subject:b.subject,p_body:b.body,p_payload:b.payload});
    const result=await call;
    return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:value.action.startsWith('admin')?'admin_request_rejected':'mail_rejected'});
+  }
+  if(['promo_redeem','admin_promo_list','admin_promo_create','admin_promo_toggle'].includes(value.action)){
+   const b=value.body,call=value.action==='promo_redeem'?rpc('vvr_promo_redeem',{p_player:player,p_code:b.code})
+    :value.action==='admin_promo_list'?rpc('vvr_admin_promo_list',{p_actor:player})
+    :value.action==='admin_promo_toggle'?rpc('vvr_admin_promo_toggle',{p_actor:player,p_code:b.id,p_active:b.active})
+    :rpc('vvr_admin_promo_create',{p_actor:player,p_operation:b.operationId,p_code:b.code,p_subject:b.subject,p_body:b.body,
+     p_payload:b.payload,p_max_uses:b.maxUses,p_days:b.days,p_mail_days:b.mailDays});
+   const result=await call;
+   return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:value.action==='promo_redeem'?'promo_rejected':'admin_request_rejected'});
   }
   if(value.action==='admin_analytics'){
    const result=await rpc('vvr_analytics_report_scoped',{p_actor:player,p_days:value.body.days??14,p_scope:value.body.scope??'real'});
