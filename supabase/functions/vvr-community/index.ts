@@ -365,7 +365,7 @@ Deno.serve(async request=>{
    return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:value.action.startsWith('admin')?'admin_request_rejected':'mail_rejected'});
   }
   if(value.action==='admin_analytics'){
-   const result=await rpc('vvr_analytics_report',{p_actor:player,p_days:value.body.days??14,p_scope:value.body.scope??'real'});
+   const result=await rpc('vvr_analytics_report_scoped',{p_actor:player,p_days:value.body.days??14,p_scope:value.body.scope??'real'});
    return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'admin_request_rejected'});
   }
   if(value.action==='admin_find_player'){

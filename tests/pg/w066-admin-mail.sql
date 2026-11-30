@@ -64,10 +64,10 @@ begin
   assert public.vvr_admin_mark_test(owner_id,a,true)->>'test'='true';
   assert exists(select from jsonb_array_elements(public.vvr_admin_players(owner_id,'30003','test')));
   assert not exists(select from jsonb_array_elements(public.vvr_admin_players(owner_id,'30003','real')));
-  assert (public.vvr_analytics_report(owner_id,7,'test')->>'activePlayers')::int>=1;
-  n:=(public.vvr_analytics_report(owner_id,7,'real')->>'activePlayers')::int;
+  assert (public.vvr_analytics_report_scoped(owner_id,7,'test')->>'activePlayers')::int>=1;
+  n:=(public.vvr_analytics_report_scoped(owner_id,7,'real')->>'activePlayers')::int;
   assert public.vvr_admin_mark_test(owner_id,a,false)->>'test'='false';
-  assert (public.vvr_analytics_report(owner_id,7,'real')->>'activePlayers')::int=n+1;
-  assert public.vvr_analytics_report(owner_id,7,'all') ? 'ads';
+  assert (public.vvr_analytics_report_scoped(owner_id,7,'real')->>'activePlayers')::int=n+1;
+  assert public.vvr_analytics_report_scoped(owner_id,7,'all') ? 'ads';
 end $$;
 rollback;

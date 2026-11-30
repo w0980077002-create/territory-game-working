@@ -195,8 +195,8 @@ grant execute on function public.vvr_admin_mail_send(uuid,uuid,text,text[],text,
  public.vvr_mail_inbox(uuid),public.vvr_mail_claim(uuid,uuid),public.vvr_admin_players(uuid,text,text,integer),
  public.vvr_admin_mark_test(uuid,uuid,boolean) to service_role;
 -- Analytics report with a scope (real players by default, test accounts, or all) and rewarded ad counts.
-drop function public.vvr_analytics_report(uuid,int);
-create function public.vvr_analytics_report(p_actor uuid,p_days int default 14,p_scope text default 'real')
+-- A new function next to the existing vvr_analytics_report(uuid,int), which is left untouched (purely additive).
+create function public.vvr_analytics_report_scoped(p_actor uuid,p_days int default 14,p_scope text default 'real')
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog
 as $$
 declare
@@ -262,6 +262,6 @@ begin
  return result;
 end;
 $$;
-revoke all on function public.vvr_analytics_report(uuid,int,text) from public,anon,authenticated,service_role;
-grant execute on function public.vvr_analytics_report(uuid,int,text) to service_role;
+revoke all on function public.vvr_analytics_report_scoped(uuid,int,text) from public,anon,authenticated,service_role;
+grant execute on function public.vvr_analytics_report_scoped(uuid,int,text) to service_role;
 notify pgrst,'reload schema';
