@@ -21,6 +21,7 @@ probe "community: admin login deployed" "$base/vvr-community" '{"action":"admin_
 probe "community: Stars shop deployed" "$base/vvr-community" '{"action":"stars_offers","body":{}}' 401 session_required
 probe "community: Stars webhook rejects unsigned calls" "$base/vvr-community/stars-webhook" '{}' 401 '{}'
 probe "community: TON wallet deployed" "$base/vvr-community" '{"action":"ton_wallet","body":{"action":"get"}}' 401 session_required
+probe "community: promo codes deployed" "$base/vvr-community" '{"action":"promo_redeem","body":{"code":"TEST"}}' 401 session_required
 probe "community: Arena policy route" "$base/vvr-community/arena-policy" '{}' 401 arena_publisher_required
 probe "red ledger: session required" "${base%/vvr-community}/vvr-red-ledger" '{"kind":"state"}' 401 session_required
 probe "community: ad postback refuses unknown keys" "$base/vvr-community/rewarded-ad-postback?key=x" '{}' 403 forbidden

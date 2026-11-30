@@ -4,7 +4,7 @@ import {materials} from '../saga/gear';
 import {bossState,type BossState} from '../worldBoss/client';
 import {BossAdmin} from './WorldBossPanel';
 import {BrotherhoodAdmin} from './Brotherhood';
-import {community,requestRedLedger} from '../community/client';
+import {community,CommunityError,requestRedLedger} from '../community/client';
 import {redText} from '../core/redLedger';
 
 const flags={
@@ -286,6 +286,31 @@ const giftName=Object.fromEntries(giftKeys);
 type Gift=Record<string,number|Record<string,number>>;
 const giftText=(g:Gift)=>Object.entries(g).flatMap(([k,v])=>typeof v==='number'?[`${giftName[k]??k} × ${v.toLocaleString('ru')}`]:
  Object.entries(v).map(([i,n])=>`${giftName[k+'.'+i]??i} × ${n.toLocaleString('ru')}`)).join(', ')||'без подарка';
+type GiftRow={key:string;qty:string};
+const blankGift=():GiftRow[]=>[{key:'gold',qty:''},{key:'gems',qty:''},{key:'res.seal',qty:''}];
+/** Turns the editor rows into a whitelist gift; the server checks it again (vvr.admin_gift_valid). */
+function buildGift(rows:GiftRow[]):{payload:Gift}|{error:string}{
+ const payload:Gift={},used=new Set<string>();
+ for(const row of rows){
+  if(!row.qty.trim())continue;
+  const n=Number(row.qty);
+  if(!Number.isSafeInteger(n)||n<1)return {error:'Количество — целое число больше нуля.'};
+  if(used.has(row.key))return {error:'Выберите разные награды в строках.'};used.add(row.key);
+  const [group,id]=row.key.split('.');
+  if(id){const box=(payload[group]??={}) as Record<string,number>;box[id]=n}else payload[group]=n;
+ }
+ return {payload};
+}
+function GiftRows({rows,setRows}:{rows:GiftRow[];setRows:(rows:GiftRow[])=>void}){
+ return <>
+  {rows.map((row,i)=><div className="adm-row" key={i}>
+   <label>Награда<select value={row.key} onChange={e=>setRows(rows.map((x,j)=>j===i?{...x,key:e.target.value}:x))}>
+    {giftKeys.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+   <label>Количество<input inputMode="numeric" value={row.qty} placeholder="0" onChange={e=>setRows(rows.map((x,j)=>j===i?{...x,qty:e.target.value.replace(/\D/g,'')}:x))}/></label>
+  </div>)}
+  {rows.length<6&&<button type="button" className="adm-btn" onClick={()=>setRows([...rows,{key:'chaosite',qty:''}])}>+ Ещё награда</button>}
+ </>;
+}
 type MailTarget='one'|'list'|'active'|'all';
 const targets:[MailTarget,string][]=[['one','Одному игроку'],['list','Списку ID'],['active','Активным за 7 дней'],['all','Всем игрокам']];
 type Sent={id:string;subject:string;target:MailTarget;payload:Gift;recipients:number;claimed:number;createdAt:string;expiresAt:string;by:string};
@@ -296,7 +321,7 @@ function AdminMailTab({confirm,owner,preset}:{confirm:Confirm;owner:boolean;pres
  const [subject,setSubject]=useState('');
  const [body,setBody]=useState('');
  const [days,setDays]=useState('14');
- const [rows,setRows]=useState([{key:'gold',qty:''},{key:'gems',qty:''},{key:'res.seal',qty:''}]);
+ const [rows,setRows]=useState(blankGift);
  const [error,setError]=useState('');
  const [history,setHistory]=useState<Sent[]>();
  const refresh=useCallback(()=>community<Sent[]>('admin_mail_history').then(setHistory).catch(()=>setHistory([])),[]);
@@ -307,15 +332,8 @@ function AdminMailTab({confirm,owner,preset}:{confirm:Confirm;owner:boolean;pres
   if(!subject.trim()||!body.trim())return setError('Заполните тему и текст письма.');
   if((target==='one'&&telegram.length!==1)||(target==='list'&&(telegram.length<1||telegram.length>500))||
    (target==='one'||target==='list')&&telegram.some(t=>!/^[1-9][0-9]{0,15}$/.test(t)))return setError('Укажите Telegram ID цифрами (для списка — через запятую или пробел).');
-  const payload:Gift={},used=new Set<string>();
-  for(const row of rows){
-   if(!row.qty.trim())continue;
-   const n=Number(row.qty);
-   if(!Number.isSafeInteger(n)||n<1)return setError('Количество — целое число больше нуля.');
-   if(used.has(row.key))return setError('Выберите разные награды в строках.');used.add(row.key);
-   const [group,id]=row.key.split('.');
-   if(id){const box=(payload[group]??={}) as Record<string,number>;box[id]=n}else payload[group]=n;
-  }
+  const gift=buildGift(rows);if('error' in gift)return setError(gift.error);
+  const payload=gift.payload;
   const life=Number(days);if(!Number.isSafeInteger(life)||life<1||life>90)return setError('Срок письма — от 1 до 90 дней.');
   const who=target==='one'?`игроку ${telegram[0]}`:target==='list'?`${telegram.length} игрокам из списка`:target==='all'?'ВСЕМ игрокам':'всем, кто играл за 7 дней';
   const operationId=crypto.randomUUID();
@@ -336,12 +354,7 @@ function AdminMailTab({confirm,owner,preset}:{confirm:Confirm;owner:boolean;pres
     <label>Тема<input maxLength={80} value={subject} onChange={e=>setSubject(e.target.value)} placeholder="Еженедельный подарок"/></label>
     <label>Текст<textarea maxLength={1000} value={body} onChange={e=>setBody(e.target.value)} placeholder="Спасибо, что играете в VIKING VS ROME!"/></label>
     <h3>Подарок (необязательно)</h3>
-    {rows.map((row,i)=><div className="adm-row" key={i}>
-     <label>Награда<select value={row.key} onChange={e=>setRows(rows.map((x,j)=>j===i?{...x,key:e.target.value}:x))}>
-      {giftKeys.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
-     <label>Количество<input inputMode="numeric" value={row.qty} placeholder="0" onChange={e=>setRows(rows.map((x,j)=>j===i?{...x,qty:e.target.value.replace(/\D/g,'')}:x))}/></label>
-    </div>)}
-    {rows.length<6&&<button type="button" className="adm-btn" onClick={()=>setRows([...rows,{key:'chaosite',qty:''}])}>+ Ещё награда</button>}
+    <GiftRows rows={rows} setRows={setRows}/>
     <label>Срок хранения в почте, дней<input inputMode="numeric" value={days} onChange={e=>setDays(e.target.value.replace(/\D/g,''))}/></label>
     <p className="hint">Обеспеченные красные алмазы (USDT) почтой не отправляются. Игрок получает подарок один раз, повторное начисление невозможно.</p>
     {error&&<p className="adm-error">{error}</p>}
@@ -352,6 +365,73 @@ function AdminMailTab({confirm,owner,preset}:{confirm:Confirm;owner:boolean;pres
    {!history?<Empty text="Загрузка…"/>:!history.length?<Empty text="Писем пока не было."/>:<ul className="adm-list">{history.map(m=><li key={m.id}>
     <b>{m.subject}</b><span>{m.claimed}/{m.recipients}</span>
     <small>{new Date(m.createdAt).toLocaleString('ru')} · {targets.find(t=>t[0]===m.target)?.[1]} · {giftText(m.payload)} · до {new Date(m.expiresAt).toLocaleDateString('ru')}</small>
+   </li>)}</ul>}
+  </Panel>
+ </>;
+}
+
+type Promo={id:string;code:string;subject:string;payload:Gift;maxUses:number;uses:number;testUses:number;active:boolean;
+ startsAt:string;expiresAt:string;mailDays:number;createdAt:string;by:string};
+const promoState=(c:Promo)=>!c.active?'отключён':Date.parse(c.expiresAt)<=Date.now()?'истёк':c.uses>=c.maxUses?'исчерпан':'действует';
+/** Gift promo codes. The owner creates a code with a whitelist gift, a use limit and a validity period; a player enters it in Mail
+ * and receives an ordinary administration letter with the gift (once per player). Other roles see the list only. */
+function AdminPromo({confirm,owner}:{confirm:Confirm;owner:boolean}){
+ const [code,setCode]=useState('');
+ const [subject,setSubject]=useState('Подарок по промокоду');
+ const [body,setBody]=useState('Спасибо, что играете в VIKING VS ROME!');
+ const [maxUses,setMaxUses]=useState('1000');
+ const [days,setDays]=useState('7');
+ const [rows,setRows]=useState(blankGift);
+ const [error,setError]=useState('');
+ const [list,setList]=useState<Promo[]>();
+ const refresh=useCallback(()=>community<Promo[]>('admin_promo_list').then(setList).catch(()=>setList([])),[]);
+ useEffect(()=>{void refresh()},[refresh]);
+ function submit(event:FormEvent){
+  event.preventDefault();setError('');
+  const name=code.trim().toUpperCase();
+  if(!/^[A-Z0-9][A-Z0-9-]{2,22}[A-Z0-9]$/.test(name))return setError('Код — 4–24 символа: латинские буквы, цифры и дефис (не в начале и не в конце).');
+  if(!subject.trim()||!body.trim())return setError('Заполните тему и текст письма.');
+  const gift=buildGift(rows);if('error' in gift)return setError(gift.error);
+  if(!Object.keys(gift.payload).length)return setError('Добавьте подарок: промокод без подарка не создаётся.');
+  const uses=Number(maxUses),life=Number(days);
+  if(!Number.isSafeInteger(uses)||uses<1||uses>1_000_000)return setError('Лимит активаций — от 1 до 1 000 000.');
+  if(!Number.isSafeInteger(life)||life<1||life>365)return setError('Срок действия — от 1 до 365 дней.');
+  const operationId=crypto.randomUUID();
+  confirm(`Создать промокод ${name}? Подарок: ${giftText(gift.payload)}. Активаций: до ${uses.toLocaleString('ru')}, по одной на игрока. Действует ${life} дн.`,async()=>{
+   await community('admin_promo_create',{operationId,code:name,subject:subject.trim(),body:body.trim(),payload:gift.payload,maxUses:uses,days:life,mailDays:14})
+    .catch((e:unknown)=>{throw new Error(e instanceof CommunityError&&e.status===409?'Такой код уже есть':'Создание отклонено: проверьте поля и права роли')});
+   setCode('');setRows(blankGift());void refresh();
+   return `Промокод ${name} создан`;
+  });
+ }
+ const toggle=(c:Promo)=>confirm(`${c.active?'Отключить':'Включить'} промокод ${c.code}?`,async()=>{
+  await community('admin_promo_toggle',{id:c.id,active:!c.active}).catch(()=>{throw new Error('Действие отклонено')});
+  void refresh();return c.active?'Промокод отключён':'Промокод включён';
+ });
+ return <>
+  {owner&&<Panel title="Новый промокод">
+   <form className="adm-form" onSubmit={submit}>
+    <label>Код<input value={code} maxLength={24} autoCapitalize="characters" spellCheck={false} placeholder="VIKING2026"
+     onChange={e=>setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g,''))}/></label>
+    <label>Тема письма<input maxLength={80} value={subject} onChange={e=>setSubject(e.target.value)}/></label>
+    <label>Текст письма<textarea maxLength={1000} value={body} onChange={e=>setBody(e.target.value)}/></label>
+    <h3>Подарок</h3>
+    <GiftRows rows={rows} setRows={setRows}/>
+    <div className="adm-row">
+     <label>Лимит активаций<input inputMode="numeric" value={maxUses} onChange={e=>setMaxUses(e.target.value.replace(/\D/g,''))}/></label>
+     <label>Действует, дней<input inputMode="numeric" value={days} onChange={e=>setDays(e.target.value.replace(/\D/g,''))}/></label>
+    </div>
+    <p className="hint">Игрок вводит код в Почте и получает обычное письмо администрации с подарком — один раз на аккаунт. Обеспеченные красные алмазы (USDT) промокодом не выдаются.</p>
+    {error&&<p className="adm-error">{error}</p>}
+    <button className="adm-primary">Создать промокод</button>
+   </form>
+  </Panel>}
+  <Panel title="Промокоды" right={<button type="button" className="adm-btn" onClick={()=>void refresh()}>Обновить</button>}>
+   {!list?<Empty text="Загрузка…"/>:!list.length?<Empty text="Промокодов пока нет."/>:<ul className="adm-list">{list.map(c=><li key={c.id}>
+    <b>{c.code} <span className={'adm-tag '+(promoState(c)==='действует'?'pay':'ban')}>{promoState(c)}</span></b>
+    <span>{c.uses}/{c.maxUses}</span>
+    <small>{giftText(c.payload)} · до {new Date(c.expiresAt).toLocaleDateString('ru')}{c.testUses?` · из них тестовых: ${c.testUses}`:''} · создал {c.by}</small>
+    {owner&&<button type="button" className="adm-btn" onClick={()=>toggle(c)}>{c.active?'Отключить':'Включить'}</button>}
    </li>)}</ul>}
   </Panel>
  </>;
@@ -528,7 +608,7 @@ export function NetworkAdmin({onExit}:{onExit:()=>void}){
   switch(tab){
    case 'main':return <AdminMain status={status} confirm={confirm} onStatus={setStatus} go={go}/>;
    case 'players':return <AdminPlayers confirm={confirm} role={status.role} onGift={t=>{setGiftTo(t);go('mail')}}/>;
-   case 'mail':return <AdminMailTab key={giftTo??'mail'} confirm={confirm} owner={owner} preset={giftTo}/>;
+   case 'mail':return <><AdminMailTab key={giftTo??'mail'} confirm={confirm} owner={owner} preset={giftTo}/><AdminPromo confirm={confirm} owner={owner}/></>;
    case 'events':return <AdminEvents/>;
    case 'stats':return <AdminAnalytics/>;
    case 'finance':return <>{status.role==='owner'?<AdminRed/>:<Panel title="Обеспеченные красные алмазы"><Empty text="Раздел доступен только владельцу."/></Panel>}<AdminFinance owner={status.role==='owner'}/></>;

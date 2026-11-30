@@ -23,6 +23,7 @@ export function MailPanel({p}: {p:Player}) {
   const [selected,setSelected] = useState<string>();
   const [slot,setSlot] = useState<Slot>();
   const [bossLetters,setBossLetters] = useState(0);
+  const [adminLetters,setAdminLetters] = useState(0);
   const letters = mailbox(p,carnivalNow());
   const letter = letters.find(entry => entry.id === selected);
   const gear = letter?.gear;
@@ -33,7 +34,7 @@ export function MailPanel({p}: {p:Player}) {
       onClick={()=>action({kind:'claimAll'})}>Забрать всё</button>
   </footer>;
   return <DialogShell panel="mail" title="Почта" footer={footer}>
-    {communityEnabled&&<AdminMail p={p}/>}
+    {communityEnabled&&<AdminMail p={p} onLetters={setAdminLetters}/>}
     {worldBossEnabled()&&<WorldBossMail p={p} onLetters={setBossLetters}/>}
     {letters.length ? <ul className="mail-list">{letters.map(entry => <li key={entry.id}>
       <button type="button" className="mail-letter" data-unread={!entry.read} onClick={()=>{
@@ -49,7 +50,7 @@ export function MailPanel({p}: {p:Player}) {
         {!entry.read && <span className="mail-unread" aria-label="Непрочитанное письмо"/>}
         <b aria-hidden="true">›</b>
       </button>
-    </li>)}</ul> : bossLetters ? null : <div className="mail-empty">
+    </li>)}</ul> : bossLetters || adminLetters ? null : <div className="mail-empty">
       <Icon name="mail"/><strong>Писем пока нет</strong>
       <small>Сюда приходят незабранные награды завершённых событий.</small>
     </div>}

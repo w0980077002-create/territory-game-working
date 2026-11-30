@@ -66,3 +66,5 @@
 .adm code { font-size: 12px; color: #7dd3fc; }
 .adm .wb-admin, .adm .brotherhood-admin { color: #e2e8f0; }
 @media (min-width: 640px) { .adm-shade { align-items: center; } }
+/* A row action (promo codes: switch off / on) sits under the details, full width on phones. */
+.adm-list > li > .adm-btn { grid-column: 1 / -1; justify-self: start; margin-top: 4px; }

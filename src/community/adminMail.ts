@@ -29,3 +29,15 @@ export const adminInbox=(signal?:AbortSignal)=>community<AdminLetter[]>('mail_in
 export const claimAdminLetter=(mail:string)=>community<{status:string;id?:string;payload?:AdminGift}>('mail_claim',{mail},AbortSignal.timeout(8000));
 /** Letters that still need the player: unclaimed, or claimed on the server but not yet in this save. */
 export const pendingAdminLetters=(p:Player,letters:AdminLetter[])=>letters.filter(l=>hasGift(l.payload)?!adminLetterApplied(p,l.id):!l.claimed);
+
+export type PromoStatus='ok'|'already'|'unknown'|'expired'|'not_started'|'exhausted'|'disabled'|'throttled';
+/** A gift promo code: on success the server puts an ordinary administration letter with the gift into the inbox. */
+export const redeemPromo=(code:string)=>community<{status:PromoStatus;mail?:string}>('promo_redeem',{code},AbortSignal.timeout(8000));
+export const promoText:Record<PromoStatus,string>={
+ ok:'Промокод принят · подарок в письме ниже',already:'Этот промокод уже активирован · подарок в письме ниже',
+ unknown:'Такого промокода нет',expired:'Срок промокода истёк',not_started:'Промокод ещё не действует',
+ exhausted:'Промокод уже использован максимальное число раз',disabled:'Промокод отключён',
+ throttled:'Слишком много попыток · попробуйте через 15 минут',
+};
+/** Player input: letters, digits, hyphens and spaces (spaces are dropped by the server), 4–31 characters. */
+export const promoInputValid=(code:string)=>/^[A-Za-z0-9][A-Za-z0-9 -]{2,30}$/.test(code.trim());
