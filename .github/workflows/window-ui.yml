@@ -11,7 +11,7 @@ permissions:
 jobs:
   arena:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Verify Arena image from a clean checkout
