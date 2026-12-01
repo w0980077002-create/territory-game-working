@@ -25,6 +25,27 @@ function bundles(){
  });
 }
 
+// Every card readable: not squeezed, not clipped, not overlapping, its buy button inside it and wide enough.
+async function assertCards(page,where){
+ const bad=await page.evaluate(()=>{
+  const out=[],cards=[...document.querySelectorAll('.bundle-card')].filter(c=>c.offsetParent),boxes=cards.map(c=>c.getBoundingClientRect());
+  cards.forEach((c,i)=>{
+   const r=boxes[i],sku=c.dataset.sku,text=c.querySelector('.bundle-text').getBoundingClientRect(),title=c.querySelector('.bundle-text strong').getBoundingClientRect();
+   const buy=c.querySelector('.bundle-buy').getBoundingClientRect(),img=c.querySelector('.bundle-face img').getBoundingClientRect();
+   if(r.width<128)out.push(sku+' narrow '+Math.round(r.width));
+   if(text.width<90)out.push(sku+' text column '+Math.round(text.width));
+   if(title.height>48)out.push(sku+' title wraps to '+Math.round(title.height)+'px');
+   if(img.width<56)out.push(sku+' art '+Math.round(img.width));
+   if(buy.width<60||buy.left<r.left-1||buy.right>r.right+1||buy.bottom>r.bottom+1)out.push(sku+' buy button');
+   if(r.left<0||r.right>innerWidth+0.5)out.push(sku+' off screen');
+   boxes.forEach((o,j)=>{if(j>i&&Math.min(r.right,o.right)-Math.max(r.left,o.left)>1&&Math.min(r.bottom,o.bottom)-Math.max(r.top,o.top)>1)out.push(sku+' overlaps '+cards[j].dataset.sku)});
+  });
+  return {out,count:cards.length};
+ });
+ assert.deepEqual(bad.out,[],where);
+ assert.ok(bad.count>=5,where+' cards');
+}
+
 (async()=>{
  if(shots)mkdirSync(shots,{recursive:true});
  const browser=await chromium.launch({args:['--no-sandbox'],executablePath:process.env.CHROMIUM_PATH||chromium.executablePath()});
@@ -69,12 +90,21 @@ function bundles(){
    assert.equal(await store.locator('.bundle-buy:enabled').count(),0,'closed showcase sells nothing');
    assert.equal(await store.locator('.bundle-card').count()>=7,true);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'special fits the screen');
+   await assertCards(page,`special ${width}`);
+   assert.ok(await store.locator('[data-tier="carnival"]').count()>=5,'carnival offers listed');
+   if(shots){
+    await store.locator('[data-sku="bundle-c-feast"]').scrollIntoViewIfNeeded();
+    await page.screenshot({path:`${shots}/shop-carnival-${width}.png`});
+    await store.locator('[data-sku="bundle-c-valhalla"]').scrollIntoViewIfNeeded();
+    await page.screenshot({path:`${shots}/shop-valhalla-${width}.png`});
+   }
    if(shots)await page.screenshot({path:`${shots}/shop-special-${width}.png`});
    await store.getByRole('button',{name:'Наборы',exact:true}).tap();
    await store.getByRole('heading',{name:'Премиальные комплекты'}).waitFor();
    await store.getByText(/Только здесь:.*Жетоны джекпота/).waitFor();
    await store.locator('[data-sku="bundle-w-relic"]').getByText(/Куплено · снова/).waitFor();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'sets fit the screen');
+   await assertCards(page,`sets ${width}`);
    if(shots)await page.screenshot({path:`${shots}/shop-sets-${width}.png`,fullPage:false});
    // Full contents of «Наследие Одина».
    await store.getByRole('button',{name:'Наследие Одина: состав и покупка'}).tap();
