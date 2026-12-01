@@ -22,7 +22,7 @@ const parse=t=>{const [h,m,s]=t.split(':').map(Number);return h*3600+m*60+s};
    const seed=require('./ui-fixture.cjs')(1,true);seed.daily='';
    await context.route('https://telegram.org/**',route=>route.abort());
    await context.addInitScript(({initData,saveKey,seed})=>{
-    window.Telegram={WebApp:{initData,ready(){},expand(){},openInvoice(){}}};
+    window.Telegram={WebApp:{initData,ready(){},expand(){},openInvoice(link,cb){window.__invoice=link;setTimeout(()=>cb('cancelled'),50)}}};
     if(!localStorage.getItem(saveKey))localStorage.setItem(saveKey,JSON.stringify(seed));
    },{initData,saveKey,seed});
    await context.route(endpoint,async route=>{
@@ -36,6 +36,7 @@ const parse=t=>{const [h,m,s]=t.split(':').map(Number);return h*3600+m*60+s};
      bundles:catalog.filter(b=>(b.weekday===null||b.weekday===dow)&&b.cadence!=='carnival'&&!b.fund).map(b=>({sku:b.sku,stars:b.stars,available:true}))};
     if(action==='stars_offers')data={open:true,admin:false,balance:0,offers:[]};
     if(action==='mail_inbox')data=[];
+    if(action==='assortment_invoice')data={status:'ok',link:'https://t.me/$shop-'+request.postDataJSON().body.sku};
     await route.fulfill({json:data,headers});
    });
    const page=await context.newPage();
@@ -64,24 +65,43 @@ const parse=t=>{const [h,m,s]=t.split(':').map(Number);return h*3600+m*60+s};
    await page.reload();await chest.waitFor();
    assert.ok(Math.abs(await shown()-secondsLeft())<=2,'after reload');
    if(process.env.QA_SHOTS)await page.screenshot({path:`${process.env.QA_SHOTS}/chest-main-${width}.png`});
-   // The showcase: free daily gift and the Shop's current offers with their purchase buttons.
+   // The showcase: compact, the free daily gift and three offers of the current Shop with Stars purchase.
    await chest.tap();
-   const dialog=page.locator('[data-panel="treasure"]');
+   const dialog=page.locator('dialog[data-panel="treasure"]');
    await dialog.waitFor();
-   await dialog.getByText(/^через \d\d:\d\d:\d\d$/).waitFor();
-   const claim=dialog.getByRole('button',{name:'Забрать подарок'});
+   await dialog.getByRole('heading',{name:'Сундук сокровищ'}).waitFor();
+   await dialog.locator('.chest-timer time').getByText(/^\d\d:\d\d:\d\d$/).waitFor();
+   const claim=dialog.getByRole('button',{name:'Забрать',exact:true});
    await claim.waitFor();
+   await page.waitForTimeout(600);
+   if(process.env.QA_SHOTS)await page.screenshot({path:`${process.env.QA_SHOTS}/chest-gift-${width}.png`});
    const gold=await page.evaluate(()=>window.__lootborn.useGame.getState().p.gold);
    await claim.tap();
-   await dialog.getByRole('button',{name:'Сегодня уже получено'}).waitFor();
+   await dialog.getByText('✓ Получено').waitFor();
    assert.ok(await page.evaluate(()=>window.__lootborn.useGame.getState().p.gold)>gold,'free gift given');
+   assert.equal(await dialog.getByRole('button',{name:'Забрать',exact:true}).count(),0,'claimed once');
    const middle=catalog.find(b=>b.sku===`bundle-d${dow}-m`);
    await dialog.getByRole('button',{name:`Купить · ${middle.title} · 100 Stars`}).waitFor({timeout:15000});
-   assert.ok(await dialog.locator('.bundle-buy:enabled').count()>=4,'offers can be bought');
-   if(process.env.QA_SHOTS&&width===390)await page.screenshot({path:`${process.env.QA_SHOTS}/chest-panel-${width}.png`});
-   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'showcase fits');
+   assert.equal(await dialog.locator('.chest-offer').count(),3,'three offers');
+   assert.equal(await dialog.locator('.chest-buy:enabled').count(),3,'all three can be bought');
+   if(process.env.QA_SHOTS)await page.screenshot({path:`${process.env.QA_SHOTS}/chest-showcase-${width}.png`});
+   const layout=await page.evaluate(()=>{
+    const frame=document.querySelector('.chest-frame').getBoundingClientRect(),shop=document.querySelector('.chest-shop').getBoundingClientRect();
+    const bad=[...document.querySelectorAll('.chest-offer')].flatMap(c=>{const r=c.getBoundingClientRect(),h=c.querySelector('h4').getBoundingClientRect(),
+     img=c.querySelector('img').getBoundingClientRect(),buy=c.querySelector('.chest-buy').getBoundingClientRect();
+     return [r.width<88&&'narrow '+r.width,h.height>40&&'title '+h.height,img.width<56&&'art '+img.width,(buy.bottom>r.bottom+1||buy.width<60)&&'buy'].filter(Boolean).map(x=>c.dataset.sku+' '+x)});
+    return {bad,overflowX:document.documentElement.scrollWidth>innerWidth||frame.right>innerWidth+0.5||frame.left<0,shopBottom:shop.bottom,height:innerHeight,frameH:frame.height};
+   });
+   assert.deepEqual(layout.bad,[],'offer cards readable');
+   assert.equal(layout.overflowX,false,'no horizontal overflow');
+   assert.ok(layout.shopBottom<=layout.height*1.15,'compact: «Вся Лавка» within about one screen '+JSON.stringify(layout));
+   // A Stars invoice opens through the existing path; «Вся Лавка» opens the full Shop.
+   await dialog.getByRole('button',{name:`Купить · ${middle.title} · 100 Stars`}).tap();
+   await page.waitForFunction(()=>window.__invoice?.includes('bundle-d'));
+   await dialog.getByRole('button',{name:'Вся Лавка'}).tap();
+   await page.locator('[data-panel="shop"]').waitFor();
    assert.deepEqual(errors,[]);
-   console.log(`${width} px: chest on the axis, no overlap, real countdown, showcase with the free gift and Shop offers`);
+   console.log(`${width} px: chest on the axis, real countdown, compact showcase: gift once, three offers, Stars invoice, full Shop`);
    await context.close();
   }
  }finally{await browser.close()}
