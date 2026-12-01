@@ -3,6 +3,7 @@
 import {community} from './client';
 import {applyAdReceipts,type AdPlace,type AdReceipt} from '../core/adReward';
 import {useGame} from '../core/store';
+import {combineRewards,type Reward} from '../saga/rewards';
 
 type Show=(options:{ymid:string})=>Promise<unknown>;
 let loading:Promise<Show>|undefined;
@@ -23,6 +24,9 @@ export function loadAdSdk(sdk:string,zone:string):Promise<Show>{
 }
 
 /** Applies every provider-confirmed view not yet given in this save. */
+/** Bonuses just given for confirmed views; the game shows them in one reward window. */
+const rewardListeners=new Set<(reward:Reward)=>void>();
+export function onAdReward(fn:(reward:Reward)=>void){rewardListeners.add(fn);return ()=>{rewardListeners.delete(fn)}}
 /** Views left today per place, as the server counted them at the last claim. */
 let adLeft:Partial<Record<AdPlace,number>>|undefined;
 const leftListeners=new Set<()=>void>();
@@ -33,7 +37,9 @@ export async function claimAdRewards(){
  if(r.left&&typeof r.left==='object'){adLeft=r.left;leftListeners.forEach(fn=>fn())}
  if(r.status!=='ok'||!r.receipts?.length)return [] as string[];
  let given:string[]=[];
- useGame.getState().mutate(p=>{given=applyAdReceipts(p,r.receipts!)});
+ const rewards:Reward[]=[];
+ useGame.getState().mutate(p=>{given=applyAdReceipts(p,r.receipts!,Date.now(),rewards)});
+ if(rewards.length){const reward=combineRewards(rewards);rewardListeners.forEach(fn=>fn(reward))}
  return given;
 }
 
