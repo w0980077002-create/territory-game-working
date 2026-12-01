@@ -8,6 +8,7 @@ import {art} from '../data/catalog';
 import {Icon} from './Icon';
 import {rewardParts} from './RewardArt';
 import {bundleArt,bundleFmt,bundleItems,bundleStatus,useBundleShop,type BundleItem,type BundleOffer} from './ShopBundles';
+import {openShopOn} from './TreasureShop';
 import './treasureChest.css';
 
 const DAY=86_400_000;
@@ -118,7 +119,7 @@ export function TreasureShowcase(){
     busy={busy} open={state.open} buy={buy}/>)}</div>}
    {state&&!state.open&&<p className="chest-note">Продажи наборов скоро откроются</p>}
    {state&&message&&<p className="chest-note" role="status">{message}</p>}
-   <button type="button" className="chest-shop" onClick={()=>open('shop')}><Icon name="chest"/>Вся Лавка</button>
+   <button type="button" className="chest-shop" onClick={()=>{openShopOn('donate');open('shop')}}><Icon name="chest"/>Вся Лавка</button>
   </div>
  </dialog>,document.body);
 }

@@ -18,6 +18,9 @@ import {CardDialog} from './SagaUI';
 import './treasureShop.css';
 
 const categories = [['all','Витрина'], ...shopCategories, ['donate','Донат']] as const;
+/** The category the next opened Shop starts on (e.g. «Донат» from the treasure chest); used once. */
+let nextCategory:typeof categories[number][0]|undefined;
+export const openShopOn=(category:typeof categories[number][0])=>{nextCategory=category};
 const categoryIcons = {
   all:'chest', daily:'event', resources:'coins', materials:'mat-harbor',
   equipment:'helmet', growth:'skill', horn:'horn', elixirs:'elixir-valhalla-heart', supplies:'gift', donate:'gem',
@@ -128,7 +131,7 @@ export function TreasureShop({p, source, sources, onFreeSpace}: {
   source: (kind: string) => React.ReactNode;
   sources: (kind: string) => string;
 }) {
-  const [category, setCategory] = useState<typeof categories[number][0]>('all');
+  const [category, setCategory] = useState<typeof categories[number][0]>(()=>{const c=nextCategory??'all';nextCategory=undefined;return c});
   const [equipmentSlot,setEquipmentSlot]=useState<Slot>('weapon');
   const [details, setDetails] = useState<string>();
   const [confirmation, setConfirmation] = useState<ShopOffer>();
