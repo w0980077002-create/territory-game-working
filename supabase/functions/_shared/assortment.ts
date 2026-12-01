@@ -49,7 +49,8 @@ async function sameSecret(given:string,secret:string){
 /**
  * Monetag Rewarded Interstitial postback (server to server). The URL set in the Monetag SSP is
  *   <project>/functions/v1/vvr-community/rewarded-ad-postback?key=<secret>&ymid={ymid}&zone={zone_id}&reward={reward_event_type}
- * `ymid` is our attempt id (never the Telegram id). Only a paid (`valued`) reward event confirms a view.
+ * (optionally &price={estimated_price}). `ymid` is our attempt id (never the Telegram id). A paid (`valued`) or unpaid
+ * (`non_valued`) event is recorded; the view counts only together with the game's SDK-finished report.
  */
 export async function adPostback(url:URL,secret:string|undefined,zone:string|undefined):Promise<
   {status:'forbidden'|'ignored'}|{status:'accepted';attempt:string;receipt:string;valued:boolean;price:number|null}> {
