@@ -4,7 +4,10 @@
   color: #ffe2a8; font: 800 14px/1.15 system-ui,sans-serif; text-shadow: 0 2px 0 #1a0c06; }
 .shop-bundles h3 small { color: #d8c4a2; font-weight: 600; font-size: 10px; }
 .bundle-note { margin: 0; padding: 6px 8px; border: 1px dashed #b88a57; border-radius: 8px; color: #f3dfc2; font-size: 11px; background: #2a170ecc; }
-.bundle-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+/* Cards keep a readable minimum width: as many columns as fit (two on phones, three from ~470 px), never squeezed. */
+.bundle-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(132px,1fr)); gap: 5px; }
+/* A wide card always takes a whole row of its grid; inside one column its horizontal layout collapsed. */
+.bundle-grid > .bundle-card.wide { grid-column: 1 / -1; }
 .bundle-card { min-width: 0; display: grid; grid-template-rows: 1fr auto; gap: 3px; padding: 3px;
   border: 2px solid #9e6a43; border-radius: 10px 4px;
   background: radial-gradient(ellipse at 50% 22%,#d9953f55,transparent 66%),var(--art-panel); box-shadow: var(--art-bevel); }
@@ -40,12 +43,13 @@
 .fund-steps span[data-paid] { color: #ffd56a; }
 .fund-steps span[data-locked="true"]::before { content: '🔒 '; }
 .fund-steps span[data-claimed="true"] { text-decoration: line-through; opacity: .7; }
-@media (max-width: 359px) {
-  .bundle-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+@media (max-width: 429px) {
   .bundle-card.wide { grid-template-columns: minmax(0,1fr); }
   .bundle-card.wide .bundle-buy { width: 100%; }
   .bundle-card.wide .bundle-face { grid-template-columns: 72px minmax(0,1fr); }
   .bundle-card[data-tier="premium"].wide .bundle-face { grid-template-columns: 84px minmax(0,1fr); }
+}
+@media (max-width: 359px) {
   .fund-steps li { grid-template-columns: 54px minmax(0,1fr) minmax(0,1fr); font-size: 10px; }
 }
 /* New appearance themes (cosmetic only), the same elements as the Northern and Roman themes. */
@@ -66,4 +70,4 @@
 .shop-bundles .bundle-text .mini-reward .reward-piece { flex: 0 0 auto; font-size: 10px; }
 .shop-bundles .bundle-text .mini-reward .icon { width: 16px; height: 16px; }
 .shop-bundles .bundle-text strong, .shop-bundles .bundle-text small { max-width: 100%; overflow-wrap: anywhere; }
-.bundle-grid.two { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.bundle-grid.two { grid-template-columns: repeat(auto-fill,minmax(132px,1fr)); }
