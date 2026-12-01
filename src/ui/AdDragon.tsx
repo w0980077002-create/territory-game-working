@@ -7,7 +7,8 @@ import {isolatedProfile} from '../core/profile';
 import {adOutcomeText,adsAvailable,forgetAdsAvailability,watchRewardedAd} from '../community/ads';
 import {communityEnabled} from '../community/client';
 import {CardDialog} from './SagaUI';
-import {DRAGON_EVERY_S,DRAGON_FLIGHT_MS,dragonClock} from '../core/dragonClock';
+import {DRAGON_EVERY_S,DRAGON_FLIGHT_MS,dragonClock,loadDragonActive,saveDragonActive} from '../core/dragonClock';
+import {SAVE_KEY} from '../core/profile';
 import dragonFrames from '../data/dragon-frames.json';
 import {art} from '../data/catalog';
 import './adDragon.css';
@@ -19,27 +20,32 @@ import './adDragon.css';
  * short note that the gift is not available yet: nothing is granted and no ad is imitated. */
 type Offer='checking'|'ready'|'closed';
 const adsPossible=()=>communityEnabled&&!!tg()?.initData;
+const clockKey='vvr-dragon-active:'+SAVE_KEY;
 export function AdDragon(){
  const [flight,setFlight]=useState(0);
  const [offer,setOffer]=useState<Offer>();
  const [ready,setReady]=useState<boolean>();
  const [busy,setBusy]=useState(false);
- const active=useRef(0);
+ const active=useRef(loadDragonActive(clockKey));
  const forceReady=useRef(false);
  const reduced=useGame(s=>!!s.p.reducedMotion)||(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches);
  useEffect(()=>{
   const tick=setInterval(()=>{
    const g=useGame.getState();
+   const before=active.current;
    active.current=dragonClock(active.current,g.battle.running,!document.hidden,!!g.panel);
-   if(active.current<DRAGON_EVERY_S)return;
+   if(active.current<DRAGON_EVERY_S){if(active.current!==before&&active.current%5===0)saveDragonActive(clockKey,active.current);return}
    active.current=0;
+   saveDragonActive(clockKey,0);
    setFlight(n=>n+1);
   },1000);
+  const keep=()=>{if(document.hidden)saveDragonActive(clockKey,active.current)};
+  document.addEventListener('visibilitychange',keep);
   // Automated checks on isolated ?hero= profiles can call a flight at once; detail.tappable stands for "ads ready" so
   // the offer can be seen (the reward itself still needs Monetag's confirmation on the server).
   const test=(e:Event)=>{forceReady.current=!!(e as CustomEvent<{tappable?:boolean}>).detail?.tappable;setFlight(n=>n+1)};
   if(isolatedProfile)window.addEventListener('vvr:dragon-test',test);
-  return ()=>{clearInterval(tick);window.removeEventListener('vvr:dragon-test',test)};
+  return ()=>{clearInterval(tick);document.removeEventListener('visibilitychange',keep);window.removeEventListener('vvr:dragon-test',test)};
  },[]);
  useEffect(()=>{
   if(!flight)return;
@@ -57,7 +63,12 @@ export function AdDragon(){
  }
  async function watch(){
   if(busy)return;setBusy(true);
-  const r=await watchRewardedAd('dragon'),notice=useGame.getState().notice;
+  // Close our window first: a modal <dialog> sits in the top layer and makes the rest of the page inert, so the SDK's
+  // ad layer under it could be neither watched nor closed and show() never settled — the game froze.
+  setOffer(undefined);
+  const notice=useGame.getState().notice;
+  notice('Дракон показывает рекламу…');
+  const r=await watchRewardedAd('dragon');
   forgetAdsAvailability();
   notice(r.status==='given'?'Дар дракона: '+r.given.join(' · '):adOutcomeText(r));
   setBusy(false);setOffer(undefined);
@@ -70,9 +81,9 @@ export function AdDragon(){
     <span className="ad-dragon-face"><span className="ad-dragon-bob"><DragonArt/></span></span>
    </button>
   </div>}
-  {offer==='ready'&&<CardDialog title="Дракон с подарком" onClose={()=>{if(!busy)setOffer(undefined)}} actions={<>
+  {offer==='ready'&&<CardDialog title="Дракон с подарком" onClose={()=>setOffer(undefined)} actions={<>
    <button type="button" className="action" disabled={busy} onClick={()=>void watch()}>{busy?'Проверяем просмотр…':'Смотреть рекламу'}</button>
-   <button type="button" className="action secondary" disabled={busy} onClick={()=>setOffer(undefined)}>Нет, спасибо</button></>}>
+   <button type="button" className="action secondary" onClick={()=>setOffer(undefined)}>Нет, спасибо</button></>}>
    <div className="ad-dragon-offer"><DragonArt still/><p>Посмотрите короткую рекламу по желанию — дракон оставит {rewardText(adReward(useGame.getState().p,'dragon',1))}. Без просмотра награды нет. До 2 даров дракона в сутки.</p></div>
   </CardDialog>}
   {(offer==='closed'||offer==='checking')&&<CardDialog title="Дракон с подарком" onClose={()=>setOffer(undefined)} actions={

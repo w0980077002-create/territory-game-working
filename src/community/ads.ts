@@ -70,7 +70,7 @@ export async function adsAvailable(now=Date.now()){
 export const forgetAdsAvailability=()=>{readyCache=undefined};
 
 export type AdOutcome={status:'given';given:string[]}
- |{status:'pending'|'unavailable'|'limit'|'busy'|'not_shown'|'expired'|'error'};
+ |{status:'pending'|'unavailable'|'limit'|'busy'|'not_shown'|'stalled'|'expired'|'error'};
 /** Plain-language result of a view for the player. */
 export function adOutcomeText(r:AdOutcome){
  switch(r.status){
@@ -79,11 +79,14 @@ export function adOutcomeText(r:AdOutcome){
   case 'limit':return 'Просмотры здесь на сегодня закончились. Новые — после 00:00 UTC.';
   case 'busy':return 'Уже идёт другой просмотр. Дождитесь его окончания.';
   case 'not_shown':return 'Ролик не показан или закрыт до конца — награды нет, просмотр не засчитан. Попробуйте ещё раз.';
+  case 'stalled':return 'Реклама не ответила. Награды нет, лимит не потрачен — играйте дальше, позже можно попробовать снова.';
   case 'expired':return 'Попытка устарела. Начните просмотр заново.';
   case 'unavailable':return 'Реклама сейчас недоступна. Попробуйте позже.';
   default:return 'Нет связи с сервером. Награда за досмотренный ролик придёт при следующем открытии.';
  }
 }
+/** How long a show may take before the game stops waiting: a rewarded video plus its end card fits well within it. */
+const showGuardMs=()=>{const t=(globalThis as {__vvrAdShowTimeoutMs?:unknown}).__vvrAdShowTimeoutMs;return typeof t==='number'&&t>0&&t<120_000?t:90_000};
 let running:Promise<AdOutcome>|undefined;
 /** One voluntary view at a time in the whole game. A view counts only when Monetag's server postback AND the SDK's
  * finished show are both confirmed for the same attempt; the reward always comes from the server's receipt. */
@@ -99,8 +102,17 @@ async function watchOnce(place:AdPlace,wait:(ms:number)=>Promise<unknown>):Promi
  if(ad.status!=='ok'||!ad.attempt||!ad.zone||!ad.sdk)return {status:'unavailable'};
  let show;
  try{show=await loadAdSdk(ad.sdk,ad.zone)}catch{return {status:'unavailable'}}
- // The SDK's promise resolves only when the ad was shown to the end; an error or a closed ad rejects it.
- try{await show({ymid:ad.attempt})}catch{return {status:'not_shown'}}
+ // The SDK's promise resolves only when the ad was shown to the end; an error or a closed ad rejects it. Some
+ // Telegram WebViews never settle it (no fill, a broken ad layer): after a guard time the game is freed and the
+ // player told; a show that still finishes later is reported then, so a real view is not lost.
+ const shown=show({ymid:ad.attempt});
+ const outcome=await Promise.race([shown.then(()=>'done' as const,()=>'failed' as const),wait(showGuardMs()).then(()=>'stalled' as const)]);
+ if(outcome==='failed')return {status:'not_shown'};
+ if(outcome==='stalled'){
+  const attempt=ad.attempt;
+  void shown.then(()=>reportDone(attempt).then(()=>claimAdRewards()),()=>undefined).catch(()=>undefined);
+  return {status:'stalled'};
+ }
  let done='waiting';
  for(let i=0;i<3;i++){
   try{done=await reportDone(ad.attempt);break}

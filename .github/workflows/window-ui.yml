@@ -11,7 +11,7 @@ permissions:
 jobs:
   arena:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Verify Arena image from a clean checkout
@@ -45,6 +45,8 @@ jobs:
           node scripts/qa/shop2-ui.cjs
           node scripts/qa/ad-places-ui.cjs
           node scripts/qa/treasure-chest-ui.cjs
+          node scripts/qa/dragon-ad-ui.cjs
+          node scripts/qa/dragon-clock-ui.cjs
           node scripts/qa/campaign-proof-ui.cjs
       - name: Build the W066 Arena and Campaign Edge Functions
         run: |

@@ -47,3 +47,30 @@ test('the dragon answers a tap in both passes whether or not rewarded ads are re
  assert.ok(!/disabled=\{!?(tappable|ready)/.test(tsx),'the flying dragon is never a disabled button');
  assert.match(tsx,/Дракон пока бережёт подарок для героев/);
 });
+
+test('twenty minutes of play give exactly two dragons; a restart continues the schedule without a backlog', async () => {
+ const {loadDragonActive,saveDragonActive}=await import('../src/core/dragonClock');
+ const store=new Map<string,string>();
+ (globalThis as {localStorage?:unknown}).localStorage={getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>{store.set(k,v)}};
+ const key='vvr-dragon-active:test';
+ // The same loop as AdDragon: one tick a second; a flight resets the count; taps and ads do not touch it.
+ let active=loadDragonActive(key),flights=0;
+ const tick=(running:boolean,visible=true,panel=false)=>{
+  active=dragonClock(active,running,visible,panel);
+  if(active>=DRAGON_EVERY_S){active=0;flights++;saveDragonActive(key,0)}else if(active%5===0)saveDragonActive(key,active);
+ };
+ for(let s=0;s<1200;s++)tick(true);
+ assert.equal(flights,2,'one dragon every ten minutes');
+ for(let s=0;s<3600;s++)tick(true,false);   // an hour in the background: no queue of missed flights
+ assert.equal(flights,2);
+ for(let s=0;s<250;s++)tick(true);
+ // Restart: the count is restored (rounded down to the last 5-second save), never past one due dragon.
+ const restored=loadDragonActive(key);
+ assert.equal(restored,250);
+ active=restored;
+ for(let s=0;s<350;s++)tick(true);
+ assert.equal(flights,3,'the third dragon comes after ten minutes in total, across the restart');
+ store.set(key,'99999');
+ assert.equal(loadDragonActive(key),0,'a corrupted value never triggers a burst');
+ delete (globalThis as {localStorage?:unknown}).localStorage;
+});
