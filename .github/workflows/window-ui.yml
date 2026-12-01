@@ -44,6 +44,7 @@ jobs:
           node scripts/qa/w066-ui.cjs
           node scripts/qa/shop2-ui.cjs
           node scripts/qa/ad-places-ui.cjs
+          node scripts/qa/treasure-chest-ui.cjs
           node scripts/qa/campaign-proof-ui.cjs
       - name: Build the W066 Arena and Campaign Edge Functions
         run: |

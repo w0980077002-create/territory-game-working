@@ -1,0 +1,40 @@
+/* Treasure chest on the main screen, on the vertical axis of «Почта» and «Меню» (design px of the 864-wide game). */
+.game button.side-menu { right: calc(96px - var(--hud-mail-size) / 2) !important; /* over the inline right:0 */ width: var(--hud-mail-size); top: calc(var(--hud-mail-top) + var(--hud-mail-size) + 2px); }
+.game .treasure-chest {
+  position: absolute; z-index: 3;
+  right: calc(96px - 70px); width: 140px;
+  top: calc(var(--hud-mail-top) + var(--hud-mail-size) + 96px);
+  display: grid; justify-items: center; padding: 0; border: 0; background: transparent; cursor: pointer;
+}
+.game .treasure-chest img { position: relative; z-index: 1; width: 132px; height: 124px; object-fit: contain;
+  filter: drop-shadow(0 5px 4px #06121acc); animation: chest-bob 2.6s ease-in-out infinite; will-change: transform; }
+.treasure-chest-glow { position: absolute; z-index: 0; top: 0; left: 50%; width: 150px; height: 130px; margin-left: -75px; border-radius: 50%;
+  background: radial-gradient(circle, #ffe27a99 0%, #ffb84a55 38%, #8a5cff22 62%, transparent 72%); animation: chest-glow 2.6s ease-in-out infinite; will-change: opacity, transform; }
+.treasure-chest-sparks { position: absolute; z-index: 2; inset: 0; pointer-events: none; }
+.treasure-chest-sparks i { position: absolute; width: 10px; height: 10px; border-radius: 50%;
+  background: radial-gradient(circle, #fffbe0 0 30%, #ffd86a 45%, transparent 70%); opacity: 0; animation: chest-spark 2.6s ease-in-out infinite; }
+.treasure-chest-sparks i:nth-child(1) { top: 14px; left: 18px; }
+.treasure-chest-sparks i:nth-child(2) { top: 6px; right: 16px; animation-delay: .9s; }
+.treasure-chest-sparks i:nth-child(3) { top: 70px; right: 10px; animation-delay: 1.7s; }
+.treasure-chest-timer { position: relative; z-index: 2; margin-top: -14px; padding: 2px 8px; border: 2px solid #ffd77a; border-radius: 12px;
+  background: linear-gradient(#5a1f12,#2a0c08); color: #fff4d2; font: 800 23px/1.1 system-ui,sans-serif; letter-spacing: .5px;
+  font-variant-numeric: tabular-nums; text-shadow: 0 2px 2px #000; box-shadow: 0 3px 0 #160604; white-space: nowrap; }
+.treasure-chest-badge { position: absolute; z-index: 3; top: 2px; right: 4px; min-width: 30px; height: 30px; border: 2px solid #ffe6ab; border-radius: 15px;
+  background: #d63a2a; color: #fff; font: 900 20px/26px system-ui,sans-serif; text-align: center; }
+.game .treasure-chest:active img { transform: translateY(2px) scale(.96); }
+@keyframes chest-bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-5px) } }
+@keyframes chest-glow { 0%,100% { opacity: .55; transform: scale(.92) } 50% { opacity: 1; transform: scale(1.06) } }
+@keyframes chest-spark { 0%,100% { opacity: 0; transform: scale(.4) } 40% { opacity: 1; transform: scale(1.1) } 60% { opacity: 0; transform: scale(.6) } }
+.game .treasure-chest.is-static img, .game .treasure-chest.is-static .treasure-chest-glow, .game .treasure-chest.is-static .treasure-chest-sparks i { animation: none; }
+.game .treasure-chest.is-static .treasure-chest-sparks { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .game .treasure-chest img, .treasure-chest-glow, .treasure-chest-sparks i { animation: none; }
+  .treasure-chest-sparks { display: none; }
+}
+/* The showcase window. */
+.treasure-panel { display: grid; gap: 8px; min-width: 0; }
+.treasure-renew { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin: 0; padding: 6px 10px; border-radius: 8px;
+  background: #2a170ecc; border: 1px solid #b88a57; color: #f3dfc2; font-size: 12px; }
+.treasure-renew b { color: #ffe2a8; font-variant-numeric: tabular-nums; }
+.treasure-renew small { color: #d8c4a2; }
+.treasure-offers-title { margin: 4px 2px 0; color: #ffe2a8; font: 800 15px/1.15 system-ui,sans-serif; }
