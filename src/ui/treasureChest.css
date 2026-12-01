@@ -31,10 +31,85 @@
   .game .treasure-chest img, .treasure-chest-glow, .treasure-chest-sparks i { animation: none; }
   .treasure-chest-sparks { display: none; }
 }
-/* The showcase window. */
-.treasure-panel { display: grid; gap: 8px; min-width: 0; }
-.treasure-renew { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin: 0; padding: 6px 10px; border-radius: 8px;
-  background: #2a170ecc; border: 1px solid #b88a57; color: #f3dfc2; font-size: 12px; }
-.treasure-renew b { color: #ffe2a8; font-variant-numeric: tabular-nums; }
-.treasure-renew small { color: #d8c4a2; }
-.treasure-offers-title { margin: 4px 2px 0; color: #ffe2a8; font: 800 15px/1.15 system-ui,sans-serif; }
+/* The chest showcase: a compact premium window after the approved reference (wood, gold frame, ribbon, gift, three offers). */
+.chest-showcase { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; padding: 0; border: 0; background: transparent; overflow: auto;
+  display: grid; place-items: center; color: #fff1d2; }
+.chest-showcase::backdrop { background: radial-gradient(ellipse at 50% 30%,#2a160bcc,#07090ce8); }
+.chest-frame { position: relative; box-sizing: border-box; width: min(100vw - 12px, 430px); margin: 46px 6px 8px; padding: 34px 10px 12px;
+  display: grid; gap: 8px; border-radius: 18px;
+  background: linear-gradient(#3b2213ee,#1d0f08f2), url('../../public/art/saga/walnut.webp') center/cover;
+  border: 3px solid #e6b24e; box-shadow: 0 0 0 2px #5a330f, 0 0 0 5px #f6d27a55, inset 0 0 0 2px #7a4a1a, inset 0 0 24px #000a, 0 10px 30px #000c; }
+.chest-frame::before, .chest-frame::after { content: ''; position: absolute; z-index: 2; top: -3px; width: 44px; height: 44px; pointer-events: none;
+  background: url('../../public/art/saga/chest-corner.svg') center/contain no-repeat; }
+.chest-frame::before { left: -3px; }
+.chest-frame::after { right: -3px; transform: scaleX(-1); }
+.chest-crown { position: absolute; z-index: 3; left: 50%; top: -62px; width: 112px; height: 104px; margin-left: -56px; object-fit: contain;
+  filter: drop-shadow(0 0 14px #ffcf5a99) drop-shadow(0 6px 4px #000a); pointer-events: none; }
+.chest-close { position: absolute; z-index: 4; top: 8px; right: 8px; width: 38px; height: 38px; border-radius: 9px; border: 2px solid #e6b24e;
+  background: linear-gradient(#5a2a17,#2b120a); color: #ffe6a8; font: 700 26px/1 system-ui,sans-serif; box-shadow: 0 3px 0 #160804; }
+.chest-ribbon { position: relative; margin: 4px 30px 0; padding: 7px 18px 8px; text-align: center; border-radius: 4px;
+  background: linear-gradient(#c8392b,#7f1c14); box-shadow: inset 0 2px 0 #ff8a6a66, inset 0 -3px 0 #4a0d08, 0 3px 6px #000a; }
+.chest-ribbon::before, .chest-ribbon::after { content: ''; position: absolute; top: 8px; width: 22px; height: 100%; background: #6d170f; z-index: -1; }
+.chest-ribbon::before { left: -14px; clip-path: polygon(0 0,100% 0,100% 100%,0 100%,40% 50%); }
+.chest-ribbon::after { right: -14px; clip-path: polygon(0 0,100% 0,60% 50%,100% 100%,0 100%); }
+.chest-ribbon span { color: #ffe08a; font: 700 23px/1.05 Georgia,'Times New Roman',serif; text-shadow: 0 2px 0 #5a1a06, 0 0 8px #ffcf5a88; }
+.chest-timer { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 auto; padding: 4px 12px; border-radius: 16px;
+  background: #1a0c06cc; border: 1px solid #b88a57; color: #f3dfc2; font: 600 13px/1.2 system-ui,sans-serif; }
+.chest-clock { width: 16px; height: 16px; color: #ffd77a; }
+.chest-timer time { margin-left: 4px; padding: 1px 8px; border-radius: 10px; background: #3a1d0e; border: 1px solid #e6b24e; color: #fff4d2;
+  font: 800 15px/1.2 system-ui,sans-serif; font-variant-numeric: tabular-nums; }
+.chest-gift { display: grid; grid-template-columns: 74px minmax(0,1fr); grid-template-areas: 'art text' 'art side'; gap: 2px 8px; align-items: center;
+  padding: 8px; border-radius: 12px; border: 2px solid #d38bff; background: linear-gradient(110deg,#4a1f5c,#2c1036 55%,#3a1844);
+  box-shadow: 0 0 14px #b45cff55, inset 0 0 12px #000a; }
+.chest-gift-art { grid-area: art; width: 74px; height: 74px; object-fit: contain; filter: drop-shadow(0 0 10px #ffcf5a88); }
+.chest-gift-text { grid-area: text; min-width: 0; }
+.chest-gift-text h3 { margin: 0; color: #ffe08a; font: 700 18px/1.1 Georgia,serif; }
+.chest-gift-text p { margin: 2px 0 0; color: #f3e2ff; font: 600 12px/1.2 system-ui,sans-serif; }
+.chest-gift-side { grid-area: side; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.chest-claim, .chest-gift-done { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; padding: 0 14px; border-radius: 10px;
+  font: 800 15px/1 system-ui,sans-serif; }
+.chest-claim { border: 2px solid #b8f08a; background: linear-gradient(#5fb83a,#2f6e1c); color: #fff; text-shadow: 0 1px 1px #0008; box-shadow: 0 3px 0 #173a0d; }
+.chest-claim .icon { width: 20px; height: 20px; }
+.chest-gift-done { border: 2px solid #9fd884; background: #1f3a16cc; color: #c8f5b0; }
+.chest-parts { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.chest-part { display: grid; justify-items: center; min-width: 40px; padding: 3px 4px 2px; border-radius: 8px; background: #160a05b3; border: 1px solid #ffffff1f; }
+.chest-part .icon { width: 24px; height: 24px; }
+.chest-part b { color: #fff4d2; font: 800 12px/1.1 system-ui,sans-serif; font-variant-numeric: tabular-nums; }
+.chest-divider { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; color: #ffe08a; font: 700 17px/1.1 Georgia,serif; text-shadow: 0 2px 0 #3a1406; }
+.chest-divider::before, .chest-divider::after { content: ''; flex: 1; height: 2px; background: linear-gradient(90deg,transparent,#e6b24e,transparent); }
+.chest-offers { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.chest-offer { display: grid; grid-template-rows: auto auto 1fr auto; justify-items: center; gap: 3px; min-width: 0; padding: 6px 4px 5px;
+  border-radius: 10px; border: 2px solid #c88a3e; background: radial-gradient(ellipse at 50% 35%,#d9953f44,transparent 65%),linear-gradient(#3a2112,#22120a);
+  box-shadow: inset 0 0 10px #000a; }
+.chest-offer[data-sku="bundle-c-valhalla"], .chest-offer[data-tier="premium"] { border-color: #8fb4ff; box-shadow: 0 0 10px #5b86ff66, inset 0 0 10px #000a;
+  background: radial-gradient(ellipse at 50% 35%,#6f9cff40,transparent 65%),linear-gradient(#1e2240,#140f1c); }
+.chest-offer h4 { margin: 0; min-height: 2.3em; display: grid; place-items: center; text-align: center; color: #ffe8b5;
+  font: 700 13px/1.15 Georgia,serif; overflow-wrap: break-word; hyphens: auto; }
+.chest-offer img { width: 100%; max-width: 84px; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 4px 3px #000a); }
+.chest-offer .chest-parts { justify-content: center; gap: 2px; }
+.chest-offer .chest-part { min-width: 0; padding: 2px; background: transparent; border: 0; }
+.chest-offer .chest-part .icon { width: 20px; height: 20px; }
+.chest-offer .chest-part b { font-size: 11px; }
+.chest-buy { width: 100%; min-height: 34px; display: flex; align-items: center; justify-content: center; gap: 3px; padding: 0 4px; border-radius: 9px;
+  border: 2px solid #fff0b0; background: linear-gradient(#ffe07a,#e3a52a 55%,#b9781a); color: #3a1d05; font: 900 16px/1 system-ui,sans-serif;
+  box-shadow: 0 3px 0 #6a3e0c, inset 0 1px 0 #fff8; }
+.chest-buy small { font: 700 10px/1.1 system-ui,sans-serif; }
+.chest-buy:disabled { filter: saturate(.5) brightness(.8); }
+.chest-offer.is-off img { filter: saturate(.6) drop-shadow(0 4px 3px #000a); }
+.chest-note { margin: 0; text-align: center; color: #f3dfc2; font: 600 12px/1.3 system-ui,sans-serif; }
+.chest-shop { justify-self: center; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 28px; border-radius: 12px;
+  border: 2px solid #fff0b0; background: linear-gradient(#ffe07a,#e3a52a 55%,#b9781a); color: #3a1d05; font: 800 18px/1 Georgia,serif;
+  box-shadow: 0 4px 0 #6a3e0c, inset 0 1px 0 #fff8; }
+.chest-shop .icon { width: 24px; height: 24px; }
+@media (max-width: 359px), (max-height: 640px) {
+  .chest-frame { margin-top: 40px; padding: 30px 7px 9px; gap: 5px; }
+  .chest-crown { top: -54px; width: 96px; height: 88px; margin-left: -48px; }
+  .chest-offer img { max-width: 64px; }
+  .chest-shop { min-height: 40px; }
+  .chest-ribbon span { font-size: 20px; }
+  .chest-offers { gap: 4px; }
+  .chest-offer h4 { font-size: 12px; }
+  .chest-offer .chest-part:nth-child(3) { display: none; }
+  .chest-gift { grid-template-columns: 60px minmax(0,1fr); }
+  .chest-gift-art { width: 60px; height: 60px; }
+}

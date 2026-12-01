@@ -42,23 +42,17 @@ function status(o:Offer){
  }
 }
 
-export function ShopBundles({tab}:{tab:'special'|'sets'}){
- const p=useGame(s=>s.p);
+/** Loads the Shop's offers and buys through the one Telegram Stars path; shared by the Shop and the chest showcase. */
+export function useBundleShop(onPaid?:()=>void){
  const [state,setState]=useState<ShopState>();
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState('');
- const [detail,setDetail]=useState<string>();
- const [fund,setFund]=useState<Fund>();
  const load=useCallback((signal?:AbortSignal)=>community<ShopState>('assortment',{},signal??AbortSignal.timeout(8000)).then(setState),[]);
  useEffect(()=>{
   const controller=new AbortController();
   void load(controller.signal).catch(()=>setMessage('Лавка временно недоступна'));
   return ()=>controller.abort();
  },[load]);
- if(!state)return message?<p className="hint">{message}</p>:<p className="hint">Загрузка Лавки…</p>;
- const offers=new Map((state.bundles??[]).map(o=>[o.sku,o]));
- const owned=state.funds??[];
-
  async function buy(item:Item){
   const app=tg();
   if(busy)return;
@@ -74,12 +68,23 @@ export function ShopBundles({tab}:{tab:'special'|'sets'}){
     setBusy(false);
     if(result==='paid'){
      track('purchase',{sku:item.sku,currency:'stars',price:item.stars});
-     setMessage(item.fund?'Фонд открыт · награды забираются по этапам':'Оплата прошла · награды придут письмом в Почту');setDetail(undefined);
+     setMessage(item.fund?'Фонд открыт · награды забираются по этапам':'Оплата прошла · награды придут письмом в Почту');onPaid?.();
     }else setMessage(result==='pending'?'Ожидается подтверждение Telegram':'Оплата не завершена');
     for(const delay of [1500,5000])setTimeout(()=>void load().catch(()=>undefined),delay);
    });
   }catch{setMessage('Не удалось открыть счёт');setBusy(false)}
  }
+ return {state,busy,message,setMessage,buy,offers:new Map((state?.bundles??[]).map(o=>[o.sku,o]))};
+}
+export {items as bundleItems,status as bundleStatus,art as bundleArt,fmt as bundleFmt,type Item as BundleItem,type Offer as BundleOffer};
+
+export function ShopBundles({tab}:{tab:'special'|'sets'}){
+ const p=useGame(s=>s.p);
+ const [detail,setDetail]=useState<string>();
+ const [fund,setFund]=useState<Fund>();
+ const {state,busy,message,buy,offers}=useBundleShop(()=>setDetail(undefined));
+ if(!state)return message?<p className="hint">{message}</p>:<p className="hint">Загрузка Лавки…</p>;
+ const owned=state.funds??[];
 
  const card=(sku:string,wide=false)=>{
   const item=items.get(sku),o=offers.get(sku);

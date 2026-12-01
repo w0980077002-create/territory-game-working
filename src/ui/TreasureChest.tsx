@@ -1,9 +1,13 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
 import {useGame} from '../core/store';
-import {dailyCalendar} from '../saga/events';
+import {actualReward,dailyCalendar} from '../saga/events';
+import {combineRewards,type Reward} from '../saga/rewards';
+import {giftReward} from '../saga/gift';
 import {art} from '../data/catalog';
-import {DailyRewards} from './EventRewards';
-import {ShopBundles} from './ShopBundles';
+import {Icon} from './Icon';
+import {rewardParts} from './RewardArt';
+import {bundleArt,bundleFmt,bundleItems,bundleStatus,useBundleShop,type BundleItem,type BundleOffer} from './ShopBundles';
 import './treasureChest.css';
 
 const DAY=86_400_000;
@@ -35,17 +39,86 @@ export function TreasureChestButton(){
  </button>;
 }
 
-/** The chest showcase: today's free gift and the Shop's current offers (the same goods, prices and purchase path). */
-export function TreasureChestPanel(){
- const p=useGame(s=>s.p),open=useGame(s=>s.open);
+const k=(n:number)=>n>=10_000?(n/1000).toLocaleString('ru',{maximumFractionDigits:1})+'K':bundleFmt(n);
+/** The three most telling parts of a reward: rare resources first, gold last. */
+const priority=['gems','seal','shard','awake','jackpot','soul','ess','chaosite','wing','awakeShard','scroll','horn','gold'];
+function topParts(reward:Reward,n=3){
+ const rank=(key:string)=>{const i=priority.indexOf(key);return i<0?priority.length-1:i};
+ return rewardParts(reward).sort((a,b)=>rank(a.key)-rank(b.key)).slice(0,n);
+}
+function Parts({reward,n=3}:{reward:Reward;n?:number}){
+ return <span className="chest-parts">{topParts(reward,n).map(part=><span key={part.key} className="chest-part" role="img" aria-label={`${part.name} × ${part.count}`}>
+  <Icon name={part.icon}/><b>{k(part.count)}</b></span>)}</span>;
+}
+
+/** Three offers of the current Shop, one per price tier: today's gift, a chest of the week (or carnival), a premium set. */
+const tiers=(dow:number):string[][]=>[
+ [`bundle-d${dow}-m`,`bundle-d${dow}-s`,`bundle-d${dow}-l`,'bundle-c-cup'],
+ ['bundle-c-feast','bundle-c-treasury','bundle-starter','bundle-w-summon','bundle-w-relic','bundle-w-forge','bundle-c-skald'],
+ ['bundle-c-valhalla','bundle-p-odin','bundle-p-konung','bundle-p-ladya','bundle-m-jarl','bundle-w-treasury'],
+];
+function pick(offers:Map<string,BundleOffer>,used:Set<string>,list:string[]){
+ const listed=list.filter(sku=>offers.has(sku)&&bundleItems.has(sku)&&!used.has(sku));
+ const sku=listed.find(s=>offers.get(s)!.available)??listed[0];
+ if(sku)used.add(sku);
+ return sku;
+}
+
+function GiftCard(){
+ const p=useGame(s=>s.p),claim=useGame(s=>s.claim);
+ const today=dailyCalendar(p).find(d=>d.current)!;
+ const reward=combineRewards([today.claimed?today.base:actualReward(p,today.base),today.extra]);
+ return <section className="chest-gift" aria-label="Подарок дня">
+  <img className="chest-gift-art" src={art('shop/gift-set')} alt="" draggable={false}/>
+  <div className="chest-gift-text"><h3>Подарок дня</h3><p>Бесплатная награда каждый день</p></div>
+  <div className="chest-gift-side">
+   <Parts reward={reward} n={4}/>
+   {today.claimed
+    ?<span className="chest-gift-done" role="status">✓ Получено</span>
+    :<button type="button" className="chest-claim" onClick={()=>claim('daily')}><Icon name="gift"/>Забрать</button>}
+  </div>
+ </section>;
+}
+
+function OfferCard({item,offer,busy,open,buy}:{item:BundleItem;offer:BundleOffer;busy:boolean;open:boolean;buy:(item:BundleItem)=>void}){
+ const p=useGame(s=>s.p);
+ const title=item.cadence==='day'?item.title.split(' · ')[0]:item.title;
+ return <article className={'chest-offer'+(offer.available?'':' is-off')} data-sku={item.sku} data-tier={item.tab}>
+  <h4>{title}</h4>
+  <img src={bundleArt(item.art)} alt="" draggable={false}/>
+  <Parts reward={giftReward(item.gift,p)}/>
+  <button type="button" className="chest-buy" disabled={busy||!open||!offer.available}
+   aria-label={`Купить · ${item.title} · ${offer.stars} Stars`} onClick={()=>buy(item)}>
+   {offer.available?<><span aria-hidden="true">⭐</span>{bundleFmt(offer.stars)}</>:<small>{bundleStatus(offer)}</small>}
+  </button>
+ </article>;
+}
+
+/** The chest showcase: a compact premium window with the free daily gift and three offers of the current Shop. */
+export function TreasureShowcase(){
+ const open=useGame(s=>s.open);
  const left=useCountdown();
- return <div className="treasure-panel">
-  <p className="treasure-renew"><span>Обновление подарка и даров дня</span><b>через {clock(left)}</b><small>в 00:00 UTC</small></p>
-  <DailyRewards p={p}/>
-  <section className="stars-store treasure-offers" aria-label="Telegram Stars">
-   <h3 className="treasure-offers-title">Выгодные предложения Лавки</h3>
-   <ShopBundles tab="special"/>
-  </section>
-  <button type="button" className="action secondary" onClick={()=>open('shop')}>Вся Лавка</button>
- </div>;
+ const {state,busy,message,buy,offers}=useBundleShop();
+ const ref=useRef<HTMLDialogElement>(null);
+ const close=()=>open(null);
+ useLayoutEffect(()=>{const dialog=ref.current!;dialog.showModal();return ()=>dialog.close()},[]);
+ const dow=((new Date().getUTCDay()+6)%7)+1,used=new Set<string>();
+ const picks=state?tiers(dow).map(list=>pick(offers,used,list)).filter((sku):sku is string=>!!sku):[];
+ return createPortal(<dialog ref={ref} className="chest-showcase" aria-labelledby="chest-title" data-panel="treasure"
+  onCancel={e=>{e.preventDefault();close()}}>
+  <div className="chest-frame">
+   <img className="chest-crown" src={art('shop/chest-treasury')} alt="" draggable={false}/>
+   <button type="button" className="chest-close" aria-label="Закрыть" onClick={close}>×</button>
+   <h2 id="chest-title" className="chest-ribbon"><span>Сундук сокровищ</span></h2>
+   <p className="chest-timer"><svg className="chest-clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.5" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 8.5V13l3 2M9.5 2.5h5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/></svg>Обновление через<time>{clock(left)}</time></p>
+   <GiftCard/>
+   <h3 className="chest-divider"><span>Выгодные предложения</span></h3>
+   {!state&&<p className="chest-note">{message||'Загрузка предложений…'}</p>}
+   {state&&<div className="chest-offers">{picks.map(sku=><OfferCard key={sku} item={bundleItems.get(sku)!} offer={offers.get(sku)!}
+    busy={busy} open={state.open} buy={buy}/>)}</div>}
+   {state&&!state.open&&<p className="chest-note">Продажи наборов скоро откроются</p>}
+   {state&&message&&<p className="chest-note" role="status">{message}</p>}
+   <button type="button" className="chest-shop" onClick={()=>open('shop')}><Icon name="chest"/>Вся Лавка</button>
+  </div>
+ </dialog>,document.body);
 }
