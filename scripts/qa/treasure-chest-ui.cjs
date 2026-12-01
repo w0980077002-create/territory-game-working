@@ -100,6 +100,7 @@ const parse=t=>{const [h,m,s]=t.split(':').map(Number);return h*3600+m*60+s};
    await page.waitForFunction(()=>window.__invoice?.includes('bundle-d'));
    await dialog.getByRole('button',{name:'Вся Лавка'}).tap();
    await page.locator('[data-panel="shop"]').waitFor();
+   await page.getByRole('region',{name:'Telegram Stars'}).getByRole('button',{name:'Особое',exact:true}).waitFor();  // «Донат» opens with the offers
    assert.deepEqual(errors,[]);
    console.log(`${width} px: chest on the axis, real countdown, compact showcase: gift once, three offers, Stars invoice, full Shop`);
    await context.close();
