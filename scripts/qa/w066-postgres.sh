@@ -67,6 +67,7 @@ pg < tests/pg/w066-premium-wallet.sql
 pg < tests/pg/w066-assortment.sql
 pg < tests/pg/w066-shop2.sql
 pg < tests/pg/w066-ad-places.sql
+pg < tests/pg/w066-ad-completion.sql
 pg <<'SQL'
 select vvr.resolve_player('84682','Premium purchase race') as player \gset
 select public.vvr_premium_credit(:'player','11111111-aaaa-4111-8111-111111111111',10);

@@ -37,7 +37,7 @@ function isRecord(value:unknown):value is Record<string,unknown>{
 const text=(value:unknown,max:number)=>typeof value==='string'&&value.length>0&&value.length<=max;
 
 const adPlaces=['privileges','dragon','daily','pve','forge','companions','horn','wings','dark'];
-const assortmentActions=new Set(['assortment','assortment_invoice','rewarded_ad','rewarded_claims']);
+const assortmentActions=new Set(['assortment','assortment_invoice','rewarded_ad','rewarded_claims','rewarded_done']);
 for(const action of assortmentActions) actions.add(action);
 
 function validAdmin(body:Record<string,unknown>){
@@ -89,6 +89,7 @@ function valid(action:string,body:Record<string,unknown>){
    Number.isSafeInteger(body.days)&&Number(body.days)>=1&&Number(body.days)<=365&&
    Number.isSafeInteger(body.mailDays)&&Number(body.mailDays)>=1&&Number(body.mailDays)<=90;
   case 'assortment':case 'rewarded_claims':return keys===0;
+  case 'rewarded_done':return keys===1&&isUuid(body.attempt);
   case 'rewarded_ad':return keys===0||keys===1&&typeof body.place==='string'&&adPlaces.includes(body.place);
   case 'assortment_invoice':return keys===1&&typeof body.sku==='string'&&/^(edition-[a-z]{3,8}|bundle-[a-z0-9-]{3,24})$/.test(body.sku);
   case 'reminders':return keys===1&&typeof body.enabled==='boolean';
@@ -306,7 +307,7 @@ Deno.serve(async request=>{
   if(ad.status==='forbidden')return reply(403,{error:'forbidden'});
   if(ad.status==='ignored'||!project||!roleKey)return reply(200,{accepted:false});
   try{
-   const result=await rpc('vvr_rewarded_ad_finish',{p_attempt:ad.attempt,p_receipt:ad.receipt});
+   const result=await rpc('vvr_rewarded_ad_finish',{p_attempt:ad.attempt,p_receipt:ad.receipt,p_valued:ad.valued,p_price:ad.price});
    return result.ok?reply(200,{accepted:result.data===true}):reply(500,{error:'unavailable'});
   }catch{return reply(500,{error:'unavailable'});}
  }

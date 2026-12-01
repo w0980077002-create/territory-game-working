@@ -4,7 +4,7 @@ import {adReward} from '../core/adReward';
 import {rewardText} from '../saga/rewards';
 import {tg} from '../core/telegram';
 import {isolatedProfile} from '../core/profile';
-import {adsAvailable,forgetAdsAvailability,watchRewardedAd} from '../community/ads';
+import {adOutcomeText,adsAvailable,forgetAdsAvailability,watchRewardedAd} from '../community/ads';
 import {communityEnabled} from '../community/client';
 import {CardDialog} from './SagaUI';
 import {DRAGON_EVERY_S,DRAGON_FLIGHT_MS,dragonClock} from '../core/dragonClock';
@@ -59,8 +59,7 @@ export function AdDragon(){
   if(busy)return;setBusy(true);
   const r=await watchRewardedAd('dragon'),notice=useGame.getState().notice;
   forgetAdsAvailability();
-  notice(r.status==='given'?'Дар дракона: '+r.given.join(' · '):r.status==='pending'?'Просмотр засчитается, как только придёт подтверждение'
-   :r.status==='unavailable'?'Дракон улетел: просмотры на сегодня закончились':'Реклама сейчас недоступна');
+  notice(r.status==='given'?'Дар дракона: '+r.given.join(' · '):adOutcomeText(r));
   setBusy(false);setOffer(undefined);
  }
  if(!dragonArtReady)return null;
