@@ -32,7 +32,23 @@ let adLeft:Partial<Record<AdPlace,number>>|undefined;
 const leftListeners=new Set<()=>void>();
 export const adsLeft=()=>adLeft;
 export function onAdsLeft(fn:()=>void){leftListeners.add(fn);return ()=>{leftListeners.delete(fn)}}
+/** Finished shows whose report did not reach the server (network error); resent before the next claim, for 10 minutes. */
+const unreportedKey='vvr-ad-unreported';
+function unreported():{attempt:string;at:number}[]{
+ try{const list=JSON.parse(localStorage.getItem(unreportedKey)??'[]');return Array.isArray(list)?list.filter(x=>typeof x?.attempt==='string'&&Date.now()-x.at<10*60_000):[]}
+ catch{return []}
+}
+function saveUnreported(list:{attempt:string;at:number}[]){try{localStorage.setItem(unreportedKey,JSON.stringify(list.slice(-10)))}catch{/* private mode */}}
+async function reportDone(attempt:string){
+ return (await community<{status:string}>('rewarded_done',{attempt},AbortSignal.timeout(8000))).status;
+}
 export async function claimAdRewards(){
+ const waiting=unreported();
+ if(waiting.length){
+  const left=[];
+  for(const x of waiting){try{await reportDone(x.attempt)}catch{left.push(x)}}
+  saveUnreported(left);
+ }
  const r=await community<{status:string;receipts?:AdReceipt[];left?:Partial<Record<AdPlace,number>>}>('rewarded_claims',{},AbortSignal.timeout(8000));
  if(r.left&&typeof r.left==='object'){adLeft=r.left;leftListeners.forEach(fn=>fn())}
  if(r.status!=='ok'||!r.receipts?.length)return [] as string[];
@@ -53,19 +69,49 @@ export async function adsAvailable(now=Date.now()){
 }
 export const forgetAdsAvailability=()=>{readyCache=undefined};
 
-export type AdOutcome={status:'given';given:string[]}|{status:'pending'|'unavailable'|'error'};
-/** One voluntary view through the single Monetag integration; the reward comes only from the provider's confirmed postback. */
-export async function watchRewardedAd(place:AdPlace='privileges',wait=(ms:number)=>new Promise(done=>setTimeout(done,ms))):Promise<AdOutcome>{
- try{
-  const ad=await community<{status:string;attempt?:string;zone?:string;sdk?:string}>('rewarded_ad',place==='privileges'?{}:{place},AbortSignal.timeout(8000));
-  if(ad.status!=='ok'||!ad.attempt||!ad.zone||!ad.sdk)return {status:'unavailable'};
-  const show=await loadAdSdk(ad.sdk,ad.zone);
-  await show({ymid:ad.attempt}).catch(()=>undefined);
-  for(let i=0;i<6;i++){
-   await wait(2500);
-   const given=await claimAdRewards().catch(()=>[] as string[]);
-   if(given.length)return {status:'given',given};
-  }
-  return {status:'pending'};
- }catch{return {status:'error'}}
+export type AdOutcome={status:'given';given:string[]}
+ |{status:'pending'|'unavailable'|'limit'|'busy'|'not_shown'|'expired'|'error'};
+/** Plain-language result of a view for the player. */
+export function adOutcomeText(r:AdOutcome){
+ switch(r.status){
+  case 'given':return 'Получено: '+r.given.join(' · ');
+  case 'pending':return 'Ролик досмотрен. Ждём подтверждения рекламной сети — награда придёт сама, как только оно поступит.';
+  case 'limit':return 'Просмотры здесь на сегодня закончились. Новые — после 00:00 UTC.';
+  case 'busy':return 'Уже идёт другой просмотр. Дождитесь его окончания.';
+  case 'not_shown':return 'Ролик не показан или закрыт до конца — награды нет, просмотр не засчитан. Попробуйте ещё раз.';
+  case 'expired':return 'Попытка устарела. Начните просмотр заново.';
+  case 'unavailable':return 'Реклама сейчас недоступна. Попробуйте позже.';
+  default:return 'Нет связи с сервером. Награда за досмотренный ролик придёт при следующем открытии.';
+ }
+}
+let running:Promise<AdOutcome>|undefined;
+/** One voluntary view at a time in the whole game. A view counts only when Monetag's server postback AND the SDK's
+ * finished show are both confirmed for the same attempt; the reward always comes from the server's receipt. */
+export function watchRewardedAd(place:AdPlace='privileges',wait=(ms:number)=>new Promise(done=>setTimeout(done,ms))):Promise<AdOutcome>{
+ if(running)return Promise.resolve({status:'busy'});
+ running=watchOnce(place,wait).finally(()=>{running=undefined});
+ return running;
+}
+async function watchOnce(place:AdPlace,wait:(ms:number)=>Promise<unknown>):Promise<AdOutcome>{
+ let ad:{status:string;attempt?:string;zone?:string;sdk?:string};
+ try{ad=await community('rewarded_ad',place==='privileges'?{}:{place},AbortSignal.timeout(8000))}catch{return {status:'error'}}
+ if(ad.status==='limit'||ad.status==='busy')return {status:ad.status};
+ if(ad.status!=='ok'||!ad.attempt||!ad.zone||!ad.sdk)return {status:'unavailable'};
+ let show;
+ try{show=await loadAdSdk(ad.sdk,ad.zone)}catch{return {status:'unavailable'}}
+ // The SDK's promise resolves only when the ad was shown to the end; an error or a closed ad rejects it.
+ try{await show({ymid:ad.attempt})}catch{return {status:'not_shown'}}
+ let done='waiting';
+ for(let i=0;i<3;i++){
+  try{done=await reportDone(ad.attempt);break}
+  catch{if(i===2)saveUnreported([...unreported(),{attempt:ad.attempt,at:Date.now()}]);else await wait(1500)}
+ }
+ if(done==='expired'||done==='unknown')return {status:'expired'};
+ if(done==='limit')return {status:'limit'};
+ for(let i=0;i<8;i++){
+  const given=await claimAdRewards().catch(()=>[] as string[]);
+  if(given.length)return {status:'given',given};
+  await wait(2500);
+ }
+ return {status:'pending'};
 }

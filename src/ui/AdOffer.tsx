@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {useGame} from '../core/store';
 import {tg} from '../core/telegram';
 import {communityEnabled} from '../community/client';
-import {adsAvailable,adsLeft,claimAdRewards,forgetAdsAvailability,onAdsLeft,watchRewardedAd} from '../community/ads';
+import {adOutcomeText,adsAvailable,adsLeft,claimAdRewards,forgetAdsAvailability,onAdsLeft,watchRewardedAd} from '../community/ads';
 import {AD_LIMITS,adReward,type AdPlace} from '../core/adReward';
 import {rewardText} from '../saga/rewards';
 import {hornRoomShort} from '../saga/gift';
@@ -23,7 +23,7 @@ export function AdOffer({place,label}:{place:AdPlace;label?:string}){
   void adsAvailable().then(r=>{
    if(!live||!r)return;
    setReady(true);
-   if(adsLeft()===undefined)void claimAdRewards().catch(()=>undefined);
+   void claimAdRewards().catch(()=>undefined);
   });
   return ()=>{live=false;off()};
  },[place]);
@@ -35,8 +35,7 @@ export function AdOffer({place,label}:{place:AdPlace;label?:string}){
   setBusy(true);setMessage('Проверяем просмотр…');
   const r=await watchRewardedAd(place);
   forgetAdsAvailability();
-  setMessage(r.status==='given'?'Получено: '+r.given.join(' · '):r.status==='pending'?'Подтверждение ещё не пришло. Награда появится чуть позже.'
-   :r.status==='unavailable'?'Просмотры здесь на сегодня закончились.':'Реклама сейчас недоступна');
+  setMessage(adOutcomeText(r));
   setBusy(false);
  }
  return <div className="ad-offer" data-ad-place={place}>

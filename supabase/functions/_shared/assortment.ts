@@ -52,11 +52,14 @@ async function sameSecret(given:string,secret:string){
  * `ymid` is our attempt id (never the Telegram id). Only a paid (`valued`) reward event confirms a view.
  */
 export async function adPostback(url:URL,secret:string|undefined,zone:string|undefined):Promise<
-  {status:'forbidden'|'ignored'}|{status:'accepted';attempt:string;receipt:string}> {
+  {status:'forbidden'|'ignored'}|{status:'accepted';attempt:string;receipt:string;valued:boolean;price:number|null}> {
   if (!secret||!zone||!await sameSecret(url.searchParams.get('key')??'',secret)) return {status:'forbidden'};
-  const attempt=(url.searchParams.get('ymid')??'').toLowerCase();
-  if (!attemptId.test(attempt)||url.searchParams.get('zone')!==zone||url.searchParams.get('reward')!=='valued') return {status:'ignored'};
-  return {status:'accepted',attempt,receipt:'monetag:'+attempt};
+  const attempt=(url.searchParams.get('ymid')??'').toLowerCase(),reward=url.searchParams.get('reward');
+  // Paid ('valued') and unpaid ('non_valued') impressions both confirm the show; the view still counts only once the
+  // game reports that the SDK finished it (vvr_rewarded_ad_done). Anything else is ignored.
+  if (!attemptId.test(attempt)||url.searchParams.get('zone')!==zone||(reward!=='valued'&&reward!=='non_valued')) return {status:'ignored'};
+  const raw=url.searchParams.get('price'),price=raw&&/^[0-9]{1,6}(\.[0-9]{1,8})?$/.test(raw)?Number(raw):null;
+  return {status:'accepted',attempt,receipt:'monetag:'+attempt,valued:reward==='valued',price};
 }
 
 function adSdk(base: string|undefined): string|null {
@@ -78,9 +81,15 @@ export async function assortmentAction(kind:string, body:Record<string,unknown>,
   }
   if (kind==='rewarded_ad') {
     if (!adReady) return reply(200,{status:'unavailable'});
-    const result = await rpc('vvr_rewarded_ad_begin',{p_player:player,p_place:typeof body.place==='string'?body.place:'privileges'});
-    if (!result.ok || typeof result.data!=='string') return reply(200,{status:'unavailable'});
-    return reply(200,{status:'ok',attempt:result.data,zone:ad.zone,sdk:adSdk(ad.sdk)});
+    const result = await rpc('vvr_rewarded_ad_start',{p_player:player,p_place:typeof body.place==='string'?body.place:'privileges'});
+    const start = result.data as {status?:string;attempt?:string}|null;
+    if (!result.ok || !start || typeof start.status!=='string') return reply(200,{status:'unavailable'});
+    if (start.status!=='ok' || typeof start.attempt!=='string') return reply(200,{status:start.status});
+    return reply(200,{status:'ok',attempt:start.attempt,zone:ad.zone,sdk:adSdk(ad.sdk)});
+  }
+  if (kind==='rewarded_done') {
+    const result = await rpc('vvr_rewarded_ad_done',{p_player:player,p_attempt:body.attempt});
+    return result.ok && typeof result.data==='string' ? reply(200,{status:result.data}) : reply(503,{error:'unavailable'});
   }
   if (kind==='rewarded_claims') {
     const [result,left] = await Promise.all([rpc('vvr_rewarded_ad_receipts',{p_player:player}),rpc('vvr_rewarded_ad_left',{p_player:player})]);

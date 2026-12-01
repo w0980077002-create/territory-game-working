@@ -20,12 +20,12 @@ const limits={privileges:10,dragon:2,daily:1,pve:2,forge:1,companions:1,horn:1,w
  try{
   for(const [width,height] of [[320,568],[360,780],[390,844],[430,932]]){
    const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
-   const used={},receipts=[],begun=[];let shows=0;
+   const used={},receipts=[],begun=[],pending={};let attempts=0;let shows=0;
    const seed=require('./ui-fixture.cjs')(1,true);
    seed.stage=120;seed.forge=3;seed.horn=0;seed.hornAt=Date.now();
    await context.route('https://telegram.org/**',route=>route.abort());
    await context.route('https://libtl.com/**',route=>route.fulfill({contentType:'text/javascript',
-    body:'window.show_12389375=function(o){window.__shows=(window.__shows||0)+1;window.__ymid=o.ymid;return Promise.resolve()}'}));
+    body:'window.show_12389375=function(o){if(window.__failNext){window.__failNext=false;return Promise.reject(new Error("closed"))}window.__shows=(window.__shows||0)+1;window.__ymid=o.ymid;return Promise.resolve()}'}));
    await context.addInitScript(({initData,saveKey,seed})=>{
     window.Telegram={WebApp:{initData,ready(){},expand(){}}};
     if(!localStorage.getItem(saveKey))localStorage.setItem(saveKey,JSON.stringify(seed));
@@ -45,11 +45,15 @@ const limits={privileges:10,dragon:2,daily:1,pve:2,forge:1,companions:1,horn:1,w
      const place=body.place??'privileges';begun.push(place);
      if((used[place]??0)>=limits[place])data={status:'unavailable'};
      else{
-      const attempt=`00000000-0000-4000-8000-${String(receipts.length+1).padStart(12,'0')}`;
-      used[place]=(used[place]??0)+1;
-      receipts.push({attempt,day:'2026-11-30',place,n:used[place]});  // Monetag's postback, confirmed by the server
+      const attempt=`00000000-0000-4000-8000-${String(++attempts).padStart(12,'0')}`;
+      pending[attempt]=place;  // Monetag's postback arrives for it; the view counts once the SDK finished the show
       data={status:'ok',attempt,zone:'12389375',sdk:'https://libtl.com/sdk.js'};
      }
+    }
+    if(action==='rewarded_done'){
+     const place=pending[body.attempt];
+     if(!place)data={status:'unknown'};
+     else{delete pending[body.attempt];used[place]=(used[place]??0)+1;receipts.push({attempt:body.attempt,day:'2026-12-01',place,n:used[place]});data={status:'given'}}
     }
     if(action==='rewarded_claims')data={status:'ok',receipts,left:Object.fromEntries(Object.entries(limits).map(([k,v])=>[k,v-(used[k]??0)]))};
     await route.fulfill({json:data,headers});
@@ -77,7 +81,14 @@ const limits={privileges:10,dragon:2,daily:1,pve:2,forge:1,companions:1,horn:1,w
    assert.equal(await page.evaluate(()=>window.__shows||0),0,'no ad without a tap');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'forge fits the screen');
    if(shots)await page.screenshot({path:`${shots}/ad-forge-${width}.png`});
+   // A show that did not finish (closed or failed) gives nothing and does not use the limit.
+   await page.evaluate(()=>{window.__failNext=true});
+   await forge.getByRole('button',{name:/^Смотреть рекламу/}).tap();
+   await forge.getByText(/^Ролик не показан или закрыт до конца/).waitFor({timeout:20000});
+   await forge.getByText('Осталось сегодня: 1 из 1').waitFor();
+   assert.equal(receipts.length,0,'nothing counted');
    const before=await gold();
+   await page.waitForTimeout(600);  // a person reads the message first; two taps within 300 ms are a double tap
    await forge.getByRole('button',{name:/^Смотреть рекламу/}).tap();
    const dialog=page.getByRole('dialog',{name:'Награда за просмотр'});
    await dialog.getByRole('img',{name:/× 100$/}).waitFor({timeout:20000});
@@ -89,7 +100,7 @@ const limits={privileges:10,dragon:2,daily:1,pve:2,forge:1,companions:1,horn:1,w
    assert.equal(await gold(),before+100,'given once');
    assert.equal(await page.evaluate(()=>window.__shows),1);
    assert.equal(await forge.getByRole('button',{name:/^Смотреть рекламу/}).count(),0,'the forge limit hides the button');
-   assert.deepEqual(begun,['forge']);
+   assert.deepEqual(begun,['forge','forge'],'the closed show and the watched one');
    await page.evaluate(()=>window.__lootborn.useGame.getState().open(null));
    // Privileges: its own ten views, untouched by the forge view.
    await button('Магазин').tap();

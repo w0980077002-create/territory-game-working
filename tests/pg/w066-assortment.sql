@@ -1,4 +1,9 @@
 begin;
+-- A watched view: the game reports the SDK finished the show, then Monetag's paid postback arrives.
+create function pg_temp.watched(a uuid,r text) returns boolean language sql security definer as $$
+ select public.vvr_rewarded_ad_done((select player_id from vvr.rewarded_impressions where id=a),a) is not null
+  and public.vvr_rewarded_ad_finish(a,r,true,null)
+$$;
 do $$
 declare
  buyer uuid:=vvr.resolve_player('53001','Buyer');
@@ -53,11 +58,11 @@ begin
   one_ad:=public.vvr_rewarded_ad_begin(buyer);
   assert one_ad is not null;
   assert public.vvr_rewarded_ad_begin(buyer)=one_ad;
-  assert public.vvr_rewarded_ad_finish(one_ad,'ad-receipt-'||i);
-  assert public.vvr_rewarded_ad_finish(one_ad,'ad-receipt-'||i);
+  assert pg_temp.watched(one_ad,'ad-receipt-'||i);
+  assert pg_temp.watched(one_ad,'ad-receipt-'||i);
  end loop;
  assert public.vvr_rewarded_ad_begin(buyer) is null;
- assert not public.vvr_rewarded_ad_finish(public.vvr_rewarded_ad_begin(viewer),'ad-receipt-1');
+ assert not pg_temp.watched(public.vvr_rewarded_ad_begin(viewer),'ad-receipt-1');
  assert public.vvr_assortment_state(buyer)->>'adTokens'='10';
  assert public.vvr_assortment_state(viewer)->>'adTokens'='0';
  -- Confirmed views are listed once each with their order within the UTC day.
