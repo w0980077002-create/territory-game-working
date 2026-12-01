@@ -58,6 +58,8 @@ const limits={privileges:10,dragon:2,daily:1,pve:2,forge:1,companions:1,horn:1,w
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    const button=name=>page.getByRole('button',{name,exact:true});
    const gold=()=>page.evaluate(()=>window.__lootborn.useGame.getState().p.gold);
+   const collect=async()=>{const d=page.getByRole('dialog',{name:'Награда за просмотр'});await d.waitFor({timeout:20000});
+    assert.ok(await d.locator('.reward-piece').count()>=1,'reward pictures');await d.getByRole('button',{name:'Забрать',exact:true}).tap();await d.waitFor({state:'detached'})};
    const open=async panel=>{await page.evaluate(panel=>window.__lootborn.useGame.getState().open(panel),panel);await page.locator(`[data-panel="${panel}"]`).waitFor()};
    await page.goto(site+'?hero=adqa');
    await button('Магазин').waitFor({timeout:30000});
@@ -77,7 +79,13 @@ const limits={privileges:10,dragon:2,daily:1,pve:2,forge:1,companions:1,horn:1,w
    if(shots)await page.screenshot({path:`${shots}/ad-forge-${width}.png`});
    const before=await gold();
    await forge.getByRole('button',{name:/^Смотреть рекламу/}).tap();
-   await forge.getByText(/^Получено: 100 золота · 2 × /).waitFor({timeout:20000});
+   const dialog=page.getByRole('dialog',{name:'Награда за просмотр'});
+   await dialog.getByRole('img',{name:/× 100$/}).waitFor({timeout:20000});
+   await dialog.getByRole('img',{name:/× 2$/}).waitFor();
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'reward window fits');
+   if(shots)await page.screenshot({path:`${shots}/ad-reward-${width}.png`});
+   await collect();
+   await forge.getByText(/^Получено: 100 золота · 2 × /).waitFor();
    assert.equal(await gold(),before+100,'given once');
    assert.equal(await page.evaluate(()=>window.__shows),1);
    assert.equal(await forge.getByRole('button',{name:/^Смотреть рекламу/}).count(),0,'the forge limit hides the button');
@@ -94,7 +102,8 @@ const limits={privileges:10,dragon:2,daily:1,pve:2,forge:1,companions:1,horn:1,w
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'privileges fit the screen');
    if(shots)await page.screenshot({path:`${shots}/ad-privileges-${width}.png`});
    await priv.getByRole('button',{name:/^Смотреть рекламу/}).tap();
-   await priv.getByText(/^Получено: 300 золота/).waitFor({timeout:20000});
+   await collect();
+   await priv.getByText(/^Получено: 300 золота/).waitFor();
    await priv.getByText('Осталось сегодня: 9 из 10').waitFor();
    assert.equal(await gold(),before+400);
    if(width===390){
@@ -102,6 +111,7 @@ const limits={privileges:10,dragon:2,daily:1,pve:2,forge:1,companions:1,horn:1,w
     for(let i=2;i<=10;i++){
      await priv.getByRole('button',{name:/^Смотреть рекламу/}).tap();
      await page.waitForFunction(n=>window.__shows===n,i+1);
+     await collect();
      if(i<10)await priv.getByText(`Осталось сегодня: ${10-i} из 10`).waitFor({timeout:20000});
     }
     await page.waitForFunction(()=>!document.querySelector('[data-ad-place="privileges"] .ad-offer-watch'),null,{timeout:20000});
@@ -111,7 +121,8 @@ const limits={privileges:10,dragon:2,daily:1,pve:2,forge:1,companions:1,horn:1,w
      const offer=page.locator(`[data-ad-place="${place}"]`);
      for(let k=0;k<count;k++){
       await offer.getByRole('button',{name:/^Смотреть рекламу/}).tap();
-      await offer.getByText(/^Получено: /).waitFor({timeout:20000});
+      await collect();
+      await offer.getByText(/^Получено: /).waitFor();
      }
      assert.equal(await offer.getByRole('button',{name:/^Смотреть рекламу/}).count(),0,place+' limit');
     }

@@ -29,7 +29,7 @@ export type AdReceipt={attempt:string;day:string;n:number;place?:string};
 const receipt=(attempt:string)=>'ad:'+attempt;
 const isPlace=(v:unknown):v is AdPlace=>AD_PLACES.includes(v as AdPlace);
 /** Applies each confirmed view once; returns the text of what was given. */
-export function applyAdReceipts(p:Player,receipts:readonly AdReceipt[],now=Date.now()){
+export function applyAdReceipts(p:Player,receipts:readonly AdReceipt[],now=Date.now(),rewards?:Reward[]){
  const given:string[]=[];
  for(const r of receipts){
   const place=r.place??'privileges';
@@ -38,6 +38,7 @@ export function applyAdReceipts(p:Player,receipts:readonly AdReceipt[],now=Date.
   grant(p,reward,now);
   p.claimed.push(receipt(r.attempt));
   given.push(rewardText(reward));
+  rewards?.push(reward);
  }
  // The server lists confirmations of today and yesterday only (at most 2 × 20); older ad receipts are no longer needed.
  const ads=p.claimed.filter(id=>id.startsWith('ad:'));
