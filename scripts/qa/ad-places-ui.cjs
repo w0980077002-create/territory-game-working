@@ -64,6 +64,14 @@ const limits={privileges:10,dragon:2,daily:1,pve:2,forge:1,companions:1,horn:1,w
    const gold=()=>page.evaluate(()=>window.__lootborn.useGame.getState().p.gold);
    const collect=async()=>{const d=page.getByRole('dialog',{name:'Награда за просмотр'});await d.waitFor({timeout:20000});
     assert.ok(await d.locator('.reward-piece').count()>=1,'reward pictures');await d.getByRole('button',{name:'Забрать',exact:true}).tap();await d.waitFor({state:'detached'})};
+   // The ad card keeps its content height: workspace windows (Царство тьмы, Спутники) stretch their direct divs
+   // (windows.css), which once made the card a third of the screen and pushed the floors below the fold.
+   const compact=async(place,what)=>{const m=await page.locator(`[data-ad-place="${place}"]`).evaluate(e=>{const r=e.getBoundingClientRect(),
+    n=e.nextElementSibling?.getBoundingClientRect(),flex=e.style.flex;
+    e.style.flex='none';const inner=e.getBoundingClientRect().height;e.style.flex=flex;  // its height by content alone
+    return {h:r.height,inner,gap:n?n.top-r.bottom:0}});
+    assert.ok(m.h<=m.inner+2,`${place} ${what}: the ad card is ${Math.round(m.h)} px for ${Math.round(m.inner)} px of content`);
+    assert.ok(m.gap<=16,`${place} ${what}: ${Math.round(m.gap)} px of empty space under the ad card`)};
    const open=async panel=>{await page.evaluate(panel=>window.__lootborn.useGame.getState().open(panel),panel);await page.locator(`[data-panel="${panel}"]`).waitFor()};
    await page.goto(site+'?hero=adqa');
    await button('Магазин').waitFor({timeout:30000});
@@ -73,6 +81,15 @@ const limits={privileges:10,dragon:2,daily:1,pve:2,forge:1,companions:1,horn:1,w
     await open(panel);
     await page.locator(`[data-ad-place="${place}"]`).getByText(/^За просмотр: /).waitFor({timeout:15000});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,panel+' fits the screen');
+    await compact(place,'available');
+    if(place==='dark'){
+     // Chaosite, «Награды и правила» and the floor list sit right under the card, the floors on screen.
+     const tools=page.locator('[data-panel="realm"] .workspace-toolbar');
+     await tools.getByRole('button',{name:'Награды и правила'}).waitFor();
+     const floors=await page.locator('.realm-floor-list').boundingBox();
+     assert.ok(floors&&floors.y+floors.height/2<height,'the realm floors are on screen');
+     if(shots)await page.screenshot({path:`${shots}/ad-realm-${width}.png`});
+    }
    }
    await open('forge');
    const forge=page.locator('[data-ad-place="forge"]');
@@ -134,6 +151,7 @@ const limits={privileges:10,dragon:2,daily:1,pve:2,forge:1,companions:1,horn:1,w
       await offer.getByRole('button',{name:/^Смотреть рекламу/}).tap();
       await collect();
       await offer.getByText(/^Получено: /).waitFor();
+      await compact(place,'after the view');
      }
      assert.equal(await offer.getByRole('button',{name:/^Смотреть рекламу/}).count(),0,place+' limit');
     }
