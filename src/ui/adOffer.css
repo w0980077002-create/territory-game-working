@@ -5,3 +5,6 @@
 .ad-offer-text small{opacity:.75;font-size:11px}
 .ad-offer-watch{flex:0 0 auto;white-space:nowrap}
 .ad-offer-status{flex:1 1 100%;margin:0;font-size:12px}
+/* Workspace windows (Царство тьмы, Спутники…) stretch every direct div of .panel-content to fill the window
+   (windows.css); the ad card is such a div but must keep its own height and row layout. */
+.saga-modal[data-layout="workspace"] .panel-content>.ad-offer { flex: 0 0 auto; flex-direction: row; gap: 6px 10px; }
