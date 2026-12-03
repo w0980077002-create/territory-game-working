@@ -28,9 +28,10 @@ export class CommunityError extends Error {
 }
 let session:Promise<string>|undefined;
 
-async function request<T>(action:string,body:object,token?:string,signal?:AbortSignal,path=''):Promise<T>{
+async function request<T>(action:string,body:object,token?:string,signal?:AbortSignal,path='',keepalive=false):Promise<T>{
  if(!endpoint)throw new CommunityError(503);
- const response=await fetch(endpoint+path,{method:'POST',credentials:'omit',signal,
+ // keepalive lets a small request outlive the page (the Mini App closing right after a tap).
+ const response=await fetch(endpoint+path,{method:'POST',credentials:'omit',signal,keepalive,
   headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
   body:JSON.stringify(path?body:{action,body}),
  });
@@ -49,9 +50,9 @@ export function connectCommunity(){
  return session;
 }
 
-async function authenticated<T>(action:string,body:object,signal?:AbortSignal,path=''){
+async function authenticated<T>(action:string,body:object,signal?:AbortSignal,path='',keepalive=false){
  const current=connectCommunity();
- try{return await request<T>(action,body,await current,signal,path);}
+ try{return await request<T>(action,body,await current,signal,path,keepalive);}
  catch(error){
   if(error instanceof CommunityError&&error.status===401&&session===current)session=undefined;
   throw error;
@@ -60,6 +61,10 @@ async function authenticated<T>(action:string,body:object,signal?:AbortSignal,pa
 
 export function community<T>(action:string,body:object={},signal?:AbortSignal){
  return authenticated<T>(action,body,signal);
+}
+/** A small report that must reach the server even if the Mini App is being closed (analytics on hide). */
+export function communityKeepalive<T>(action:string,body:object){
+ return authenticated<T>(action,body,undefined,'',true);
 }
 
 type BrotherhoodResource='gold'|'gems'|'horn'|'chaosite'|'rune_scrolls'|'summon_seals'|'relic_shards';

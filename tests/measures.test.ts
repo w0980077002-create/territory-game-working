@@ -100,3 +100,40 @@ test('analytics tokens keep order ids whole and bands as sent', () => {
  assert.equal(a.queue[0].data.order,'0f8e5a2c-1111-4222-8333-444455556666');
  assert.equal(a.queue[1].data.band,'1000+','the server accepts only its five band names');
 });
+
+test('a cancelled invoice reaches the server even when the Mini App is closed right after it', async () => {
+ const {mock}=await import('node:test');
+ mock.timers.enable({apis:['setTimeout']});
+ try{
+  const sent:{events:Record<string,unknown>[];closing:boolean}[]=[];
+  const a=createAnalytics(async(events,closing)=>{sent.push({events:events as Record<string,unknown>[],closing})});
+  a.add('shop_open',{from:'shop'});
+  mock.timers.tick(5000);
+  assert.equal(sent.length,0,'ordinary events wait for the regular tick');
+  const order='cc557d8f-edd2-4b8f-b53c-1c3b08df778c';
+  a.add('checkout',{sku:'bundle-d4-m',order,result:'cancelled'});
+  a.add('checkout',{sku:'bundle-d4-m',order,result:'cancelled'});
+  mock.timers.tick(999);assert.equal(sent.length,0);
+  mock.timers.tick(1);await new Promise(r=>setImmediate(r));
+  assert.equal(sent.length,1,'one request within a second of Telegram\'s callback');
+  assert.deepEqual(sent[0].events.map(e=>e.kind),['shop_open','checkout','checkout']);
+  assert.equal(sent[0].closing,false);
+  assert.equal(a.queue.length,0);
+  // Closing the app: what is left goes out as a keepalive request.
+  a.add('session',{seconds:12});
+  await a.flush(true);
+  assert.deepEqual(sent.map(s=>s.closing),[false,true]);
+ }finally{mock.timers.reset()}
+});
+
+test('an urgent flush asked for during another send runs right after it', async () => {
+ let release=()=>{};
+ const sent:object[][]=[];
+ const a=createAnalytics(events=>{sent.push(events);return sent.length===1?new Promise<void>(r=>{release=r}):Promise.resolve()});
+ a.add('enter',{first:false});
+ const first=a.flush();
+ a.add('checkout',{sku:'bundle-d4-m',order:'cc557d8f-edd2-4b8f-b53c-1c3b08df778c',result:'cancelled'});
+ await a.flush();  // in flight: remembered, not dropped
+ release();await first;
+ assert.equal(sent.length,2);assert.equal((sent[1][0] as {kind:string}).kind,'checkout');
+});
