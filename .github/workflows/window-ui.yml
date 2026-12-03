@@ -49,6 +49,7 @@ jobs:
           node scripts/qa/dragon-clock-ui.cjs
           node scripts/qa/campaign-proof-ui.cjs
           node scripts/qa/measures-ui.cjs
+          node scripts/qa/checkout-delivery.cjs
       - name: Build the W066 Arena and Campaign Edge Functions
         run: |
           npm run arena:edge:build
