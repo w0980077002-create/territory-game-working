@@ -1,9 +1,9 @@
-import {useCallback,useEffect,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {community} from '../community/client';
 import {giftReward,type AdminGift} from '../saga/gift';
 import {useGame} from '../core/store';
 import {tg} from '../core/telegram';
-import {track} from '../core/analyticsBus';
+import {checkoutOutcome,invoiceGate,offerSeen,type ShopFrom} from './shopMeasure';
 import {FUNDS,claimFund,fundClaims,fundClaimed,type Fund} from '../core/heroFund';
 import {rewardText} from '../saga/rewards';
 import catalog from '../data/shop-bundles.json';
@@ -15,7 +15,7 @@ import './shopBundles.css';
 type Cadence='day'|'week'|'days14'|'days30'|'account'|'carnival';
 interface Item {sku:string;title:string;stars:number;tab:string;cadence:Cadence;weekday:number|null;art:string;value:number;
  cosmetics:string[];fund:number|null;vip_days:number;min_stage:number|null;max_stage:number|null;gift:AdminGift}
-interface Offer {sku:string;stars:number;available:boolean;reason?:string;availableAt?:string;stage?:number}
+interface Offer {sku:string;stars:number;available:boolean;reason?:string;availableAt?:string;stage?:number;cap?:'seals'|'shards'|'both'}
 export interface ShopState {open:boolean;stage?:number;funds?:number[];bundles?:Offer[];caps?:{seals:number;shards:number;maxSeals:number;maxShards:number}}
 
 const items=new Map((catalog as Item[]).map(item=>[item.sku,item]));
@@ -31,11 +31,13 @@ const onlyHere:Record<string,string[]>={
  'bundle-p-konung':['Камни пробуждения','Билеты Монополии и СчастТайны','Облик «Золото конунга»'],
  'bundle-p-odin':['Жетоны джекпота','30 дней месячной карты','Легендарный облик и оба обычных'],
 };
+/** Which 30-day paid limit holds the offer: summon seals, relic shards or both. */
+const capName={seals:'Предел печатей',shards:'Предел осколков',both:'Предел печатей и осколков'};
 function status(o:Offer){
  switch(o.reason){
   case 'limit':return `Куплено · снова ${day(o.availableAt)}`;
   case 'conflict':return 'Сегодня уже взят дар';
-  case 'cap':return `Предел печатей · с ${day(o.availableAt)}`;
+  case 'cap':return `${capName[o.cap??'seals']} · с ${day(o.availableAt)}`;
   case 'owned':return 'Куплено';
   case 'stage':return `С этапа ${o.stage}`;
   default:return 'Недоступно';
@@ -47,6 +49,7 @@ export function useBundleShop(onPaid?:()=>void){
  const [state,setState]=useState<ShopState>();
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState('');
+ const gate=useRef(invoiceGate());
  const load=useCallback((signal?:AbortSignal)=>community<ShopState>('assortment',{},signal??AbortSignal.timeout(8000)).then(setState),[]);
  useEffect(()=>{
   const controller=new AbortController();
@@ -55,30 +58,31 @@ export function useBundleShop(onPaid?:()=>void){
  },[load]);
  async function buy(item:Item){
   const app=tg();
-  if(busy)return;
-  if(!app?.openInvoice){setMessage('Оплата Stars доступна в приложении Telegram');return}
+  if(busy||!gate.current.enter())return;
+  if(!app?.openInvoice){gate.current.leave();setMessage('Оплата Stars доступна в приложении Telegram');return}
   setBusy(true);setMessage('');
   try{
-   const invoice=await community<{status:string;link?:string;reason?:string;availableAt?:string}>('assortment_invoice',{sku:item.sku},AbortSignal.timeout(8000));
+   const invoice=await community<{status:string;link?:string;order?:string;reason?:string;availableAt?:string;cap?:Offer['cap']}>('assortment_invoice',{sku:item.sku},AbortSignal.timeout(8000));
    if(invoice.status!=='ok'||!invoice.link){
-    setMessage(invoice.status==='unavailable'?'Продажи наборов скоро откроются':invoice.reason?status({sku:item.sku,stars:item.stars,available:false,reason:invoice.reason,availableAt:invoice.availableAt}):'Предложение недоступно');
-    setBusy(false);return;
+    setMessage(invoice.status==='unavailable'?'Продажи наборов скоро откроются':invoice.reason?status({sku:item.sku,stars:item.stars,available:false,reason:invoice.reason,availableAt:invoice.availableAt,cap:invoice.cap}):'Предложение недоступно');
+    gate.current.leave();setBusy(false);return;
    }
    app.openInvoice(invoice.link,result=>{
-    setBusy(false);
+    gate.current.leave();setBusy(false);
+    // Telegram's callback is only the client's view; the server counts the payment from its webhook.
+    checkoutOutcome(item.sku,invoice.order,result);
     if(result==='paid'){
-     track('purchase',{sku:item.sku,currency:'stars',price:item.stars});
      setMessage(item.fund?'Фонд открыт · награды забираются по этапам':'Оплата прошла · награды придут письмом в Почту');onPaid?.();
     }else setMessage(result==='pending'?'Ожидается подтверждение Telegram':'Оплата не завершена');
     for(const delay of [1500,5000])setTimeout(()=>void load().catch(()=>undefined),delay);
    });
-  }catch{setMessage('Не удалось открыть счёт');setBusy(false)}
+  }catch{gate.current.leave();setMessage('Не удалось открыть счёт');setBusy(false)}
  }
  return {state,busy,message,setMessage,buy,offers:new Map((state?.bundles??[]).map(o=>[o.sku,o]))};
 }
 export {items as bundleItems,status as bundleStatus,art as bundleArt,fmt as bundleFmt,type Item as BundleItem,type Offer as BundleOffer};
 
-export function ShopBundles({tab}:{tab:'special'|'sets'}){
+export function ShopBundles({tab,from='shop'}:{tab:'special'|'sets';from?:ShopFrom}){
  const p=useGame(s=>s.p);
  const [detail,setDetail]=useState<string>();
  const [fund,setFund]=useState<Fund>();
@@ -89,7 +93,7 @@ export function ShopBundles({tab}:{tab:'special'|'sets'}){
  const card=(sku:string,wide=false)=>{
   const item=items.get(sku),o=offers.get(sku);
   if(!item||!o)return null;
-  return <article key={sku} className={'bundle-card'+(wide?' wide':'')+(o.available?'':' is-off')} data-tier={item.tab} data-sku={sku}>
+  return <article key={sku} ref={offerSeen(sku,from)} className={'bundle-card'+(wide?' wide':'')+(o.available?'':' is-off')} data-tier={item.tab} data-sku={sku}>
    <button type="button" className="bundle-face" onClick={()=>setDetail(sku)} aria-label={`${item.title}: состав и покупка`}>
     <img src={art(item.art)} alt="" draggable={false} loading="lazy"/>
     <span className="bundle-text">

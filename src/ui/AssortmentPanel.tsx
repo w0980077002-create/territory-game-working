@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {community} from '../community/client';
 import {claimAdRewards} from '../community/ads';
 import {AdOffer} from './AdOffer';
@@ -8,6 +8,7 @@ import {rewardText} from '../saga/rewards';
 import {useGame} from '../core/store';
 import {tg} from '../core/telegram';
 import {Icon} from './Icon';
+import {checkoutOutcome,invoiceGate,offerSeen} from './shopMeasure';
 import './assortment.css';
 
 type Offer = {sku:string;title:string;stars:number};
@@ -26,6 +27,7 @@ const themeNames:Record<string,string>={'edition-konung':'Золото кону�
 export function AssortmentPanel() {
   const [state,setState] = useState<State>();
   const [busy,setBusy] = useState(false);
+  const gate = useRef(invoiceGate());
   const [message,setMessage] = useState('');
   const [style,setStyle] = useState('');
   const [shipOpen,setShipOpen] = useState(false);
@@ -65,17 +67,18 @@ export function AssortmentPanel() {
 
   async function buy(offer:Offer) {
     const app=tg();
-    if(busy||!app?.openInvoice)return;
+    if(busy||!app?.openInvoice||!gate.current.enter())return;
     setBusy(true);setMessage('');
     try{
-      const invoice=await community<{status:string;link?:string}>('assortment_invoice',{sku:offer.sku},AbortSignal.timeout(8000));
-      if(invoice.status!=='ok'||!invoice.link){setMessage('Предложение недоступно');setBusy(false);return}
+      const invoice=await community<{status:string;link?:string;order?:string}>('assortment_invoice',{sku:offer.sku},AbortSignal.timeout(8000));
+      if(invoice.status!=='ok'||!invoice.link){gate.current.leave();setMessage('Предложение недоступно');setBusy(false);return}
       app.openInvoice(invoice.link,status=>{
-        setBusy(false);
+        gate.current.leave();setBusy(false);
+        checkoutOutcome(offer.sku,invoice.order,status);
         setMessage(status==='paid'||status==='pending'?'Ожидается подтверждение Telegram. Можно обновить витрину.':'Оплата не завершена');
         void load().catch(()=>undefined);
       });
-    }catch{setMessage('Не удалось открыть счёт');setBusy(false)}
+    }catch{gate.current.leave();setMessage('Не удалось открыть счёт');setBusy(false)}
   }
   const icons:Record<string,string>={'edition-north':'rune','edition-rome':'chest','edition-vip':'crown','edition-pass':'scroll','edition-flag':'ship'};
   const short:Record<string,string>={'edition-north':'Северный','edition-rome':'Римский','edition-vip':'Месячная карта','edition-pass':'Пропуск','edition-flag':'Флаг'};
@@ -86,7 +89,7 @@ export function AssortmentPanel() {
       <button type="button" className="shop-buy" aria-label="Корабль за 250 Stars · открыть Верфь" onClick={()=>useGame.getState().open('shipyard')}><b>⭐ 250</b></button>
     </article>}{offers.map(offer=>{
       const owned=choices.has(offer.sku)||offer.sku==='edition-pass'&&!!state.season?.pass;
-      return <article className="shop-offer stars-offer" key={offer.sku} data-offer={offer.sku} title={description[offer.sku]}>
+      return <article ref={offerSeen(offer.sku,'shop')} className="shop-offer stars-offer" key={offer.sku} data-offer={offer.sku} title={description[offer.sku]}>
         <div className="shop-item"><span className="shop-item-picture"><Icon name={icons[offer.sku]??'gift'}/></span><strong>{short[offer.sku]??offer.title}</strong></div>
         <button type="button" className="shop-buy" disabled={busy||owned} aria-label={`Купить · ${offer.title} · ${offer.stars} Stars`}
           onClick={()=>void buy(offer)}><b>{owned?'✓ есть':'⭐ '+offer.stars}</b></button>

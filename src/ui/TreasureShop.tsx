@@ -15,6 +15,7 @@ import {consumableIds,consumableStock,type ConsumableId,type ConsumablesQuote} f
 /** Shop id → Arena consumable kind (the potion keeps its old id `arena-potion`). */
 const arenaKind=(id:string)=>consumableIds.find(kind=>id===(kind==='potion'?'arena-potion':'arena-'+kind)) as ConsumableId|undefined;
 import {CardDialog} from './SagaUI';
+import {shopOpened} from './shopMeasure';
 import './treasureShop.css';
 
 const categories = [['all','Витрина'], ...shopCategories, ['donate','Донат']] as const;
@@ -132,6 +133,7 @@ export function TreasureShop({p, source, sources, onFreeSpace}: {
   sources: (kind: string) => string;
 }) {
   const [category, setCategory] = useState<typeof categories[number][0]>(()=>{const c=nextCategory??'all';nextCategory=undefined;return c});
+  useEffect(()=>shopOpened('shop'),[]);
   const [equipmentSlot,setEquipmentSlot]=useState<Slot>('weapon');
   const [details, setDetails] = useState<string>();
   const [confirmation, setConfirmation] = useState<ShopOffer>();

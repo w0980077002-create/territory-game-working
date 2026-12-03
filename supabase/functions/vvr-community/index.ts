@@ -12,6 +12,7 @@ const readSecrets=makeSecretReader(project??'',roleKey??'',{
 const origin=Deno.env.get('VVR_WEB_ORIGIN')??'https://w0980077002-create.github.io';
 const actions=new Set(['login','auction','trade','chat','post','hide','ranking','guild','guild_roster','guild_boss_claim','referrals','brotherhood_claim','brotherhood_admin','admin_unlock','admin_lock','admin_password','admin_find_player','admin_status','admin_apply','admin_analytics','track','stars_offers','stars_invoice','premium_transfer','admin_finance','admin_bot','admin_stars_refund','ton_wallet','admin_treasury','ton_proof_payload','admin_crypto_sync','premium_wallet','equip','unequip','enhance']);
 actions.add('shipyard_invoice');
+actions.add('admin_measures');
 actions.add('shipyard_paid');
 const sanctions=['chat_mute','trade_ban','network_ban'];
 const flagNames=['arena_ranked','arena_team','auction_trade','chat','world_boss','premium_shop','stars_shop'];
@@ -70,6 +71,7 @@ function valid(action:string,body:Record<string,unknown>){
   case 'admin_lock':return keys===0;
   case 'admin_analytics':return keys===0||keys===1&&Number.isSafeInteger(body.days)&&Number(body.days)>=1&&Number(body.days)<=90||
    keys===2&&Number.isSafeInteger(body.days)&&Number(body.days)>=1&&Number(body.days)<=90&&['real','test','all'].includes(String(body.scope));
+  case 'admin_measures':return keys===2&&Number.isSafeInteger(body.days)&&Number(body.days)>=1&&Number(body.days)<=90&&['real','test','all'].includes(String(body.scope));
   case 'mail_inbox':case 'admin_mail_history':return keys===0;
   case 'mail_claim':return keys===1&&isUuid(body.mail);
   case 'admin_mail_send':return keys>=5&&keys<=6&&isUuid(body.operationId)&&['one','list','active','all'].includes(String(body.target))&&
@@ -399,6 +401,10 @@ Deno.serve(async request=>{
      p_payload:b.payload,p_max_uses:b.maxUses,p_days:b.days,p_mail_days:b.mailDays});
    const result=await call;
    return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:value.action==='promo_redeem'?'promo_rejected':'admin_request_rejected'});
+  }
+  if(value.action==='admin_measures'){
+   const result=await rpc('vvr_measures_report',{p_actor:player,p_days:value.body.days,p_scope:value.body.scope});
+   return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'admin_request_rejected'});
   }
   if(value.action==='admin_analytics'){
    const result=await rpc('vvr_analytics_report_scoped',{p_actor:player,p_days:value.body.days??14,p_scope:value.body.scope??'real'});

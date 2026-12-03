@@ -233,6 +233,34 @@ function AdminPassword(){
  </Panel>;
 }
 
+type StarsStep={sku:string;views:number;invoices:number;clientPaid:number;clientCancelled:number;clientFailed:number;paid:number;mailed:number;claimed:number;refunded:number;stars:number};
+type MeasureReport={shop:{opens:{shop:number;chest:number;sessions:number;players:number};stars:StarsStep[];game:{currency:string;count:number;total:number}[]};
+ realm:{opens:Record<string,{players:number;first:number}>;starts:number;startsFirst:number;finishes:number;wins:number};
+ chapter:{claims:number;first:number;repeat:number;gems:number;players:number}};
+const bands=['0-4','5-24','25-99','100-999','1000+'];
+/** #81 measurements: the Stars funnel per SKU linked by order (the client callback is shown apart and is not a payment),
+ * in-game purchases by currency, Царство тьмы and chapter rewards. Read-only. */
+function Measures({days,scope}:{days:number;scope:'real'|'test'|'all'}){
+ const [m,setM]=useState<MeasureReport|null>();
+ useEffect(()=>{setM(undefined);void community<MeasureReport>('admin_measures',{days,scope}).then(setM).catch(()=>setM(null))},[days,scope]);
+ if(m===undefined)return <p>Замеры загружаются…</p>;
+ if(m===null)return <p>Замеры временно недоступны.</p>;
+ return <>
+  <h3>Воронка Лавки · Stars</h3>
+  <p>Открытий · Лавка {m.shop.opens.shop} · сундук {m.shop.opens.chest} · сессий {m.shop.opens.sessions} · игроков {m.shop.opens.players}</p>
+  {m.shop.stars.length?m.shop.stars.map(s=><p key={s.sku}>{s.sku} · показ {s.views} → счёт {s.invoices} → клиент: оплачено {s.clientPaid}, отказ {s.clientCancelled}, ошибка {s.clientFailed} → сервер: оплачено {s.paid} → письмо {s.mailed} → забрано {s.claimed} · возврат {s.refunded} · {s.stars} ⭐</p>)
+   :<p>Показов и счетов пока нет.</p>}
+  <p><small>«Клиент: оплачено» — ответ окна Telegram, не оплата. Оплата — только подтверждение сервера.</small></p>
+  <h3>Покупки за игровую валюту</h3>
+  {m.shop.game.length?m.shop.game.map(g=><p key={g.currency}>{g.currency==='gold'?'золото':g.currency==='paid_gems'?'самоцветы аккаунта':g.currency==='gems'?'самоцветы':g.currency} · {g.count} шт. · {g.total}</p>):<p>Нет покупок.</p>}
+  <h3>Царство тьмы</h3>
+  <p>Открыли экран (игроков по запасу Хаосита) · {bands.map(b=>`${b}: ${m.realm.opens[b]?.players??0}`).join(' · ')}</p>
+  <p>Начато походов · {m.realm.starts} (первых проходов {m.realm.startsFirst}) · завершено · {m.realm.finishes} · побед {m.realm.wins}</p>
+  <h3>Награды главы</h3>
+  <p>Получено · {m.chapter.claims} (первых {m.chapter.first}, повторных {m.chapter.repeat}) · самоцветов {m.chapter.gems} · игроков {m.chapter.players}</p>
+ </>;
+}
+
 function AdminAnalytics(){
  const [days,setDays]=useState(14);
  const [scope,setScope]=useState<'real'|'test'|'all'>('real');
@@ -270,6 +298,7 @@ function AdminAnalytics(){
     {report.purchases.length?report.purchases.map(p=><p key={p.sku+p.currency}>{p.sku} · {p.currency} · {p.count} шт. · {p.total}</p>):<p>Покупок пока нет.</p>}
     <h3>Реклама</h3>
     {report.ads?<p>Начато просмотров · {report.ads.started} · подтверждено сетью · {report.ads.confirmed} · игроков · {report.ads.players}</p>:<p>Нет данных.</p>}
+    <Measures days={days} scope={scope}/>
     <h3>Ошибки клиента</h3>
     {report.errors.length?report.errors.map(e=><p key={e.code}>{e.code} · {e.count} раз · игроков {e.players}{e.example?' · '+e.example:''}</p>):<p>Ошибок нет.</p>}
    </>}

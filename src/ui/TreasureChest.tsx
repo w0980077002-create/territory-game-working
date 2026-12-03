@@ -9,6 +9,7 @@ import {Icon} from './Icon';
 import {rewardParts} from './RewardArt';
 import {bundleArt,bundleFmt,bundleItems,bundleStatus,useBundleShop,type BundleItem,type BundleOffer} from './ShopBundles';
 import {openShopOn} from './TreasureShop';
+import {offerSeen,shopOpened} from './shopMeasure';
 import './treasureChest.css';
 
 const DAY=86_400_000;
@@ -84,7 +85,7 @@ function GiftCard(){
 function OfferCard({item,offer,busy,open,buy}:{item:BundleItem;offer:BundleOffer;busy:boolean;open:boolean;buy:(item:BundleItem)=>void}){
  const p=useGame(s=>s.p);
  const title=item.cadence==='day'?item.title.split(' · ')[0]:item.title;
- return <article className={'chest-offer'+(offer.available?'':' is-off')} data-sku={item.sku} data-tier={item.tab}>
+ return <article ref={offerSeen(item.sku,'chest')} className={'chest-offer'+(offer.available?'':' is-off')} data-sku={item.sku} data-tier={item.tab}>
   <h4>{title}</h4>
   <img src={bundleArt(item.art)} alt="" draggable={false}/>
   <Parts reward={giftReward(item.gift,p)}/>
@@ -103,6 +104,7 @@ export function TreasureShowcase(){
  const ref=useRef<HTMLDialogElement>(null);
  const close=()=>open(null);
  useLayoutEffect(()=>{const dialog=ref.current!;dialog.showModal();return ()=>dialog.close()},[]);
+ useEffect(()=>shopOpened('chest'),[]);
  const dow=((new Date().getUTCDay()+6)%7)+1,used=new Set<string>();
  const picks=state?tiers(dow).map(list=>pick(offers,used,list)).filter((sku):sku is string=>!!sku):[];
  return createPortal(<dialog ref={ref} className="chest-showcase" aria-labelledby="chest-title" data-panel="treasure"

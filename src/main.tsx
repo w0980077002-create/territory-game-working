@@ -13,6 +13,8 @@ import './ui/gearRarity.css';
 import './ui/polish.css';
 import './ui/pveSideSize.css';
 import {useGame,isolatedProfile} from './core/store';
+import {setAnalyticsSink} from './core/analyticsBus';
+import {startRealmWatch} from './core/realmWatch';
 import {battle} from './game/Battle';
 import {startCollectionTracking} from './ui/collectionTracking';
 import {startAudioCues} from './game/audioCues';
@@ -25,7 +27,13 @@ import {tg} from './core/telegram';
 import {startWaveProof} from './community/waveProof';
 import {startCampaignProof} from './community/campaignProof';
 // Test hook for isolated ?hero= profiles only: lets automated checks jump to late chapters.
-if(isolatedProfile)Object.assign(window,{__lootborn:{useGame,audio,get battle(){return battle}}});
+if(isolatedProfile){
+ // Analytics facts of a test profile stay in this page (nothing is sent) so checks can read them.
+ const events:object[]=[];
+ setAnalyticsSink((kind,data)=>events.push({kind,...data}));
+ Object.assign(window,{__lootborn:{useGame,audio,events,get battle(){return battle}}});
+ startRealmWatch();
+}
 createRoot(document.getElementById('root')!).render(<App/>);
 // Register Telegram arrivals before opening any online panel, including a referral launch.
 if(communityEnabled&&telegramProfile){

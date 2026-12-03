@@ -104,5 +104,6 @@ export async function assortmentAction(kind:string, body:Record<string,unknown>,
     description:order.kind==='bundle'?'Набор ресурсов VIKING VS ROME. Награды придут письмом в Почту игры. Возврат до получения: /paysupport.'
       :'Игровое оформление и удобства VIKING VS ROME. Возврат: /paysupport.',
     payload:order.order,currency:'XTR',prices:[{label:order.title,amount:order.stars}]});
-  return invoice.ok ? reply(200,{status:'ok',link:invoice.result}) : reply(503,{error:'invoice_failed'});
+  // The order id lets the client report Telegram's callback for this order (funnel measurement, not a payment).
+  return invoice.ok ? reply(200,{status:'ok',link:invoice.result,order:order.order}) : reply(503,{error:'invoice_failed'});
 }

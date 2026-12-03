@@ -6,7 +6,9 @@ import {useRepeatAction} from './useRepeatAction';
  * Windows of the five dark systems: Dark Realm, Dark Energy gear, gems, relics and companions.
  * Rendered inside the shared DialogShell. Every button calls a real transaction from dark/actions.
  */
-import {useLayoutEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {trackOnce} from '../core/analyticsBus';
+import {firstWinBonus,realmOpenData} from '../core/measures';
 import {useGame} from '../core/store';
 import type {Player,Slot} from '../core/types';
 import {art,slotNames,characters} from '../data/catalog';
@@ -35,6 +37,12 @@ export function DarkWallet({p,show=['ess','shard','seal'],from}:{p:Player;show?:
  const guide=(id:string,name:string)=>from&&<button className="resource-source" type="button" aria-label={`Где получить · ${name}`} title="Где получить" onClick={()=>open(`source:${id}:${from}`)}>?</button>;
  return <div className="dark-wallet">{show.map(id=><span key={id} style={{'--tone':resources[id].color} as React.CSSProperties} title={resources[id].source}><Icon name={resources[id].icon}/><b>{fmt(resCount(p,id))}</b><small>{resources[id].short}</small>{guide(id,resources[id].name)}</span>)}<span style={{'--tone':materials.dusk.color} as React.CSSProperties}><Icon name="dusk-stone"/><b>{fmt(duskCount(p))}</b><small>Камни Сумрака</small>{guide('dusk','Камни Сумрака')}</span></div>;
 }
+const darkItems=(n:number)=>n%10===1&&n%100!==11?'тёмный предмет':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'тёмных предмета':'тёмных предметов';
+/** The first-clear bonus of a floor, read from the formula that grants it (firstWinBonus → roomReward). */
+export function firstWinText(floor:number){
+ const b=firstWinBonus(floor);
+ return `Первая победа: ${b.items} ${darkItems(b.items)}${b.gemGuaranteed?' + гарантированный драгоценный камень':''}`;
+}
 const rewardRows=(t:RealmTotals)=>[[t.ess,'Тёмная эссенция'],[t.gold,'Золото'],[t.xp,'Опыт'],[t.shard,'Осколки реликвий'],[t.dusk,'Камни Сумрака'],[t.seal,'Печати призыва'],[t.gems,'Самоцветы']].filter(r=>(r[0] as number)>0) as [number,string][];
 
 // ───────────────────────── Dark Realm ─────────────────────────
@@ -42,6 +50,8 @@ export function RealmPanel({p}:{p:Player}){
  const g=useGame(),run=realmRun(p),last=realmLast(p),floor=realmSelected(p),[bless,setBless]=useState<BlessingId>('fury'),[info,setInfo]=useState(false);
  const max=p.darkFloor,first=floor===max,hasRun=!!run;
  const floorList=useRef<HTMLDivElement>(null);
+ // Measured once per app session, when the floors are shown (not during a run): Chaosite band, floor, first clear.
+ useEffect(()=>{if(!hasRun)trackOnce('realm_open','realm_open',realmOpenData(useGame.getState().p))},[hasRun]);
  useLayoutEffect(()=>{
   const list=floorList.current,selected=list?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
   if(list&&selected)list.scrollTop=selected.offsetTop+(selected.offsetHeight-list.clientHeight)/2;
@@ -64,7 +74,8 @@ export function RealmPanel({p}:{p:Player}){
     <div className="realm-result-actions"><Btn onClick={()=>{realmSelect(last.f);collectRealmReward()}}>Забрать и к этажам</Btn></div>
    </div></CardDialog>)}
   <div className="realm-entry">
-   <div className={`realm-banner realm-portal ${lordFloor(floor)?'lord':''}`}><div className="portal-light" aria-hidden="true"/><div className="portal-caption"><small>{first?'НОВЫЙ ЭТАЖ':'ПРОЙДЕН · ПОВТОР'}{lordFloor(floor)?' · ЭТАЖ ВЛАДЫКИ':''}</small><strong>Этаж {floor} · {floorName(floor)}</strong></div></div>
+   <div className={`realm-banner realm-portal ${lordFloor(floor)?'lord':''}`}><div className="portal-light" aria-hidden="true"/><div className="portal-caption"><small>{first?'НОВЫЙ ЭТАЖ':'ПРОЙДЕН · ПОВТОР'}{lordFloor(floor)?' · ЭТАЖ ВЛАДЫКИ':''}</small><strong>Этаж {floor} · {floorName(floor)}</strong>
+    <em className="realm-floor-reward">{first?firstWinText(floor):'Повтор · без бонуса первой победы'}</em></div></div>
    <div ref={floorList} className="realm-floor-list" role="group" aria-label="Этажи Царства тьмы" tabIndex={0}>
     {Array.from({length:Math.max(5,max+2)},(_,i)=>{
      const number=i+1;
@@ -78,7 +89,7 @@ export function RealmPanel({p}:{p:Player}){
   <h3 className="bless-title">Благословение похода</h3>
   <div className="bless-grid">{blessingIds.map(id=><button key={id} className={bless===id?'selected':''} aria-pressed={bless===id} title={blessings[id].text} style={{'--tone':blessings[id].color} as React.CSSProperties} onClick={()=>setBless(id)}><Icon name={blessings[id].icon}/><strong>{blessings[id].name}</strong></button>)}</div>
   <p className="bless-explainer" role="status">{blessings[bless].text}</p>
-  <div className="workspace-actions"><Btn disabled={p.chaosite<REALM_COST} onClick={()=>realmStart(floor,bless)}>Вызов · {REALM_COST} Хаосита{p.chaosite<REALM_COST?` (есть ${p.chaosite})`:''}</Btn></div>
+  <div className="workspace-actions"><Btn disabled={p.chaosite<REALM_COST} onClick={()=>realmStart(floor,bless)}>Вызов · {REALM_COST} Хаосита{p.chaosite<REALM_COST?` (не хватает ${REALM_COST-p.chaosite})`:''}</Btn></div>
   {info&&<CardDialog title="Награды и правила" onClose={()=>setInfo(false)}>  <h3>Награда этажа{first?' · первое прохождение':''}</h3>
   <div className="realm-rewards">{[1,2,3,4,5,6].map(room=>{const r=roomReward(floor,room,first);return <div key={room}><b>{roomTitles[room-1]}</b><span>{r.ess} эссенции · {fmt(r.gold)} золота{r.shard?` · ${r.shard} оск.`:''}{r.items?` · тёмный предмет${r.items>1?' ×'+r.items:''}`:''}{r.gemChance?` · камень ${Math.round(r.gemChance*100)}%`:''}{r.dusk?` · ${r.dusk} Камень Сумрака`:''}{r.sealChance?` · печать ${Math.round(r.sealChance*100)}%`:''}{r.gems?` · ${r.gems} самоцв.`:''}</span></div>})}</div>
   <p className="hint">7 врагов, четыре выбора порталов и владыка этажа. Поражение завершает поход, но добыча пройденных участков доступна в итоге. Пройденные этажи можно повторять сколько угодно — ради эссенции, предметов и камней.</p></CardDialog>}
