@@ -1,8 +1,8 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {community,CommunityError} from '../community/client';
 import {SAVE_KEY,useGame} from '../core/store';
 import {tg} from '../core/telegram';
-import {track} from '../core/analyticsBus';
+import {checkoutOutcome,invoiceGate,offerSeen} from './shopMeasure';
 import {Icon} from './Icon';
 import {AssortmentPanel} from './AssortmentPanel';
 import {ShopBundles} from './ShopBundles';
@@ -28,6 +28,7 @@ const storeTabs:[StoreTab,string][]=[['special','Особое'],['sets','Наб�
 /** Telegram Stars (Shop 2.0): special and daily offers, sets, gem packs with support, and privileges with appearance. */
 export function StarsStore(){
  const [catalog,setCatalog]=useState<Catalog>(),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const gate=useRef(invoiceGate());
  const [tab,setTab]=useState<StoreTab>('special');
  const load=()=>community<Catalog>('stars_offers').then(setCatalog,error=>setMessage(error instanceof CommunityError&&error.status===401
   ?'Покупки за Stars доступны после входа через Telegram':'Магазин Stars временно недоступен'));
@@ -51,20 +52,22 @@ export function StarsStore(){
  async function buy(offer:Offer){
   const open=tg()?.openInvoice;
   if(busy||!open){if(!open)setMessage('Оплата Stars доступна в приложении Telegram');return}
+  if(!gate.current.enter())return;
   setBusy(true);setMessage('');
   try{
-   const result=await community<{status:string;link?:string}>('stars_invoice',{sku:offer.sku});
-   if(result.status!=='ok'||!result.link){setMessage(result.status==='unavailable'?'Покупки за Stars скоро откроются':'Предложение недоступно');setBusy(false);return}
+   const result=await community<{status:string;link?:string;order?:string}>('stars_invoice',{sku:offer.sku});
+   if(result.status!=='ok'||!result.link){gate.current.leave();setMessage(result.status==='unavailable'?'Покупки за Stars скоро откроются':'Предложение недоступно');setBusy(false);return}
    open(result.link,status=>{
-    setBusy(false);
+    gate.current.leave();setBusy(false);
+    // Only the client's view of the invoice; the server counts the payment from Telegram's webhook.
+    if(offer.kind!=='test')checkoutOutcome(offer.sku,result.order,status);
     if(status==='paid'){
-     if(offer.kind!=='test')track('purchase',{sku:offer.sku,currency:'stars',price:offer.stars});
      setMessage(offer.kind==='support'?'Спасибо за поддержку проекта!':'Оплата прошла · самоцветы зачисляются на аккаунт');
      // Telegram confirms to the server separately; refresh until the balance arrives.
      for(const delay of [1500,4000,9000])setTimeout(()=>void load(),delay);
     }else if(status==='failed')setMessage('Оплата не прошла');
    });
-  }catch{setBusy(false);setMessage('Не удалось создать счёт · попробуйте ещё раз');}
+  }catch{gate.current.leave();setBusy(false);setMessage('Не удалось создать счёт · попробуйте ещё раз');}
  }
  function transfer(){
   if(!catalog?.balance||busy)return;
@@ -77,7 +80,7 @@ export function StarsStore(){
  // New commercial kinds only need a card face here; payment and crediting stay on the server catalog.
  const card=(o:Offer)=>{
   const support=o.kind==='support';
-  return <article className="shop-offer stars-offer" key={o.sku} data-offer={o.sku} data-value={o.bonus?'prime':support?'bundle':undefined}>
+  return <article ref={offerSeen(o.sku,'shop')} className="shop-offer stars-offer" key={o.sku} data-offer={o.sku} data-value={o.bonus?'prime':support?'bundle':undefined}>
    {o.bonus&&<em className="shop-ribbon" title="Первая покупка ×2">×2</em>}
    <div className="shop-item">
     <span className="shop-item-picture"><Icon name={support?'gift':'gem'}/>{!support&&<b>×{o.gems.toLocaleString('ru')}</b>}</span>

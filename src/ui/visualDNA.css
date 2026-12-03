@@ -143,3 +143,5 @@
 @media(max-height:600px){.saga-modal .realm .bless-explainer{height:22px;min-height:22px;font-size:9px;line-height:11px}}
 
 .modal-header .text-back{flex-basis:70px;min-width:70px;width:70px;font:600 12px/1.1 system-ui,sans-serif}
+/* The first-clear bonus (or the repeat) under the floor name: one short line, no extra block below the portal. */
+.saga-modal[data-panel="realm"] .portal-caption .realm-floor-reward{font-size:11px;line-height:1.25;font-style:normal;color:#ffe2a0;text-wrap:balance}

@@ -1,5 +1,6 @@
 import {acquisitionSource,setAnalyticsSink,track,type AnalyticsData,type AnalyticsKind} from '../core/analyticsBus';
 import {useGame,SAVE_KEY} from '../core/store';
+import {startRealmWatch} from '../core/realmWatch';
 
 type Pending={kind:AnalyticsKind;at:number;data:AnalyticsData};
 export const ANALYTICS_BATCH=25,ANALYTICS_QUEUE=200,ANALYTICS_FLUSH_MS=20_000;
@@ -23,7 +24,8 @@ export function createAnalytics(send:(events:object[])=>Promise<unknown>,now=()=
    errors.set(code,seen+1);
    data={code,...(typeof data.message==='string'&&data.message?{message:cleanErrorMessage(data.message)}:{})};
   }
-  for(const key of ['mode','sku','currency','version','source'])if(typeof data[key]==='string')data={...data,[key]:token(data[key] as string,key==='sku'?48:24)};
+  for(const key of ['mode','sku','currency','version','source','from','result','phase','order'])
+   if(typeof data[key]==='string')data={...data,[key]:token(data[key] as string,key==='sku'?48:key==='order'?36:24)};
   queue.push({kind,at:now(),data});
   if(queue.length>ANALYTICS_QUEUE)queue.splice(0,queue.length-ANALYTICS_QUEUE);
  };
@@ -57,6 +59,7 @@ export function startAnalytics(startParam?:string|null){
  useGame.subscribe(state=>{
   if(state.p.stage>stage){stage=state.p.stage;track('stage',{stage,level:state.p.level});}
  });
+ startRealmWatch();
  let visibleSince=document.hidden?0:performance.now(),active=0;
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden){

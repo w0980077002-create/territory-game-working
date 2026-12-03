@@ -4,6 +4,7 @@ import {migrateProgression,validProgression,glacierUpgradeCost} from './progress
 import {baseVictoryGold,hammerVictoryGold} from './battleGold';
 import {noteLairWin,payRaid,lairRules,lairTrophy,isPaidLairAttempt} from '../saga/lair';
 import {chapterRewardFor,combineRewards,grant,rewardText,type Reward} from '../saga/rewards';
+import {chapterRewardData} from './measures';
 import {create} from 'zustand';
 import {SHIP_RULES,starterShipyard,validShipyard,shipClaimable,shipBuyCost,shipUpgradeCost,claimShips,buyShip,upgradeShip} from './shipyard';
 import type {Player,Item,Slot,HeroClass,BattleView,EncounterSnapshot} from './types';
@@ -494,6 +495,8 @@ export const useGame=create<Store>((set,get)=>{
    draft.mission++;
    grant(draft,chapterRewardFor(mission),now);
   },true)){if(get().storageError)unsaved(get());return}
+  // Reported only after the save that granted it; the event itself grants nothing.
+  track('chapter_reward',chapterRewardData(mission,get().p.stage,chapterRewardFor(mission).gems??0));
   haptic(true);g.notice('Получено · '+stageLabel(mission+1),chapterRewardFor(mission));return;
  }else if(id==='wings'){if(p.claimed.includes(id))return;if(p.equipment.wings&&p.inventory.length>=balance.loot_test_settings.starter_inventory_capacity){g.notice('Освободите место для прежних крыльев');return}ok=g.mutate(p=>{p.claimed.push(id);if(p.equipment.wings)p.inventory.push(p.equipment.wings);p.equipment.wings=makeItem('wings',1,3)})}else if(id==='mine'){const mine=previewMine(p.mineAt,now);if(mine.waitMs>0){g.notice(`Шахтёры работают · сбор через ${Math.ceil(mine.waitMs/60000)} мин`);return}ok=g.mutate(p=>{p.gold+=mine.gold;p.chaosite+=mine.chaosite;p.mineAt=now})}else return;if(!ok){unsaved(get());return}haptic(true);g.notice('Награда получена!')},
  shipAction:(action,id)=>{const g=get(),now=Date.now(),p=g.p,s=p.shipyard??starterShipyard(now);

@@ -115,5 +115,15 @@
  "Кошелёк самоцветов временно недоступен": "The gem wallet is temporarily unavailable",
  "Эта покупка отменена, самоцветы возвращены": "This purchase was cancelled, gems returned",
  "Покупки временно недоступны": "Purchases are temporarily unavailable",
- "Покупки за самоцветы аккаунта скоро откроются.": "Purchases with account gems open soon."
+ "Покупки за самоцветы аккаунта скоро откроются.": "Purchases with account gems open soon.",
+ "Первая победа: {0} тёмных предмета + гарантированный драгоценный камень": "First win: {0} dark items + a guaranteed gem",
+ "Первая победа: {0} тёмных предметов + гарантированный драгоценный камень": "First win: {0} dark items + a guaranteed gem",
+ "Первая победа: {0} тёмный предмет + гарантированный драгоценный камень": "First win: {0} dark item + a guaranteed gem",
+ "Повтор · без бонуса первой победы": "Repeat · no first-win bonus",
+ "(не хватает {0})": "({0} short)",
+ "Предел печатей · с {0}": "Seal limit · from {0}",
+ "Предел осколков · с {0}": "Shard limit · from {0}",
+ "Предел печатей и осколков · с {0}": "Seal and shard limit · from {0}",
+ "Донат": "Donate",
+ "Наборы": "Sets"
 }
