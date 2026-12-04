@@ -91,17 +91,22 @@ function compose(text:string):string|undefined{
 }
 
 const ATTRS=['aria-label','title','placeholder','alt'];
+/** Player names (translate="no") stay as written: a nick like «Магазин» is not a word to translate. */
+const kept=(el:Element|null)=>!!el?.closest('[translate="no"]');
 function translateNode(node:Node){
  if(node.nodeType===Node.TEXT_NODE){
   const parent=node.parentElement;
   if(parent&&(parent.tagName==='SCRIPT'||parent.tagName==='STYLE'))return;
+  if(kept(parent))return;
   const v=node.nodeValue??'',t=tr(v);if(t!==v)node.nodeValue=t;
   return;
  }
  if(node.nodeType!==Node.ELEMENT_NODE)return;
  const el=node as Element;
+ if(kept(el))return;
  for(const a of ATTRS){const v=el.getAttribute(a);if(v){const t=tr(v);if(t!==v)el.setAttribute(a,t)}}
- const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);
+ const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT,
+  {acceptNode:n=>n.nodeType===Node.ELEMENT_NODE&&(n as Element).getAttribute('translate')==='no'?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
  for(let n=walker.nextNode();n;n=walker.nextNode()){
   if(n.nodeType===Node.TEXT_NODE){const v=n.nodeValue??'',t=tr(v);if(t!==v)n.nodeValue=t}
   else for(const a of ATTRS){const e=n as Element,v=e.getAttribute(a);if(v){const t=tr(v);if(t!==v)e.setAttribute(a,t)}}
@@ -129,7 +134,7 @@ export async function startTranslation(){
  new MutationObserver(records=>{
   for(const r of records){
    if(r.type==='characterData')translateNode(r.target);
-   else if(r.type==='attributes'&&r.attributeName){const e=r.target as Element,v=e.getAttribute(r.attributeName);if(v){const t=tr(v);if(t!==v)e.setAttribute(r.attributeName,t)}}
+   else if(r.type==='attributes'&&r.attributeName&&!kept(r.target as Element)){const e=r.target as Element,v=e.getAttribute(r.attributeName);if(v){const t=tr(v);if(t!==v)e.setAttribute(r.attributeName,t)}}
    else r.addedNodes.forEach(translateNode);
   }
  }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATTRS});

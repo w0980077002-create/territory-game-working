@@ -51,6 +51,7 @@ jobs:
           node scripts/qa/measures-ui.cjs
           node scripts/qa/checkout-delivery.cjs
           node scripts/qa/first-entry.cjs
+          node scripts/qa/player-name.cjs
       - name: Build the W066 Arena and Campaign Edge Functions
         run: |
           npm run arena:edge:build
