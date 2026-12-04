@@ -68,6 +68,7 @@ pg < tests/pg/w066-assortment.sql
 pg < tests/pg/w066-shop2.sql
 pg < tests/pg/w066-measures.sql
 pg < tests/pg/w066-checkout-cancel.sql
+pg < tests/pg/w066-first-entry.sql
 pg < tests/pg/w066-ad-places.sql
 pg < tests/pg/w066-ad-completion.sql
 pg <<'SQL'

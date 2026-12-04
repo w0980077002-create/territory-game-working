@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {acquisitionSource} from '../src/core/analyticsBus';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +12,9 @@ test('client analytics sends bounded batches with relative times and retries aft
  await a.flush();
  assert.equal(sent.length,1);
  assert.equal(sent[0].length,ANALYTICS_BATCH);
- assert.deepEqual(sent[0][0],{kind:'battle',session:a.session,ago:5,mode:'campaign',win:true,seconds:12,stage:1});
+ const {id,...first}=sent[0][0] as {id:string};
+ assert.match(id,/^[0-9a-f-]{36}$/);
+ assert.deepEqual(first,{kind:'battle',session:a.session,ago:5,mode:'campaign',win:true,seconds:12,stage:1});
  fail=true;await a.flush();
  assert.equal(a.queue.length,5,'failed batch stays queued');
  fail=false;await a.flush();
@@ -34,4 +37,62 @@ test('acquisition source keeps channel tags and hides inviters', () => {
  assert.equal(acquisitionSource('src_Bad-Tag'),'direct');
  assert.equal(acquisitionSource('src_'+'x'.repeat(21)),'direct');
  assert.equal(acquisitionSource(null),'direct');
+});
+
+// #81 C2: the first entry and every other fact survive a lost send and an app restart, and a resend is recognisable.
+const memoryStore=()=>{let raw='[]';return {load:()=>JSON.parse(raw),save:(q:object[])=>{raw=JSON.stringify(q)},get raw(){return raw}}};
+
+test('lost first send: the entry queued on the first launch goes out on the next launch with its own session and id',async()=>{
+ let now=5_000_000;const store=memoryStore();const sent:Record<string,unknown>[][]=[];
+ // First launch: the entry is queued, then the page is gone before any send (no hide event, no timer).
+ const first=createAnalytics(async()=>{throw new Error('never sent')},()=>now,store);
+ first.add('enter',{version:'1.0',stage:1,source:'direct'});
+ assert.equal(JSON.parse(store.raw).length,1,'the queue is kept outside the page');
+ // Second launch 90 s later: its own entry and the first battle.
+ now+=90_000;
+ const second=createAnalytics(async events=>{sent.push(events as Record<string,unknown>[])},()=>now,store);
+ second.add('enter',{version:'1.0',stage:1,source:'direct'});
+ second.add('battle',{mode:'campaign',win:true,seconds:14,stage:1});
+ await second.flush();
+ const [lost,again,battle]=sent[0];
+ assert.deepEqual([lost.kind,again.kind,battle.kind],['enter','enter','battle']);
+ assert.equal(lost.session,first.session,'the first launch keeps its session');
+ assert.equal(again.session,second.session);assert.notEqual(first.session,second.session);
+ assert.equal(lost.ago,90,'placed when it happened');
+ assert.ok(!('first' in lost)&&!('first' in again),'the client no longer claims a first entry; the server decides');
+ assert.equal(new Set(sent[0].map(e=>e.id)).size,3);
+ assert.equal(JSON.parse(store.raw).length,0);
+});
+
+test('a resend after a lost answer and after a restart carries the same ids, so the server stores each event once',async()=>{
+ let now=7_000_000;const store=memoryStore();const seen:string[][]=[];
+ // The server stored the batch but the answer was lost.
+ const a=createAnalytics(async events=>{seen.push((events as {id:string}[]).map(e=>e.id));throw new Error('timeout')},()=>now,store);
+ a.add('enter',{version:'1.0',stage:1,source:'direct'});a.add('battle',{mode:'campaign',win:true,seconds:9,stage:1});
+ await a.flush();
+ now+=61_000;await a.flush();
+ assert.deepEqual(seen[1],seen[0],'retry in the same launch: same ids');
+ // The app restarts before the retry succeeds.
+ const b=createAnalytics(async events=>{seen.push((events as {id:string}[]).map(e=>e.id))},()=>now,store);
+ await b.flush();
+ assert.deepEqual(seen[2],seen[0],'retry after a restart: same ids');
+ assert.equal(b.queue.length,0);
+});
+
+test('a second launch adds a new entry in a new session; old, foreign or broken queue entries are dropped',async()=>{
+ const now=9_000_000_000;const sent:Record<string,unknown>[][]=[];
+ const store={load:()=>[
+   {id:'0f8e5a2c-1111-4222-8333-444455556666',session:'0f8e5a2c-1111-4222-8333-444455556667',kind:'enter',at:now-8*24*3600_000,data:{stage:1}},
+   {id:'x',session:'y',kind:'enter',at:now,data:{}},null,'junk'],save(){throw new Error('quota')}};
+ const a=createAnalytics(async events=>{sent.push(events as Record<string,unknown>[])},()=>now,store);
+ assert.equal(a.queue.length,0,'a week-old entry would be misplaced by the server, so it is not sent');
+ a.add('enter',{version:'1.0',stage:3,source:'direct'});
+ await a.flush();
+ assert.equal(sent[0].length,1,'storage errors do not stop sending');
+});
+
+test('the start-up entry no longer depends on a local first-entry flag', () => {
+ const src=readFileSync('src/community/analytics.ts','utf8');
+ assert.doesNotMatch(src,/analytics-entered/);
+ assert.match(src,/track\('enter',\{version,stage:p\.stage,source:acquisitionSource\(startParam\)\}\)/);
 });

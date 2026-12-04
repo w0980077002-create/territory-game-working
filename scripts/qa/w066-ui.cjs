@@ -190,7 +190,8 @@ const rewards={
      if(action==='admin_analytics')data={days:body.days??14,newPlayers:4,activePlayers:9,funnel:{m5:3,m15:2,m30:1},
       d1:{eligible:4,returned:2},d7:{eligible:2,returned:1},battles:{campaign:{count:40,wins:31}},
       purchases:[{sku:'horn',currency:'gems',count:3,total:300}],errors:[{code:'typeerror',count:2,players:1,example:'x is undefined'}],
-      ads:{started:5,confirmed:4,players:2},scope:body.scope??'real'};
+      ads:{started:5,confirmed:4,players:2},scope:body.scope??'real',
+      accounts:{coverageFrom:'2026-11-28T06:08:45Z',created:5,entered:4,firstEntry:4},d1Calendar:{eligible:4,returned:2},return24h:{eligible:5,returned:1}};
      if(action==='admin_players')data=[{id:'11111111-1111-4111-8111-111111111111',telegram:'92002',name:'Бьорн',created:'2026-11-28T10:00:00Z',
       last_seen:new Date().toISOString(),stage:41,paid_gems:0,test:false,sanctions:0,paying:false}];
      if(action==='admin_find_player')data={id:'11111111-1111-4111-8111-111111111111',name:'Бьорн',paidGems:0,orders:[],sanctions:[]};
@@ -363,7 +364,10 @@ const rewards={
     if(process.env.QA_SHOTS&&width===390)await page.screenshot({path:process.env.QA_SHOTS+'/admin-main.png'});
     await admin.getByRole('button',{name:/Аналитика/}).click();
     await admin.getByText('Первая сессия ≥5 мин · 3 из 4 · 75 %').waitFor();
-    await admin.getByText('Вернулись на 1-й день · 2 из 4 · 50 %').waitFor();
+    // #81 C2: calendar D1 (UTC) and a return within 24 hours are separate measures over new accounts.
+    await admin.getByText('Новых аккаунтов · 5 · со входом 4 · первый вход подтверждён 4 · учёт с 2026-11-28').waitFor();
+    await admin.getByText('D1 календарный (UTC) · 2 из 4 · 50 %').waitFor();
+    await admin.getByText('Повторный вход за 24 ч · 1 из 5 · 20 %').waitFor();
     await admin.getByText('typeerror · 2 раз · игроков 1 · x is undefined').waitFor();
     await admin.getByText('Начато просмотров · 5 · подтверждено сетью · 4 · игроков · 2').waitFor();
     if(process.env.QA_SHOTS&&width===390)await page.screenshot({path:process.env.QA_SHOTS+'/admin-stats.png'});
