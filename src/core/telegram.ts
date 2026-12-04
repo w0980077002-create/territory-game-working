@@ -9,6 +9,25 @@ export function telegramAccountId(){
   return Number.isSafeInteger(id)&&id>0?String(id):undefined;
  }catch{return undefined}
 }
+/**
+ * The player's Telegram first name for the HUD, as TERRITORY shows it: control and invisible format characters removed
+ * (the zero-width joiner stays, so combined emoji keep their shape), spaces collapsed, at most 32 visible characters.
+ * Undefined outside Telegram or without a name. Read on the device only; nothing is sent anywhere.
+ */
+export function telegramFirstName(raw?:string){
+ let name=raw;
+ if(name===undefined){
+  const t=tg();
+  if(!t?.initData)return undefined;
+  try{name=JSON.parse(new URLSearchParams(t.initData).get('user')??'null')?.first_name}catch{return undefined}
+ }
+ if(typeof name!=='string')return undefined;
+ const clean=name.replace(/(?!\u200d)[\p{Cc}\p{Cf}]/gu,'').replace(/\s+/gu,' ').trim();
+ if(!clean)return undefined;
+ const Segmenter=(Intl as unknown as {Segmenter?:new(l?:string,o?:{granularity:'grapheme'})=>{segment(s:string):Iterable<{segment:string}>}}).Segmenter;
+ const marks=Segmenter?Array.from(new Segmenter(undefined,{granularity:'grapheme'}).segment(clean),s=>s.segment):Array.from(clean);
+ return marks.slice(0,32).join('').trim()||undefined;
+}
 export function setupTelegram(){const t=tg();t?.ready();if(t?.isVersionAtLeast?.('7.7'))t.disableVerticalSwipes?.();if(t?.isVersionAtLeast?.('6.2'))t.enableClosingConfirmation?.();}
 export function haptic(success=false){const t=tg();if(t?.isVersionAtLeast?.('6.1'))try{if(success)t.HapticFeedback?.notificationOccurred('success');else t.HapticFeedback?.selectionChanged()}catch{ /* unsupported client */ }}
 let cloudBank=0;
