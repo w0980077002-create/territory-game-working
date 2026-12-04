@@ -55,6 +55,9 @@ begin
   update vvr.analytics_events set at=(select created_at from vvr.players where id=b)-interval '2 seconds' where player_id=b;
   insert into vvr.analytics_events(player_id,session_id,kind,at,data)
    values(b,gen_random_uuid(),'enter',(select created_at from vvr.players where id=b)+interval '1 day','{"first":false}');
+  -- Isolate the cohort from players other test files left behind: theirs predate the window, their entries start now.
+  update vvr.players set created_at=clock_timestamp()-interval '400 days' where id not in (owner_id,a,b,c,d);
+  update vvr.analytics_events set at=clock_timestamp() where kind='enter' and player_id not in (owner_id,a,b,c,d);
   r:=public.vvr_analytics_report_scoped(owner_id,14,'real');
   -- c had no events at all: counted as an account, not given any entry.
   assert r->'accounts'->>'created'='4' and r->'accounts'->>'entered'='3', r::text;
