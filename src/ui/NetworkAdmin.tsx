@@ -75,7 +75,10 @@ type Report={days:number;newPlayers:number;activePlayers:number;funnel:{m5:numbe
  d1:{eligible:number;returned:number};d7:{eligible:number;returned:number};
  battles:Record<string,{count:number;wins:number}>;purchases:{sku:string;currency:string;count:number;total:number}[];
  errors:{code:string;count:number;players:number;example?:string}[];ads?:{started:number;confirmed:number;players:number};
- sources?:{source:string;players:number;m5:number;d1Eligible:number;d1:number}[]};
+ sources?:{source:string;players:number;m5:number;d1Eligible:number;d1:number}[];
+ // New accounts from the server's own records (#81 C2): calendar D1 by UTC days and a return within 24 hours.
+ accounts?:{coverageFrom:string|null;created:number;entered:number;firstEntry:number};
+ d1Calendar?:{eligible:number;returned:number};return24h?:{eligible:number;returned:number}};
 const share=(part:number,whole:number)=>whole?`${part} из ${whole} · ${Math.round(part/whole*100)} %`:'нет данных';
 
 /** Launch metrics from W066: first-session funnel, D1/D7, battles, purchases and client errors. */
@@ -287,7 +290,9 @@ function AdminAnalytics(){
     <p>Первая сессия ≥5 мин · {share(report.funnel.m5,report.newPlayers)}</p>
     <p>≥15 мин · {share(report.funnel.m15,report.newPlayers)}</p>
     <p>≥30 мин · {share(report.funnel.m30,report.newPlayers)}</p>
-    <p>Вернулись на 1-й день · {share(report.d1.returned,report.d1.eligible)}</p>
+    {report.accounts&&<p>Новых аккаунтов · {report.accounts.created} · со входом {report.accounts.entered} · первый вход подтверждён {report.accounts.firstEntry}{report.accounts.coverageFrom?` · учёт с ${report.accounts.coverageFrom.slice(0,10)}`:''}</p>}
+    {report.d1Calendar&&<p>D1 календарный (UTC) · {share(report.d1Calendar.returned,report.d1Calendar.eligible)}</p>}
+    {report.return24h&&<p>Повторный вход за 24 ч · {share(report.return24h.returned,report.return24h.eligible)}</p>}
     <p>Вернулись на 7-й день · {share(report.d7.returned,report.d7.eligible)}</p>
     <h3>Откуда пришли</h3>
     {report.sources?.length?report.sources.map(x=><p key={x.source}>{x.source==='direct'?'напрямую':x.source==='referral'?'приглашение Братства':x.source} · {x.players} · ≥5 мин {share(x.m5,x.players)} · 1-й день {share(x.d1,x.d1Eligible)}</p>):<p>Новых игроков пока нет.</p>}
@@ -570,7 +575,8 @@ function AdminMain({status,confirm,onStatus,go}:{status:Status;confirm:Confirm;o
   <Panel title="За 7 дней" right={<button type="button" className="adm-btn" onClick={()=>go('stats')}>Подробно</button>}>
    <div className="adm-grid">
     <Stat label="Активных" value={week?.activePlayers??'…'}/><Stat label="Новых" value={week?.newPlayers??'…'}/>
-    <Stat label="Вернулись на 1-й день" value={week?share(week.d1.returned,week.d1.eligible):'…'}/><Stat label="Покупок" value={purchases(week)}/>
+    <Stat label="D1 календарный (UTC)" value={week?.d1Calendar?share(week.d1Calendar.returned,week.d1Calendar.eligible):'…'}/>
+    <Stat label="Повторный вход за 24 ч" value={week?.return24h?share(week.return24h.returned,week.return24h.eligible):'…'}/><Stat label="Покупок" value={purchases(week)}/>
    </div>
   </Panel>
   <Panel title="Быстрые действия">
