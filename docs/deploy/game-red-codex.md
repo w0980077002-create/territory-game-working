@@ -21,9 +21,13 @@ _06.12.2026 · PR #190 · проект Supabase W066 `cemifozgxyhnbknsexzt`._
 
 ## 1. Слияние
 
+**Слияние PR #190 = production-деплой.** `codex-pages.yml` запускается на push в `codex-build` при изменениях в `src/**` и публикует Pages. Поэтому сливать PR можно только после шагов 3 и 4 (миграция и функция уже в production) и с разрешения владельца на выпуск. Ветка `codex-build` на 06.12 ушла вперёд (PR #191), но конфликтов с PR #190 нет: `mergeable_state=clean`.
+
 1. Дождаться зелёных проверок на последнем коммите PR #190: `validate`, `sql`, `windows`, `arena`.
 2. Слить PR #190 в `codex-build` **только через squash**. В истории ветки PR есть коммит с роликами (около 43 МБ). Squash оставляет его вне `codex-build`.
 3. Ролики закреплены в отдельной ветке `promo-videos-2026-12`. Эту ветку не удалять и не сливать.
+
+Итоговый порядок: **3 → 4 → проверка → 1 (squash) → 8 → 7**.
 
 ## 2. Порядок относительно Pages
 
@@ -103,13 +107,42 @@ update vvr.game_red_accounts set levels='{3,2}', updated_at=now() where player_i
 
 Без решения владельца ничего не менять.
 
-## 7. Обнуление (только по отдельному подтверждению владельца)
+## 7. Обнуление
+
+**Решение владельца от 06.12.2026:** полный сброс тестовых красных алмазов и драккаров перед коммерческим запуском утверждён, **если нет оплаченных активов**. Выполняет Codex после выпуска и до коммерческого запуска. Claude обнуление не выполняет.
+
+Финансовая модель, утверждённая владельцем:
+- 1 обеспеченный красный алмаз = 1 USDT;
+- добыча дробная, шаг 0,0001 (`vvr.red_wallets` хранит единицы по 0,0001 USDT);
+- тестовые (игровые) красные в USDT не конвертируются никогда.
+
+Условие «нет оплаченных активов» проверяется до preview. Все запросы должны вернуть 0, иначе остановиться и сообщить владельцу:
+
+```sql
+select (select count(*) from vvr.red_deposits)
+     + (select count(*) from vvr.red_withdrawals)
+     + (select count(*) from vvr.red_awards)
+     + (select count(*) from vvr.red_spends)
+     + (select count(*) from vvr.red_wallets where available>0 or held>0) as paid_red_assets;
+select count(*) from vvr.finance_ledger where kind in ('crypto_income','player_payout','prize_fund','referral_reward') or unit in ('TON','USDT');  -- 0: нет криптодоходов и выплат
+```
+
+Сброс драккаров. Функции обнуления сбрасывают баланс и запас на кораблях, но не уровни. Уровни возвращаются к стартовому `{1}` отдельным шагом, с копией:
+
+```sql
+create table if not exists vvr.red_reset_levels_backup as
+ select '<run>'::uuid as run_id, player_id, levels, statement_timestamp() as at from vvr.game_red_accounts where levels<>'{1}';
+update vvr.game_red_accounts set levels='{1}', revision=revision+1, updated_at=now() where levels<>'{1}';
+-- откат: update vvr.game_red_accounts a set levels=b.levels from vvr.red_reset_levels_backup b where b.player_id=a.player_id and b.run_id='<run>';
+```
+
+Локальные драккары и красные на устройствах в сборке с сервером ничего не добывают и не тратятся. При открытии Верфи устройство переносит локальные красные в резервную копию сохранения. Отдельный сброс сохранений не нужен и запрещён.
 
 Сценарий и проверочные запросы: `scripts/ops/red-reset.sql`.
 
 1. `select vvr.red_reset_preview('<заметка>');` создаёт запуск и показывает итог. Балансы не меняются.
-2. Отправить владельцу итог preview и номер запуска. Ждать явного подтверждения.
-3. После подтверждения: `select vvr.red_reset_apply('<run>','RESET <run>');`.
+2. Записать итог preview и номер запуска в Issue #81. Если `backedAvailable>0` или есть удержания, остановиться: это оплаченные активы.
+3. Применить: `select vvr.red_reset_apply('<run>','RESET <run>');`, затем сбросить уровни (см. выше).
 4. Если владелец передумал до применения: `select vvr.red_reset_cancel('<run>');`.
 5. Откат после применения: `select vvr.red_reset_restore('<run>','RESTORE <run>');`.
 
@@ -126,7 +159,8 @@ update vvr.game_red_accounts set levels='{3,2}', updated_at=now() where player_i
 ## 9. Запрещено
 
 - Включать `red_rewards`, обеспеченные красные, конвертацию, выводы и выплаты.
-- Выполнять `red_reset_apply` без подтверждения владельца.
+- Выполнять `red_reset_apply` при наличии оплаченных активов или до выпуска клиента.
+- Включать `shipyard_red` без отдельного разрешения владельца.
 - Удалять или менять сохранения, платежи и запись `vvr_admin_mail`.
 - Изменять TERRITORY.
 - Сливать PR не через squash. Удалять ветку `promo-videos-2026-12`.
