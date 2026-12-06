@@ -3,6 +3,7 @@ import type {Player} from '../core/types';
 import {useGame} from '../core/store';
 import {actualReward, dailyCalendar, dailyGift, SEASON_STEPS, seasonGoals, seasonTierReward, seasonReceivedHorn} from '../saga/events';
 import {Icon} from './Icon';
+import {useUtcDay} from './useUtcDay';
 import {RewardArt, rewardParts} from './RewardArt';
 import './eventRewards.css';
 
@@ -12,11 +13,13 @@ const dayLabel = (day: string) => day.slice(8) + '.' + day.slice(5,7);
 export function DailyRewards({p}: {p: Player}) {
   const claim = useGame(state => state.claim);
   const open = useGame(state => state.open);
-  const calendar = dailyCalendar(p);
+  const day = useUtcDay();
+  const start = Date.parse(day);
+  const calendar = dailyCalendar(p,start);
   const today = calendar.find(gift => gift.current)!;
-  const [day, selectDay] = useState(today.day);
-  const selected = calendar.find(gift => gift.day === day) ?? today;
-  const next = dailyGift(Date.parse(today.day) + 86_400_000);
+  const [selection, selectDay] = useState({day, selected:day});
+  const selected = (selection.day === day && calendar.find(gift => gift.day === selection.selected)) || today;
+  const next = dailyGift(start + 86_400_000);
   const base = selected.claimed ? {...selected.base,horn:selected.receivedHorn} : selected.current ? actualReward(p,selected.base) : selected.base;
   return <section className="reward-window daily-window">
     <div className="reward-hero daily-hero">
@@ -28,7 +31,7 @@ export function DailyRewards({p}: {p: Player}) {
         const status = gift.claimed ? 'Получено' : gift.current ? 'Сегодня' : gift.day > today.day ? 'Скоро' : 'Нет отметки';
         return <button key={gift.day} className={'calendar-day ' + (gift.claimed ? 'received' : gift.current ? 'ready' : '')}
           aria-pressed={gift.day === selected.day} aria-label={weekdays[index] + ' ' + dayLabel(gift.day) + ' · ' + status}
-          onClick={() => selectDay(gift.day)}>
+          onClick={() => selectDay({day, selected:gift.day})}>
           <strong>{weekdays[index]}</strong><Icon name={bonus?.icon ?? 'gift'}/>
           <span>{bonus ? '×' + bonus.count : '—'}</span><small>{gift.claimed ? '✓' : gift.current ? 'Сегодня' : dayLabel(gift.day)}</small>
         </button>;
@@ -45,7 +48,7 @@ export function DailyRewards({p}: {p: Player}) {
       </div>
       {selected.current && !selected.claimed && !base.horn && <p>Рог заполнен. Остальные ресурсы можно забрать.</p>}
       {selected.current && <button className="action claim-reward" disabled={selected.claimed}
-        onClick={() => claim('daily')}>{selected.claimed ? 'Сегодня уже получено' : 'Забрать подарок'}</button>}
+        onClick={() => claim('daily', start)}>{selected.claimed ? 'Сегодня уже получено' : 'Забрать подарок'}</button>}
       {selected.day < today.day && !selected.claimed && <p>Для этой даты в сохранении нет отметки.</p>}
       {selected.day > today.day && <p>Будет доступен с 00:00 UTC в этот день.</p>}
     </article>

@@ -35,6 +35,8 @@ const dailyReceipts = (p: Player) => {
   return Array.isArray(days) ? days.filter(day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)) : [];
 };
 
+export const dailyGiftReceived = (p: Player, day: string) => p.daily === day || dailyReceipts(p).includes(day);
+
 export function dailyCalendar(p: Player, now = Date.now()) {
   const today = dayOf(now);
   const monday = Math.floor(now / DAY_MS) * DAY_MS - ((new Date(now).getUTCDay() + 6) % DAYS_PER_WEEK) * DAY_MS;

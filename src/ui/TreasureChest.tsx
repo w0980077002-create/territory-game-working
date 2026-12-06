@@ -6,6 +6,7 @@ import {combineRewards,type Reward} from '../saga/rewards';
 import {giftReward} from '../saga/gift';
 import {art} from '../data/catalog';
 import {Icon} from './Icon';
+import {useUtcDay} from './useUtcDay';
 import {rewardParts} from './RewardArt';
 import {bundleArt,bundleFmt,bundleItems,bundleStatus,useBundleShop,type BundleItem,type BundleOffer} from './ShopBundles';
 import {openShopOn} from './TreasureShop';
@@ -68,7 +69,8 @@ function pick(offers:Map<string,BundleOffer>,used:Set<string>,list:string[]){
 
 function GiftCard(){
  const p=useGame(s=>s.p),claim=useGame(s=>s.claim);
- const today=dailyCalendar(p).find(d=>d.current)!;
+ const start=Date.parse(useUtcDay());
+ const today=dailyCalendar(p,start).find(d=>d.current)!;
  const reward=combineRewards([today.claimed?today.base:actualReward(p,today.base),today.extra]);
  return <section className="chest-gift" aria-label="Подарок дня">
   <img className="chest-gift-art" src={art('shop/gift-set')} alt="" draggable={false}/>
@@ -77,7 +79,7 @@ function GiftCard(){
    <Parts reward={reward} n={4}/>
    {today.claimed
     ?<span className="chest-gift-done" role="status">✓ Получено</span>
-    :<button type="button" className="chest-claim" onClick={()=>claim('daily')}><Icon name="gift"/>Забрать</button>}
+    :<button type="button" className="chest-claim" onClick={()=>claim('daily',start)}><Icon name="gift"/>Забрать</button>}
   </div>
  </section>;
 }
