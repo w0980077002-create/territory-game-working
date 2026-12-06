@@ -1,0 +1,126 @@
+// Shipyard game reds against a mocked W066 route (the server rules are covered by tests/pg/w066-game-red.sql):
+// server balance and claim, seal trade with a lost answer retried under the same operation (seals once),
+// insufficient balance, the closed feature showing the local block, the owner's reset mirrored on the save,
+// RU and EN at 320/360/390/430 px without horizontal overflow. Run against `vite preview` (BASE_URL)
+// built with VITE_VVR_COMMUNITY_URL=http://127.0.0.1:18792/functions/v1/vvr-community.
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const site=process.env.BASE_URL||'http://127.0.0.1:18791/';
+const endpoint='http://127.0.0.1:18792/functions/v1/vvr-community';
+const shots=process.env.QA_SHOTS;
+const run='11111111-2222-4333-8444-555555555555';
+const rules={perLevelHour:1,maxStoredHours:12,sealPrice:20,maxSeals:50,maxShips:3,maxLevel:5};
+
+function server({enabled=true,reset={applied:[],restored:[]}}={}){
+ const s={balance:65,levels:[3,2],stored:7.4,journal:new Map(),calls:[],dropNextSeal:false};
+ const reply=extra=>({status:'ok',balance:s.balance,levels:s.levels,stored:s.stored,rate:5,serverNow:new Date().toISOString(),rules,reset,...extra});
+ return {s,handle(body){
+  s.calls.push(body);
+  if(!enabled)return {status:'disabled',reset};
+  if(body.kind==='state')return reply();
+  const old=s.journal.get(body.operationId);
+  if(old)return reply({operation:{...old,repeated:true}});
+  if(body.kind==='claim'){
+   const whole=Math.floor(s.stored);if(whole<=0)return reply({result:'nothing'});
+   s.balance+=whole;s.stored-=whole;
+   const op={id:body.operationId,kind:'claim',delta:whole,detail:{produced:whole}};s.journal.set(body.operationId,op);
+   return reply({result:'ok',operation:{...op,repeated:false}});
+  }
+  const cost=body.count*20;if(s.balance<cost)return reply({result:'insufficient'});
+  s.balance-=cost;
+  const op={id:body.operationId,kind:'seal',delta:-cost,detail:{seals:body.count}};s.journal.set(body.operationId,op);
+  return reply({result:'ok',operation:{...op,repeated:false}});
+ }};
+}
+
+async function open(browser,{width,height,lang,mock,red=0}){
+ const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
+ await context.route('https://telegram.org/**',route=>route.abort());
+ await context.route(endpoint+'**',async route=>{
+  const req=route.request();
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'}});
+  const {action,body}=JSON.parse(req.postData()||'{}');
+  const headers={'access-control-allow-origin':'*','content-type':'application/json'};
+  if(action==='login')return route.fulfill({status:200,headers,body:JSON.stringify({token:'qa'})});
+  if(action!=='game_red')return route.fulfill({status:503,headers,body:'{"error":"unavailable"}'});
+  const answer=mock.handle(body);
+  if(body.kind==='seal'&&mock.s.dropNextSeal){mock.s.dropNextSeal=false;return route.abort('connectionreset');}
+  return route.fulfill({status:200,headers,body:JSON.stringify(answer)});
+ });
+ await context.addInitScript(({lang,red})=>{
+  window.Telegram={WebApp:{initData:'user='+encodeURIComponent(JSON.stringify({id:92090,first_name:'QA'})),ready(){},expand(){}}};
+  localStorage.setItem('vvr-lang',lang);
+  sessionStorage.setItem('vvr-red-qa',String(red));
+ },{lang,red});
+ const page=await context.newPage();
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(site+'?hero=redqa-'+width+lang);
+ await page.waitForFunction(()=>window.__lootborn?.useGame);
+ await page.evaluate(red=>window.__lootborn.useGame.getState().mutate(p=>{p.redDiamonds=red}),red);
+ await page.evaluate(()=>window.__lootborn.useGame.getState().open('shipyard'));
+ return {context,page,errors};
+}
+
+const seals=page=>page.evaluate(()=>window.__lootborn.useGame.getState().p.saga?.n['res:seal']??0);
+const card=page=>page.locator('section[aria-label="Драккары старого флота"], section[aria-label="Old fleet drakkars"]').first();
+async function fits(page,label){
+ const r=await page.evaluate(()=>{
+  const box=document.querySelector('.naval-card')?.getBoundingClientRect();
+  const wide=[...document.querySelectorAll('.naval-card *')].filter(n=>n.getBoundingClientRect().right>innerWidth+1).map(n=>n.className||n.tagName);
+  return {scroll:document.documentElement.scrollWidth-innerWidth,left:box?.left,right:box?.right,width:innerWidth,wide};
+ });
+ assert.ok(r.scroll<=0,label+' horizontal scroll '+JSON.stringify(r));
+ assert.ok(r.left>=0&&r.right<=r.width+1,label+' card inside '+JSON.stringify(r));
+ assert.deepEqual(r.wide,[],label+' overflow');
+}
+
+(async()=>{
+ const browser=await chromium.launch({args:['--no-sandbox'],executablePath:process.env.CHROMIUM_PATH||chromium.executablePath()});
+ try{
+  for(const lang of ['ru','en'])for(const [width,height] of [[320,568],[360,780],[390,844],[430,932]]){
+   const label=lang+' '+width;
+   // Server mode: balance, claim, trade with a lost answer, insufficient balance.
+   const mock=server();
+   const {context,page,errors}=await open(browser,{width,height,lang,mock,red:340});
+   const text=lang==='ru'?{bal:/65 красных алмазов/,claim:/Забрать 7 красных алмазов/,trade:/^Обменять · 20 красных$/,all:/Обменять все/,lost:/Нет связи/,got:/Получено печатей призыва: 1/}
+    :{bal:/65 red diamonds/,claim:/Claim 7 red diamonds/,trade:/^Trade · 20 red$/,all:/Trade all/,lost:/No connection/,got:/Summon seals received: 1/};
+   await card(page).getByText(text.bal).waitFor();
+   assert.equal(mock.s.calls[0].kind,'state');
+   assert.deepEqual(mock.s.calls[0].legacyLevels,[1]);
+   assert.equal(mock.s.calls[0].legacyBalance,340,'the device reports its local balance once as evidence');
+   await fits(page,label);
+   if(shots)await page.screenshot({path:`${shots}/server-${label.replace(' ','-')}.png`});
+   await card(page).getByRole('button',{name:text.claim}).tap();
+   await card(page).getByText(lang==='ru'?/72 красных алмазов/:/72 red diamonds/).waitFor();
+   const before=await seals(page);
+   mock.s.dropNextSeal=true;
+   await card(page).getByRole('button',{name:text.trade}).tap();
+   await card(page).getByText(text.lost).waitFor();
+   assert.equal(await seals(page),before,'no seal without a confirmed answer');
+   await card(page).getByRole('button',{name:text.trade}).tap();
+   await card(page).getByText(text.got).waitFor();
+   const sealCalls=mock.s.calls.filter(c=>c.kind==='seal');
+   assert.equal(sealCalls.length,2);assert.equal(sealCalls[0].operationId,sealCalls[1].operationId,'retry keeps the operation id');
+   assert.equal(await seals(page),before+1,'one seal for one operation');
+   assert.equal(mock.s.balance,52);
+   await card(page).getByRole('button',{name:text.all}).tap();
+   await card(page).getByText(lang==='ru'?/12 красных алмазов/:/12 red diamonds/).waitFor();
+   assert.equal(await seals(page),before+3);
+   assert.equal(await card(page).getByRole('button',{name:text.trade}).count(),0,'trade disabled text when short');
+   assert.equal(await page.evaluate(()=>window.__lootborn.useGame.getState().p.redDiamonds),340,'server trades never touch the local balance');
+   await fits(page,label+' after trade');
+   assert.deepEqual(errors,[]);await context.close();
+
+   // Closed feature: the previous local block stays; the owner's reset is mirrored on the save.
+   const closed=server({enabled:false,reset:{applied:[run],restored:[]}});
+   const local=await open(browser,{width,height,lang,mock:closed,red:340});
+   await local.page.waitForFunction(()=>window.__lootborn.useGame.getState().p.redResets?.applied?.length===1);
+   const p=await local.page.evaluate(()=>window.__lootborn.useGame.getState().p);
+   assert.equal(p.redDiamonds,0);assert.equal(p.redResets.backup[run].red,340);
+   await card(local.page).getByText(lang==='ru'?/^0 красных алмазов$/:/^0 red diamonds$/).waitFor();
+   await fits(local.page,label+' local');
+   assert.deepEqual(local.errors,[]);await local.context.close();
+  }
+  console.log('Shipyard reds: server claim and trade, lost answer once, closed feature and reset at 320–430 px, RU and EN');
+ }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});
