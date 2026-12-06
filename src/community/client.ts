@@ -148,6 +148,7 @@ export type PremiumWallet={status:'ok';balance:number;offers:PremiumOffer[];purc
 export type PremiumPurchase={status:'ok';balance:number;receipt:PremiumOffer&{operationId:string}}|
  {status:'insufficient'|'unavailable'|'refunded';balance:number};
 
+export const requestGameRed=<T>(body:object)=>community<T>('game_red',body,AbortSignal.timeout?.(7500));
 export const readPremiumWallet=()=>community<PremiumWallet>('premium_wallet',{},AbortSignal.timeout?.(7500));
 export const buyPremiumOffer=(sku:string,operationId:string)=>
  community<PremiumPurchase>('premium_wallet',{sku,operationId},AbortSignal.timeout?.(7500));

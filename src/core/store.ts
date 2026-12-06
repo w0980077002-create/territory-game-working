@@ -198,6 +198,9 @@ function lootNotice(p:Player,item:Item,disposition:ReturnType<typeof placeLoot>,
 }
 
 export const initialBattle:BattleView={hp:1,maxHp:1,enemyHp:1,enemyMax:1,phase:'walk',boss:false,timer:30,cooldowns:[0,0,0],enemyName:'',mode:'campaign',running:false,bossPhase:1,ability:''};
+/** Set by builds with the W066 server: drakkar reds then live only on the server account, local ones stay unspendable. */
+let serverReds=false;
+export const markServerReds=()=>{serverReds=true};
 interface Store {p:Player;panel:string|null;selected:string|null;back:string|null;leaveItem:()=>void;equipBest:()=>number;toast:string;toastReward?:Reward;toastId:number;dismissNotice:(expectedId:number)=>void;auto:boolean;speed:number;stopOnDeath:boolean;continueOnVictory:boolean;autoSalvageWeaker:boolean;battle:BattleView;storageError:boolean;recoveryRequired:boolean;open:(s:string|null)=>void;notice:(s:string,reward?:Reward)=>void;select:(id:string|null)=>void;mutate:(fn:(p:Player)=>unknown,exclusive?:boolean)=>boolean;persist:()=>boolean;hornLoot:()=>void;equip:(id:string)=>void;salvage:(id:string,confirmed?:boolean)=>void;bulkSalvage:(ids:readonly string[],quote?:string)=>number;claimStored:(ids?:string[])=>number;keepReward:()=>void;configure:(settings:{auto?:boolean;speed?:1|2;stopOnDeath?:boolean;continueOnVictory?:boolean;autoSalvageWeaker?:boolean})=>void;importSave:(p:Player)=>boolean;upgrade:(slot:Slot,expected?:{id:string;upgrade:number})=>void;train:(type:string,index?:number)=>boolean;claim:(id:string,expected?:number)=>void;claimHonor:(expectedRank:number)=>boolean;mailAction:(action:MailAction)=>boolean;buy:(id:string,quote?:string,equipmentSlot?:Slot)=>boolean;shipAction:(action:'claim'|'buy'|'upgrade'|'trade',id?:string)=>void;win:(mode:string,encounterId?:string,snapshot?:EncounterSnapshot,tally?:Record<string,number>,onHammerPaid?:(gold:number)=>void)=>boolean;unequip:(slot:Slot)=>void;setClass:(c:HeroClass)=>void}
 // A message produced in the same synchronous operation may follow its automatic redirect.
 // The flag expires before the next user interaction; it is never part of a player save.
@@ -505,6 +508,9 @@ export const useGame=create<Store>((set,get)=>{
   haptic(true);g.notice('Получено · '+stageLabel(mission+1),chapterRewardFor(mission));return;
  }else if(id==='wings'){if(p.claimed.includes(id))return;if(p.equipment.wings&&p.inventory.length>=balance.loot_test_settings.starter_inventory_capacity){g.notice('Освободите место для прежних крыльев');return}ok=g.mutate(p=>{p.claimed.push(id);if(p.equipment.wings)p.inventory.push(p.equipment.wings);p.equipment.wings=makeItem('wings',1,3)})}else if(id==='mine'){const mine=previewMine(p.mineAt,now);if(mine.waitMs>0){g.notice(`Шахтёры работают · сбор через ${Math.ceil(mine.waitMs/60000)} мин`);return}ok=g.mutate(p=>{p.gold+=mine.gold;p.chaosite+=mine.chaosite;p.mineAt=now})}else return;if(!ok){unsaved(get());return}haptic(true);g.notice('Награда получена!')},
  shipAction:(action,id)=>{const g=get(),now=Date.now(),p=g.p,s=p.shipyard??starterShipyard(now);
+  // With a W066 server the reds live only there: the device balance can be neither collected nor spent,
+  // so an edited save, an old copy or a second device cannot bypass the server account or its reset.
+  if(serverReds&&(action==='claim'||action==='trade')){g.notice('Красные алмазы учитываются на сервере · откройте Верфь в Telegram');return}
   if(action==='claim'){
    const n=shipClaimable(s,now);if(n<=0){g.notice('Корабли продолжают добычу');return}
    if((p.redDiamonds??0)+n>1_000_000_000){g.notice('Достигнут лимит алмазов');return}

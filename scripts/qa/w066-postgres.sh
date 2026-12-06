@@ -136,6 +136,44 @@ pg < tests/pg/w066-brotherhood-solo.sql
 pg < tests/pg/w066-referrals.sql
 pg < tests/pg/w066-backed-red.sql
 pg < tests/pg/w066-red-economy.sql
+pg < tests/pg/w066-game-red.sql
+# Game red diamonds: two devices trade the same 20 reds at once (one seal), and two claims race (one credit).
+pg <<'SQL'
+select vvr.resolve_player('86410','Red race') as player \gset
+insert into vvr.test_players(player_id,marked_by) values(:'player','qa');
+select public.vvr_game_red(:'player','state');
+update vvr.game_red_accounts set levels='{5}',stored=0,last_at=statement_timestamp()-interval '4 hours' where player_id=:'player';
+select public.vvr_game_red(:'player','claim',gen_random_uuid())->>'balance';
+update vvr.game_red_accounts set last_at=statement_timestamp()-interval '3 hours' where player_id=:'player';
+SQL
+red_race() {
+  pg -At -v action="$1" -v body="$2" <<'SQL'
+select id from vvr.players where telegram_id='86410' \gset
+set role service_role;
+select public.vvr_game_red(:'id',:'action',gen_random_uuid(),:'body')->>'result';
+SQL
+}
+red_race seal '{"count":1}' > "$results/red-seal-a" & first=$!
+red_race seal '{"count":1}' > "$results/red-seal-b" & second=$!
+wait "$first"
+wait "$second"
+test "$(sort "$results/red-seal-a" "$results/red-seal-b")" = "$(printf 'insufficient\nok')"
+red_race claim '{}' > "$results/red-claim-a" & first=$!
+red_race claim '{}' > "$results/red-claim-b" & second=$!
+wait "$first"
+wait "$second"
+test "$(sort "$results/red-claim-a" "$results/red-claim-b")" = "$(printf 'nothing\nok')"
+pg <<'SQL'
+do $$
+declare player uuid:=(select id from vvr.players where telegram_id='86410');
+begin
+ assert (select balance from vvr.game_red_accounts where player_id=player)=15;
+ assert (select count(*) from vvr.game_red_journal where player_id=player and kind='seal')=1;
+ assert (select count(*) from vvr.game_red_journal where player_id=player and kind='claim')=2;
+ assert (select sum(delta) from vvr.game_red_journal where player_id=player)=15;
+end;
+$$;
+SQL
 pg < tests/pg/w066-season-rollover.sql
 pg < tests/pg/w066-world-boss-daily.sql
 pg < tests/pg/w066-reminders.sql

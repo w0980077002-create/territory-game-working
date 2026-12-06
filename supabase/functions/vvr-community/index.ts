@@ -14,6 +14,7 @@ const actions=new Set(['login','auction','trade','chat','post','hide','ranking',
 actions.add('shipyard_invoice');
 actions.add('admin_measures');
 actions.add('shipyard_paid');
+actions.add('game_red');
 const sanctions=['chat_mute','trade_ban','network_ban'];
 const flagNames=['arena_ranked','arena_team','auction_trade','chat','world_boss','premium_shop','stars_shop'];
 const starsActions=new Set(['stars_offers','stars_invoice','shipyard_invoice','shipyard_paid','premium_transfer','admin_finance','admin_bot','admin_stars_refund','ton_wallet','admin_treasury']);
@@ -55,6 +56,17 @@ function validAdmin(body:Record<string,unknown>){
   /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(p.expiresAt)&&Number.isFinite(Date.parse(p.expiresAt)));
 }
 
+const levelList=(value:unknown)=>Array.isArray(value)&&value.length>=1&&value.length<=3&&value.every(v=>Number.isInteger(v)&&Number(v)>=1&&Number(v)<=5);
+/** Game red diamonds: the device never sends an amount to credit; the server works from its fleet and clock. */
+function validGameRed(body:Record<string,unknown>){
+ const keys=Object.keys(body);
+ if(body.kind==='state')return keys.every(k=>['kind','legacyLevels','legacyBalance'].includes(k))&&
+  (body.legacyLevels===undefined||levelList(body.legacyLevels))&&
+  (body.legacyBalance===undefined||Number.isSafeInteger(body.legacyBalance)&&Number(body.legacyBalance)>=0&&Number(body.legacyBalance)<=1_000_000_000);
+ if(body.kind==='claim')return keys.length===2&&isUuid(body.operationId);
+ return body.kind==='seal'&&keys.length===3&&isUuid(body.operationId)&&Number.isInteger(body.count)&&Number(body.count)>=1&&Number(body.count)<=50;
+}
+
 function valid(action:string,body:Record<string,unknown>){
  const keys=Object.keys(body).length;
  switch(action){
@@ -94,6 +106,7 @@ function valid(action:string,body:Record<string,unknown>){
   case 'rewarded_done':return keys===1&&isUuid(body.attempt);
   case 'rewarded_ad':return keys===0||keys===1&&typeof body.place==='string'&&adPlaces.includes(body.place);
   case 'assortment_invoice':return keys===1&&typeof body.sku==='string'&&/^(edition-[a-z]{3,8}|bundle-[a-z0-9-]{3,24})$/.test(body.sku);
+  case 'game_red':return validGameRed(body);
   case 'reminders':return keys===1&&typeof body.enabled==='boolean';
   case 'remind':return keys===2&&(body.kind==='ships'||body.kind==='horn')&&typeof body.at==='string'&&
    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(body.at)&&Number.isFinite(Date.parse(body.at));
@@ -377,6 +390,11 @@ Deno.serve(async request=>{
    const result=value.action==='reminders'?await rpc('vvr_reminder_opt',{p_player:player,p_enabled:value.body.enabled})
     :await rpc('vvr_reminder_schedule',{p_player:player,p_kind:value.body.kind,p_at:value.body.at});
    return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'reminder_rejected'});
+  }
+  if(value.action==='game_red'){
+   const {kind,operationId,...rest}=value.body;
+   const result=await rpc('vvr_game_red',{p_player:player,p_action:kind,p_operation:operationId??null,p_body:rest});
+   return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'game_red_rejected'});
   }
   if(value.action==='track'){
    const result=await rpc('vvr_track',{p_player:player,p_events:value.body.events});
