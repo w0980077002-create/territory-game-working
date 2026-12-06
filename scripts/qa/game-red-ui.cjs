@@ -1,7 +1,7 @@
 // Shipyard game reds against a mocked W066 route (the server rules are covered by tests/pg/w066-game-red.sql):
 // server balance and claim, seal trade with a lost answer retried under the same operation (seals once),
-// insufficient balance, the closed feature showing the local block, the owner's reset mirrored on the save,
-// RU and EN at 320/360/390/430 px without horizontal overflow. Run against `vite preview` (BASE_URL)
+// insufficient balance, the closed feature (no local fallback, local reds unspendable), the owner's reset
+// mirrored on the save, no Cyrillic left on the EN Shipyard, RU and EN at 320/360/390/430 px without horizontal overflow. Run against `vite preview` (BASE_URL)
 // built with VITE_VVR_COMMUNITY_URL=http://127.0.0.1:18792/functions/v1/vvr-community.
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -111,16 +111,31 @@ async function fits(page,label){
    await fits(page,label+' after trade');
    assert.deepEqual(errors,[]);await context.close();
 
-   // Closed feature: the previous local block stays; the owner's reset is mirrored on the save.
+   // Closed feature: the server build never falls back to the local block, local reds stay unspendable,
+   // and the owner's reset is still mirrored on the save (an old copy or another device gains nothing).
    const closed=server({enabled:false,reset:{applied:[run],restored:[]}});
    const local=await open(browser,{width,height,lang,mock:closed,red:340});
    await local.page.waitForFunction(()=>window.__lootborn.useGame.getState().p.redResets?.applied?.length===1);
    const p=await local.page.evaluate(()=>window.__lootborn.useGame.getState().p);
    assert.equal(p.redDiamonds,0);assert.equal(p.redResets.backup[run].red,340);
-   await card(local.page).getByText(lang==='ru'?/^0 красных алмазов$/:/^0 red diamonds$/).waitFor();
-   await fits(local.page,label+' local');
+   await card(local.page).getByText(lang==='ru'?/откроется после запуска/:/opens after launch/).waitFor();
+   assert.equal(await card(local.page).getByRole('button').count(),0,'no claim or trade while closed');
+   // A forged local balance cannot be claimed or traded through the store either.
+   const forged=await local.page.evaluate(()=>{const g=window.__lootborn.useGame.getState();g.mutate(q=>{q.redDiamonds=5000});
+    const seals=g.p.saga?.n['res:seal']??0;g.shipAction?.('trade');g.shipAction?.('claim');const n=window.__lootborn.useGame.getState().p;
+    return {red:n.redDiamonds,seals:n.saga?.n['res:seal']??0,before:seals}});
+   assert.equal(forged.red,5000);assert.equal(forged.seals,forged.before,'local trade is blocked in a server build');
+   await fits(local.page,label+' closed');
+   if(lang==='en'){
+    const cyr=await local.page.evaluate(()=>{const root=document.querySelector('[data-panel="shipyard"]')||document.body;
+     const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),r=[];let n;
+     while(n=w.nextNode())if(/[А-Яа-яЁё]/.test(n.textContent)&&n.parentElement.offsetParent!==null&&!n.parentElement.closest('[translate="no"]'))r.push(n.textContent.trim());
+     for(const e of root.querySelectorAll('.naval-panel [aria-label], .harbor-scene [aria-label]')){const v=e.getAttribute('aria-label');if(/[А-Яа-яЁё]/.test(v))r.push('@'+v)}
+     return r});
+    assert.deepEqual(cyr,[],label+' untranslated Shipyard text');
+   }
    assert.deepEqual(local.errors,[]);await local.context.close();
   }
-  console.log('Shipyard reds: server claim and trade, lost answer once, closed feature and reset at 320–430 px, RU and EN');
+  console.log('Shipyard reds: server claim and trade, lost answer once, closed card, reset and EN text at 320–430 px, RU and EN');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

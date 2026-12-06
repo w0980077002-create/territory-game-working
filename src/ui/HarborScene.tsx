@@ -42,8 +42,8 @@ export function HarborScene({view,ships,selectedShipId,onNavigate,onChooseShip,b
           aria-label={`Причал ${index + 1} · ${HULLS[ship.hull ?? 'scout'].name}, уровень ${ship.level}`}
           onClick={() => onChooseShip?.(ship.id)}>
           <Icon name="ship" className="harbor-bob"/>
-          <span>Судно {index + 1}<b>ур. {ship.level}</b></span>
-        </button> : <div key={index} className="harbor-empty"><span>Причал {index + 1}</span></div>;
+          <span>{`Судно ${index + 1}`}<b>{`ур. ${ship.level}`}</b></span>
+        </button> : <div key={index} className="harbor-empty"><span>{`Причал ${index + 1}`}</span></div>;
       })}
     </div> : <>
       <div className="harbor-aurora" aria-hidden="true"/>

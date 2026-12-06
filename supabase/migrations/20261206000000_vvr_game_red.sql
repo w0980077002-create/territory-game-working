@@ -103,9 +103,9 @@ $$;
 
 /**
  * p_action:
- *  state — read (opens the account on first use; the device may report its old drakkar levels
- *          and its local balance once: levels are kept within the 3×5 table, the balance is only
- *          recorded in the journal as legacy evidence, never credited);
+ *  state — read (opens the account on first use with the starter drakkar, level 1). The device may
+ *          report its old drakkar levels and local balance once: both are kept only as evidence in
+ *          the journal and never change the fleet or the balance (a forged save gains nothing);
  *  claim — move the whole produced reds to the balance (fraction stays on the ships);
  *  seal  — trade 20 reds per summon seal, p_body.count 1–50, the device applies the seals once
  *          per operation id.
@@ -135,19 +135,20 @@ begin
 
  select * into a from vvr.game_red_accounts where player_id=p_player for update;
  if not found then
-  -- Old drakkar levels from the device: at most three, each 1–5 (otherwise the starter ship).
+  -- Old drakkar levels reported by the device: evidence for the owner only (at most three, 1–5).
   begin
    select array_agg(v::smallint order by o) into legacy
    from jsonb_array_elements_text(coalesce(p_body->'legacyLevels','[]')) with ordinality e(v,o)
    where o<=3;
   exception when others then legacy:=null;
   end;
-  if legacy is null or cardinality(legacy)=0 or not (1<=all(legacy) and 5>=all(legacy)) then legacy:='{1}'; end if;
+  if legacy is not null and (cardinality(legacy)=0 or not (1<=all(legacy) and 5>=all(legacy))) then legacy:=null; end if;
   reported:=case when jsonb_typeof(p_body->'legacyBalance')='number'
    then least(greatest((p_body->>'legacyBalance')::numeric,0),1000000000)::bigint end;
-  insert into vvr.game_red_accounts(player_id,levels,imported_legacy) values(p_player,legacy,reported) returning * into a;
+  insert into vvr.game_red_accounts(player_id,imported_legacy) values(p_player,reported) returning * into a;
   insert into vvr.game_red_journal(player_id,operation_id,kind,delta,balance_after,detail)
-   values(p_player,gen_random_uuid(),'open',0,0,jsonb_build_object('levels',to_jsonb(legacy),'legacyBalanceReported',reported));
+   values(p_player,gen_random_uuid(),'open',0,0,jsonb_build_object('levels',to_jsonb(a.levels),
+    'legacyLevelsReported',to_jsonb(legacy),'legacyBalanceReported',reported));
  end if;
  if p_action='state' then return vvr.game_red_reply(a); end if;
 

@@ -96,8 +96,8 @@ export function PaidNavalPanel({hull, now, localFleetSize, onReserved}: {
 
   return <details className="saga-disclosure">
     <summary>Верфь Stars</summary>
-    <p>Морской счёт · {state.gold} золота, {state.materials} материалов, {state.seals} печатей</p>
-    {(state.blue>0 || state.cosmetic) && <p>Синие алмазы Верфи · {state.blue}</p>}
+    <p>{`Морской счёт · ${state.gold} золота, ${state.materials} материалов, ${state.seals} печатей`}</p>
+    {(state.blue>0 || state.cosmetic) && <p>{`Синие алмазы Верфи · ${state.blue}`}</p>}
     {state.cosmetic ? <strong className="content-with-icon"><span aria-hidden="true">⚑</span> Флаг Северной гавани</strong>
       : state.cosmeticOrder && <Action disabled={busy} onClick={()=>void perform('cosmetic')}>Флаг Северной гавани · 600 синих</Action>}
     {state.planner ? <details className="saga-disclosure">
@@ -105,9 +105,9 @@ export function PaidNavalPanel({hull, now, localFleetSize, onReserved}: {
       <ul>{ROUTES.map(option => {
         const plan = voyageReward(ship ? {id:ship.order,hull:ship.hull,level:ship.level,rig:ship.rig} :
           {id:'preview',hull,level:1},option.hours);
-        return <li key={option.hours}>{option.hours} ч · {plan.gold-plan.repair} золота после ремонта · {plan.materials} материалов · {plan.seals} печатей</li>;
+        return <li key={option.hours}>{`${option.hours} ч · ${plan.gold-plan.repair} золота после ремонта · ${plan.materials} материалов · ${plan.seals} печатей`}</li>;
       })}</ul>
-      {ship?.voyage && <p>Текущий рейс завершится {new Date(ship.voyage.endsAt).toLocaleString('ru')}.</p>}
+      {ship?.voyage && <p>{`Текущий рейс завершится ${new Date(ship.voyage.endsAt).toLocaleString('ru')}.`}</p>}
     </details> : state.plannerOrder && <Action disabled={busy} onClick={()=>void perform('planner')}>Планировщик экспедиций · 100 синих</Action>}
     {state.open && (!ship || ship.state==='pending') && <p>Разбор доступен через 21 день после оплаты. Компенсация действует на морскую косметику и планировщик. Возврат неиспользованного корпуса в течение 14 дней через /paysupport.</p>}
     {(!ship || ship.state === 'pending') && state.open && <Action disabled={busy || localFleetSize >= NAVAL.maxShips}
@@ -115,26 +115,26 @@ export function PaidNavalPanel({hull, now, localFleetSize, onReserved}: {
     {ship?.state === 'pending' && <p>Ожидается подтверждение заказа.</p>}
     {ship?.state === 'refunding' && <p>Возврат на проверке Telegram.</p>}
     {ship?.state === 'active' && <>
-      <h3>{HULLS[ship.hull].name} · уровень {ship.level}/5</h3>
+      <h3>{`${HULLS[ship.hull].name} · уровень ${ship.level}/5`}</h3>
       {ship.voyage ? <Action disabled={busy || now < ends} onClick={() => void perform('claim')}>
         {now < ends ? 'Рейс · осталось ' + Math.ceil((ends - now) / 60_000) + ' мин' : 'Забрать добычу рейса'}
       </Action> : ship.repair ? <Action disabled={busy || state.gold < ship.repair}
-        onClick={() => void perform('repair')}>Ремонт · {ship.repair} золота</Action> : <>
+        onClick={() => void perform('repair')}>{`Ремонт · ${ship.repair} золота`}</Action> : <>
         <label>Длительность рейса <select value={route} onChange={e => setRoute(Number(e.target.value) as RouteHours)}>
-          {ROUTES.map(r => <option key={r.hours} value={r.hours}>{r.hours} ч</option>)}
+          {ROUTES.map(r => <option key={r.hours} value={r.hours}>{`${r.hours} ч`}</option>)}
         </select></label>
         <Action disabled={busy || localFleetSize >= NAVAL.maxShips} onClick={() => void perform('launch', {hours: route})}>
-          В рейс · {quote?.gold} золота, ремонт {quote?.repair}
+          {`В рейс · ${quote?.gold} золота, ремонт ${quote?.repair}`}
         </Action>
         {upgrade && <Action disabled={busy || state.gold < upgrade.gold || state.materials < upgrade.materials}
-          onClick={() => void perform('upgrade')}>Улучшить · {upgrade.gold} золота, {upgrade.materials} материалов</Action>}
+          onClick={() => void perform('upgrade')}>{`Улучшить · ${upgrade.gold} золота, ${upgrade.materials} материалов`}</Action>}
         <label>Оснащение <select value={rig} onChange={e => setRig(e.target.value as Rig)}>
           {(Object.keys(RIGS) as Rig[]).map(key => <option key={key} value={key}>{RIGS[key].name}</option>)}
         </select></label>
         <Action disabled={busy || ship.rig === rig || state.materials < 8 || state.seals < 4}
           onClick={() => void perform('outfit', {rig})}>Оснастить · 8 материалов, 4 печати</Action>
         {now < salvageAt ? <p>Разбор доступен через 21 день после оплаты.</p> : confirm ?
-          <Action disabled={busy} onClick={() => void perform('salvage')}>Подтвердить разбор · {575 + 25 * ship.level} синих</Action> :
+          <Action disabled={busy} onClick={() => void perform('salvage')}>{`Подтвердить разбор · ${575 + 25 * ship.level} синих`}</Action> :
           <Action disabled={busy} onClick={() => setConfirm(true)}>Разобрать корабль</Action>}
       </>}
     </>}

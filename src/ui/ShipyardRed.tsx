@@ -2,7 +2,7 @@ import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {communityEnabled,requestGameRed} from '../community/client';
 import {applyGameRedSeals,applyRedResets,gameRedReady,legacyLevels,type GameRedState} from '../core/gameRed';
 import type {Player} from '../core/types';
-import {useGame} from '../core/store';
+import {markServerReds,useGame} from '../core/store';
 import {tg} from '../core/telegram';
 import {CollectionStatus,useCollectionClock} from './CollectionStatus';
 import {Icon} from './Icon';
@@ -11,18 +11,20 @@ import {Action} from './SagaUI';
 type Ok=Extract<GameRedState,{status:'ok'}>;
 type Pending={kind:'claim'|'seal';count?:number;operationId:string};
 const pendingKey='vvr-game-red-op';
+if(communityEnabled)markServerReds();
 const fmt=(n:number)=>Math.floor(n).toLocaleString('ru');
 
 function readPending():Pending|null{try{return JSON.parse(sessionStorage.getItem(pendingKey)??'null')}catch{return null}}
 function writePending(value:Pending|null){try{value?sessionStorage.setItem(pendingKey,JSON.stringify(value)):sessionStorage.removeItem(pendingKey)}catch{/* retry in this dialog */}}
 
 /**
- * Drakkar reds. With a W066 session the server account is the only balance (claim and seal trade go
- * through the server); without it, or while the feature is closed, the previous local block is shown.
- * Reset runs of the owner are mirrored on the save in both modes.
+ * Drakkar reds. In a build with the W066 server the server account is the only balance: claim and
+ * seal trade go through the server, and the device balance is shown as kept but never spendable (an
+ * edited save, an old copy or another device cannot bypass the account or its reset). The previous
+ * local block is shown only in builds without the server. Reset runs are mirrored on the save.
  */
 export function ShipyardRed({p,localView}:{p:Player;localView:ReactNode}){
- const [state,setState]=useState<GameRedState>(),[fetchedAt,setFetchedAt]=useState(0),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const [state,setState]=useState<GameRedState>(),[failed,setFailed]=useState(false),[fetchedAt,setFetchedAt]=useState(0),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const now=useCollectionClock();
  const opened=useRef(false);
  function accept(next:GameRedState){
@@ -33,12 +35,16 @@ export function ShipyardRed({p,localView}:{p:Player;localView:ReactNode}){
    return reset||seals;
   });
  }
+ function load(){
+  setFailed(false);
+  requestGameRed<GameRedState>({kind:'state',legacyLevels:legacyLevels(p.shipyard),legacyBalance:p.redDiamonds??0})
+   .then(next=>{accept(next);const pending=readPending();if(next.status==='ok'&&pending)void send(pending);})
+   .catch(()=>{setState(undefined);setFailed(true)});
+ }
  useEffect(()=>{
   if(opened.current||!communityEnabled||!tg()?.initData)return;
   opened.current=true;
-  requestGameRed<GameRedState>({kind:'state',legacyLevels:legacyLevels(p.shipyard),legacyBalance:p.redDiamonds??0})
-   .then(next=>{accept(next);const pending=readPending();if(next.status==='ok'&&pending)void send(pending);})
-   .catch(()=>setState(undefined));
+  load();
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
  async function send(order:Pending){
@@ -54,7 +60,19 @@ export function ShipyardRed({p,localView}:{p:Player;localView:ReactNode}){
   }catch{setMessage('Нет связи · повторите, операция не будет засчитана дважды');}
   finally{setBusy(false)}
  }
- if(state?.status!=='ok')return <>{localView}</>;
+ if(!communityEnabled)return <>{localView}</>;
+ if(state?.status!=='ok'){
+  const kept=p.redDiamonds??0;
+  const note=!tg()?.initData?'Красные алмазы учитываются на сервере · откройте игру в Telegram'
+   :state?.status==='disabled'?'Добыча красных алмазов переходит на сервер игры и откроется после запуска'
+   :failed?'Нет связи с сервером · красные алмазы доступны только онлайн':'Загрузка счёта Верфи…';
+  return <section className="naval-panel" aria-label="Драккары старого флота"><div className="naval-card">
+   <h4>Драккары · красные алмазы</h4>
+   <p className="hint">{note}</p>
+   {kept>0&&<p className="hint">{`На устройстве · ${fmt(kept)} красных · сохранены, не тратятся`}</p>}
+   {failed&&tg()?.initData&&<Action kind="secondary" onClick={load}>Повторить</Action>}
+  </div></section>;
+ }
  const s:Ok=state,{stored,cap,ready}=gameRedReady(s,fetchedAt,now);
  const price=s.rules.sealPrice,affordable=Math.min(s.rules.maxSeals,Math.floor(s.balance/price));
  const waitMs=ready>0||s.rate<=0?0:Math.ceil((1-stored%1)*3_600_000/s.rate);

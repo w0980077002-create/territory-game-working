@@ -442,10 +442,10 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
  {panel==='workshops'&&<Recipes p={p} onFreeSpace={freeSpace} workshop/>}
  {panel==='port'&&<div className={harborHelp?'harbor-workspace guide-open':'harbor-workspace'}>
   <div className="harbor-map">
-  <HarborScene view="port" ships={fleet.ships} badges={claimable>0?{shipyard:'+'+claimable}:undefined} onNavigate={destination=>{setRealmFromHarbor(destination==='realm');g.open(destination)}}/>
+  <HarborScene view="port" ships={fleet.ships} badges={!communityEnabled&&claimable>0?{shipyard:'+'+claimable}:undefined} onNavigate={destination=>{setRealmFromHarbor(destination==='realm');g.open(destination)}}/>
   <button type="button" className="harbor-help" aria-expanded={harborHelp} aria-label="Что такое Верфь, Тёмная энергия и Камни" onClick={()=>setHarborHelp(v=>!v)}>{harborHelp?'×':'?'}</button>
   <ul className="harbor-guide" id="harbor-guide">
-   <li><button type="button" onClick={()=>g.open('shipyard')}><Icon name="red-diamond"/><span><b>Верфь{claimable>0?` · +${claimable}`:''}</b><small>Игровые красные · {SHIP_RULES.sealPrice} → 1 печать</small></span></button></li>
+   <li><button type="button" onClick={()=>g.open('shipyard')}><Icon name="red-diamond"/><span><b>Верфь{!communityEnabled&&claimable>0?` · +${claimable}`:''}</b><small>Игровые красные · {SHIP_RULES.sealPrice} → 1 печать</small></span></button></li>
    <li><button type="button" onClick={()=>g.open('darkgear')}><Icon name="essence"/><span><b>Тёмная энергия</b><small>Свои 12 слотов · из Царства тьмы</small></span></button></li>
    <li><button type="button" onClick={()=>g.open('gems')}><Icon name="gem"/><span><b>Камни</b><small>В гнёзда 12 основных слотов</small></span></button></li>
   </ul>

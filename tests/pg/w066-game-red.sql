@@ -19,16 +19,20 @@ begin
  insert into vvr.wallets(player_id,resource,balance) values(player,'gold',777),(player,'paid_gems',5);
  perform vvr.snapshot_store(player,0,gen_random_uuid(),'{"redDiamonds":999,"gems":10}');
 
- -- First contact imports old drakkar levels (bounded) and records the local balance as evidence only.
- r:=public.vvr_game_red(player,'state',null,'{"legacyLevels":[3,2],"legacyBalance":1234}');
- assert r->>'status'='ok' and r->>'balance'='0' and r->'levels'='[3,2]'::jsonb and r->>'rate'='5';
+ -- First contact opens the starter drakkar whatever the device reports: reported levels and
+ -- balance are journal evidence only, so a forged save cannot buy a maximum fleet or a balance.
+ r:=public.vvr_game_red(player,'state',null,'{"legacyLevels":[5,5,5],"legacyBalance":1234}');
+ assert r->>'status'='ok' and r->>'balance'='0' and r->'levels'='[1]'::jsonb and r->>'rate'='1',r::text;
  assert (select imported_legacy from vvr.game_red_accounts where player_id=player)=1234;
  assert (select detail->>'legacyBalanceReported' from vvr.game_red_journal where player_id=player and kind='open')='1234';
- -- A forged fleet (level 9, more than three ships) falls back to the starter drakkar.
+ assert (select detail->'legacyLevelsReported' from vvr.game_red_journal where player_id=player and kind='open')='[5,5,5]'::jsonb;
  r:=public.vvr_game_red(cheater,'state',null,'{"legacyLevels":[5,5,9],"legacyBalance":"lots"}');
  assert r->'levels'='[1]'::jsonb and r->>'rate'='1';
- r:=public.vvr_game_red(cheater,'state',null,'{"legacyLevels":[5,5,5,5,5]}');
+ assert (select detail->'legacyLevelsReported' from vvr.game_red_journal where player_id=cheater and kind='open')='null'::jsonb;
+ r:=public.vvr_game_red(cheater,'state',null,'{"legacyLevels":[5,5,5]}');
  assert r->'levels'='[1]'::jsonb,'levels are fixed after opening';
+ -- Test fixture for production rates: an owner-set fleet (as SQL would set it after checking evidence).
+ update vvr.game_red_accounts set levels='{3,2}' where player_id=player;
 
  -- Writes need an operation id; unknown actions are rejected.
  begin perform public.vvr_game_red(player,'claim'); raise exception 'expected operation_required';
