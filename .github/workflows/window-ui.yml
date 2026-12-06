@@ -119,6 +119,8 @@ jobs:
         run: BASE_URL=http://localhost:5173/ OUT=.tmp/window-qa/companion-stars node scripts/qa/companion-stars.cjs
       - name: Verify Telegram fullscreen and safe areas
         run: BASE_URL=http://localhost:5173/ node scripts/qa/telegram-fullscreen.cjs
+      - name: Verify daily gifts across UTC midnight and Telegram resume
+        run: node scripts/qa/daily-gift-rollover.cjs
       - name: Verify Telegram save and restore
         run: BASE_URL=http://localhost:5173/ node scripts/qa/telegram-save.cjs
       - name: Verify large Telegram saves, failed uploads and manual backup
