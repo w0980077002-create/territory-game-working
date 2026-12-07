@@ -24,6 +24,7 @@ import {startTranslation} from './i18n';
 import {communityEnabled,readReferrals} from './community/client';
 import {telegramProfile} from './core/profile';
 import {tg} from './core/telegram';
+import {login,signedArena,tokenFromSession} from './arena/client';
 import {startWaveProof} from './community/waveProof';
 import {startCampaignProof} from './community/campaignProof';
 // Test hook for isolated ?hero= profiles only: lets automated checks jump to late chapters.
@@ -35,6 +36,10 @@ if(isolatedProfile){
  startRealmWatch();
 }
 createRoot(document.getElementById('root')!).render(<App/>);
+// Open the Arena session while Telegram's signed launch data is still fresh.
+if(telegramProfile&&signedArena()&&!tokenFromSession()){
+ void login().catch(()=>{ /* An unavailable Arena must not block game startup. */ });
+}
 // Register Telegram arrivals before opening any online panel, including a referral launch.
 if(communityEnabled&&telegramProfile){
  const account=telegramProfile;

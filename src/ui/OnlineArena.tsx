@@ -13,6 +13,7 @@ import {ArenaBattleView,ArenaResult,FighterList} from './ArenaBattle';
 import {ArenaHub,arenaModes} from './ArenaHub';
 import './onlineArena.css';
 
+const reopenTelegram='Закройте мини-приложение и откройте игру заново в Telegram, чтобы войти на Арену.';
 const noConnection='Нет связи с Ареной. Восстанавливаем подключение…';
 const reasons={hp:'Решило здоровье',time:'Время боя вышло',afk:'Пропущен ход',disconnect:'Связь с игроком потеряна',leave:'Игрок покинул бой'};
 const left=(until:number,now:number)=>Math.max(0,Math.ceil((until-now)/1000));
@@ -119,11 +120,14 @@ export function OnlineArena({player}:{player:Player}){
     const next=await request<LiveView>(pastId?'live/room?match='+pastId:'live/state',session);
     if(!stopped&&version===revision.current){
      if(!token)setToken(session);
-     if(pastId)setPast(next.battle);else setNetwork(next);setNotice(old=>old===noConnection?'':old);
+     if(pastId)setPast(next.battle);else setNetwork(next);setNotice(old=>old===noConnection||old===reopenTelegram?'':old);
     }
    }catch(error){
     if(!stopped&&version===revision.current){
-     if(error instanceof ArenaRequestError&&error.status===401){saveSession('');setToken('');}
+     if(error instanceof ArenaRequestError&&error.status===401){
+      saveSession('');setToken('');
+      if(!token){setNotice(reopenTelegram);return;}
+     }
      else if(pastId&&error instanceof ArenaRequestError&&error.status===404)setPast(undefined);
      else setNotice(noConnection);
     }
@@ -227,7 +231,7 @@ export function OnlineArena({player}:{player:Player}){
   try{return await work();}
   catch(error){
    if(error instanceof ArenaRequestError&&error.status===401){saveSession('');setToken('');}
-   setNotice(error instanceof ArenaRequestError?error.message:noConnection);
+   setNotice(error instanceof ArenaRequestError?error.status===401?reopenTelegram:error.message:noConnection);
    return false;
   }finally{flight.current=false;setBusy(false);}
  }
@@ -242,17 +246,17 @@ export function OnlineArena({player}:{player:Player}){
   setMode(next);setNotice('');setDismissed(candidate?.id);
   if(signed){
    void perform(async()=>{
-    const session=token||await login();setToken(session);
     const join={mode:next,build:arenaBuild(player),stage:player.stage,localPotions:potionStock(player)},belt=playerBelt(player);
     // The default belt is exactly the old behaviour, so it is not sent; a server that predates the belt rejects the
     // extra field with 400 until Railway is redeployed — then the join is repeated without it.
     const custom=JSON.stringify(belt)!==JSON.stringify(DEFAULT_BELT),stock=beltStock(player,belt);
     // Only legacy Solo stock is sent here. The server reserves the network stock from W066.
     const extra=custom?{belt,...(Object.keys(stock).length?{stock}:{})}:{};
-    setNetwork(await request<LiveView>('live/join',session,custom?{...join,...extra}:join).catch((error:unknown)=>{
-     if(custom&&error instanceof ArenaRequestError&&error.status===400)return request<LiveView>('live/join',session,join);
+    setNetwork(await sessionRequest<LiveView>('live/join',custom?{...join,...extra}:join).catch((error:unknown)=>{
+     if(custom&&error instanceof ArenaRequestError&&error.status===400)return sessionRequest<LiveView>('live/join',join);
      throw error;
     }));
+    setToken(tokenFromSession());
     return true;
    });
   }else setSearch({id:crypto.randomUUID(),mode:next,deadline:Date.now()+MATCH_WAIT_MS,names:[classNames[player.heroClass]],control:true,revision:0});

@@ -37,7 +37,7 @@ export const dailyPool=repeatQuests([
  {id:'d_set',text:'Собрать комплект: надеть 2 предмета одного набора',keys:['state:set2'],goal:1,reward:p=>({gems:10,mats:mat(p,4)})},
  {id:'d_lair',text:'Победить хозяина Логова',keys:['win:dungeon'],goal:1,reward:p=>({gems:8,chaosite:10})},
  {id:'d_hammer',text:'Применить Молот Тора 6 раз',keys:['skill:2'],goal:6,reward:p=>({gold:stageCoins(p,1)})},
- {id:'d_arena',text:'Выиграть поединок на Арене',keys:['win:arena'],goal:1,reward:()=>({tokens:15,gems:5})}
+ {id:'d_arena',text:'Выиграть поединок с NPC на Арене',keys:['win:arena'],goal:1,reward:()=>({tokens:15,gems:5})}
 ]);
 export const weeklyPool=repeatQuests([
  {id:'w_boss',text:'Победить 12 боссов',keys:['stat:bosses','win:dungeon'],goal:12,reward:p=>({gems:60,horn:6,mats:mat(p,10)})},
@@ -45,7 +45,7 @@ export const weeklyPool=repeatQuests([
  {id:'w_interrupt',text:'Сорвать 40 вражеских атак',keys:['interrupt'],goal:40,reward:p=>({gems:40,mats:mat(p,8)})},
  {id:'w_dark',text:'Пройти 3 этажа Царства Тьмы',keys:['stat:dark'],goal:3,reward:()=>({gems:45,mats:{dusk:4}})},
  {id:'w_road',text:'Пережить 8 событий дороги',keys:['world:events'],goal:8,reward:p=>({gems:35,horn:5,gold:stageCoins(p,3)})},
- {id:'w_arena',text:'Выиграть 5 поединков на Арене',keys:['win:arena'],goal:5,reward:()=>({gems:35,tokens:60})}
+ {id:'w_arena',text:'Выиграть 5 поединков с NPC на Арене',keys:['win:arena'],goal:5,reward:()=>({gems:35,tokens:60})}
 ]);
 export const DAILY_COUNT=6,WEEKLY_COUNT=4;
 export const dayOf=(now=Date.now())=>new Date(now).toISOString().slice(0,10);
