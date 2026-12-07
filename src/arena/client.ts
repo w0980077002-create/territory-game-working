@@ -4,11 +4,21 @@ import {arenaApiOrigin,onlineArenaEnabled} from './staging';
 
 const sessionKey=()=> 'vvr-arena-session:'+(telegramAccountId()??localFixture()??'anonymous');
 let tabId:string;
+let memorySession:{key:string;token:string}|undefined;
+let pendingLogin:{key:string;promise:Promise<string>}|undefined;
 export class ArenaRequestError extends Error{
  constructor(readonly status:number,message:string){super(message)}
 }
-export function tokenFromSession(){try{return sessionStorage.getItem(sessionKey())??''}catch{return ''}}
-export function saveSession(token:string){try{sessionStorage.setItem(sessionKey(),token)}catch{/* In-memory session is still active. */}}
+export function tokenFromSession(){
+ const key=sessionKey();
+ if(memorySession?.key===key)return memorySession.token;
+ try{return sessionStorage.getItem(key)??''}catch{return ''}
+}
+export function saveSession(token:string){
+ const key=sessionKey();
+ memorySession={key,token};
+ try{sessionStorage.setItem(key,token)}catch{/* In-memory session is still active. */}
+}
 const localFixture=()=>!arenaApiOrigin&&location.hostname==='127.0.0.1'?
  new URLSearchParams(location.search).get('arenaLocal'):null;
 export async function request<T>(path:string,token='',data?:Record<string,unknown>):Promise<T>{
@@ -21,13 +31,21 @@ export async function request<T>(path:string,token='',data?:Record<string,unknow
  if(!response.ok)throw new ArenaRequestError(response.status,result.error??'Арена временно недоступна');
  return result as T;
 }
-export async function login(){
+async function authenticate(){
  const fixture=localFixture();
  const initData=tg()?.initData||(fixture? (await request<{initData:string}>('local?user='+fixture)).initData:'');
  if(!initData)throw new Error('Войдите через Telegram');
  const session=await request<{token:string}>('auth','',{initData});
  saveSession(session.token);
  return session.token;
+}
+// Boot, the lobby and a first tap can all request the same session.
+export function login(){
+ const key=sessionKey();
+ if(pendingLogin?.key===key)return pendingLogin.promise;
+ const promise=authenticate().finally(()=>{if(pendingLogin?.promise===promise)pendingLogin=undefined});
+ pendingLogin={key,promise};
+ return promise;
 }
 export const signedArena=()=>onlineArenaEnabled&&(!!tg()?.initData||!!localFixture());
 

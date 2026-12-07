@@ -1,6 +1,7 @@
+import {useState} from 'react';
 import {art} from '../data/catalog';
 import type {Item} from '../core/types';
-import {perkOf} from '../saga/gear';
+import {perkOf,perks} from '../saga/gear';
 import './iconArt.css';
 const paths:Record<string,React.ReactNode>={
  fire:<path fill="#ff793e" d="M34 3c8 19-4 20 3 29 6-2 9-8 10-14 13 19 10 39-13 42C9 59 8 38 18 23c0 8 4 12 8 14C22 23 29 13 34 3Z"/>,
@@ -127,14 +128,18 @@ const pictureIcons:Record<string,{asset:string; filter?:string}>={
  'talent-luck':{asset:'icons/talent-luck'},
 };
 export function Icon({name,className=''}:{name:string;className?:string}){
+ const [failed,setFailed]=useState<string>();
  // Approved Arena potion and elixir artwork (public/art/elixirs), one picture per catalog entry.
  if(name.startsWith('elixir-'))return <img className={`icon illustrated icon-elixir ${className}`} src={art('elixirs/'+name.slice(7))} alt="" aria-hidden="true" draggable={false}/>;
  if(name==='hammer')return <span className={`icon illustrated icon-hammer ${className}`} aria-hidden="true"/>;
  // Painted relic objects (windows/relic-objects.webp): Mjölnir shard, Yggdrasil leaf, Odin's ravens.
  if(name==='relic-mjolnir'||name==='relic-leaf'||name==='relic-ravens')return <span className={`icon illustrated relic-icon ${name} ${className}`} aria-hidden="true"/>;
  const picture=pictureIcons[name],asset=picture?.asset??(illustrated[name]?`ui-${illustrated[name]}`:undefined);
- if(asset)return <img className={`icon illustrated ${className}`} src={art(asset)} style={picture?.filter?{filter:picture.filter}:undefined} alt="" aria-hidden="true" draggable={false}/>;
- return <svg className={`icon ${className}`} viewBox="0 0 64 64" fill="none" stroke="#202631" strokeWidth="2.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">{paths[name]??paths.star}</svg>;
+ const src=asset?art(asset):undefined;
+ if(src&&failed!==src)return <img className={`icon illustrated ${className}`} src={src} onError={()=>setFailed(src)} style={picture?.filter?{filter:picture.filter}:undefined} alt="" aria-hidden="true" draggable={false}/>;
+ const named=failed===src&&src?Object.values(perks).find(perk=>perk.icon===name):undefined;
+ const fallback=named?gearIcon(named.slot):name;
+ return <svg className={`icon ${className}`} viewBox="0 0 64 64" fill="none" stroke="#202631" strokeWidth="2.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">{paths[fallback]??(fallback==='ring1'||fallback==='ring2'?paths.ring:paths.star)}</svg>;
 }
 export function gearIcon(slot:string,item?:Item){return perkOf(item)?.icon??({weapon:'axe',armor:'armor',helmet:'helmet',shield:'shield',boots:'boots',belt:'belt',ring1:'ring1',ring2:'ring2',amulet:'amulet',cloak:'cloak',extra1:'rune',extra2:'gem',wings:'wings'} as Record<string,string>)[slot]??'star'}
 
