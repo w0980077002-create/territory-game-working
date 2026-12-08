@@ -14,7 +14,7 @@ function restore(saved:unknown,now:number):Pending[]{
   typeof e.kind==='string'&&Number.isFinite(e.at)&&now-e.at<MAX_AGE_MS&&e.at<=now+60_000&&!!e.data&&typeof e.data==='object');
 }
 export const ANALYTICS_BATCH=25,ANALYTICS_QUEUE=200,ANALYTICS_FLUSH_MS=60_000,ANALYTICS_URGENT_MS=1000;
-/** Fights are summed per mode and sent as one «battles» fact at most every 5 minutes, at 50 fights, or on hide (#81, ТЗ14). */
+/** After the launch's first fight, fights are summed per mode: one «battles» fact at most every 5 minutes, at 50 fights, or on hide (#81, ТЗ14). */
 export const BATTLE_SUMMARY_MS=5*60_000,BATTLE_SUMMARY_MAX=50;
 type BattleSum={count:number;wins:number;seconds:number;stage:number;since:number};
 // Telegram's invoice callback often comes just before the player closes the Mini App: it is sent within a second,
@@ -38,6 +38,8 @@ export function createAnalytics(send:(events:object[],closing:boolean)=>Promise<
  const errors=new Map<string,number>();
  let flushing=false,again=false,retryAt=0,soon:ReturnType<typeof setTimeout>|undefined;
  const sums=new Map<string,BattleSum>();
+ // The launch's first fight stays a single «battle» fact: the first-entry funnel needs when and in which session it happened.
+ let firstFight=true;
  /** Moves finished summaries (or all of them, when the page hides) into the queue as «battles» facts. */
  const settle=(all:boolean)=>{
   for(const [mode,sum] of sums){
@@ -52,7 +54,8 @@ export function createAnalytics(send:(events:object[],closing:boolean)=>Promise<
   persist();
  };
  const add=(kind:AnalyticsKind,data:AnalyticsData)=>{
-  if(options.summarizeBattles&&kind==='battle'){
+  if(options.summarizeBattles&&kind==='battle'&&firstFight)firstFight=false;
+  else if(options.summarizeBattles&&kind==='battle'){
    const mode=token(String(data.mode??'unknown'),16);
    const sum=sums.get(mode)??{count:0,wins:0,seconds:0,stage:1,since:now()};
    sum.count++;if(data.win===true)sum.wins++;
