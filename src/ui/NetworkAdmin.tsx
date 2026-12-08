@@ -266,6 +266,44 @@ function Measures({days,scope}:{days:number;scope:'real'|'test'|'all'}){
  </>;
 }
 
+type AdPeriod={attempts:number;postbacks:number;valued:number;nonValued:number;gameDone:number;rewarded:number;viewers:number;players:number;
+ priced:number;revenue:number|null;confirmedNotRewarded:number;
+ outcomes:{done:number;notShown:number;stalled:number;lateDone:number;sdkError:number;unknown:number}};
+type AdReport={periods:{day:AdPeriod;week:AdPeriod;month:AdPeriod};places:{place:string;attempts:number;rewarded:number;priced:number;revenue:number|null}[]};
+/** Revenue as the network reports it; without a price from the network this is «нет данных», never a zero. */
+export const adRevenueText=(p:{priced:number;revenue:number|null})=>p.priced>0&&p.revenue!==null?
+ `$${Number(p.revenue).toFixed(Number(p.revenue)<1?4:2)} (цена в ${p.priced} показах)`:'нет данных';
+/** Monetag income and how shows ended: day, 7 and 30 days (ТЗ14). */
+function AdRevenue({scope}:{scope:'real'|'test'|'all'}){
+ const [r,setR]=useState<AdReport|null>();
+ useEffect(()=>{setR(undefined);void community<AdReport>('admin_ads',{scope}).then(setR).catch(()=>setR(null))},[scope]);
+ if(r===undefined)return <p>Реклама · загрузка…</p>;
+ if(r===null)return <p>Доход рекламы временно недоступен.</p>;
+ const cols=[['Сутки',r.periods.day],['7 дней',r.periods.week],['30 дней',r.periods.month]] as const;
+ const row=(name:string,get:(p:AdPeriod)=>string|number)=><tr key={name}><th scope="row">{name}</th>{cols.map(([c,p])=><td key={c}>{get(p)}</td>)}</tr>;
+ return <div className="adm-ads">
+  <table className="adm-table"><caption>Доход и показы рекламы</caption>
+   <thead><tr><th/>{cols.map(([c])=><th key={c} scope="col">{c}</th>)}</tr></thead>
+   <tbody>
+    {row('Доход',p=>adRevenueText(p))}
+    {row('Начато',p=>p.attempts)}
+    {row('Подтверждено сетью',p=>p.postbacks)}
+    {row('Платных (valued)',p=>p.valued)}
+    {row('Награждено',p=>p.rewarded)}
+    {row('Зрителей',p=>p.viewers)}
+    {row('Сеть подтвердила, награды нет',p=>p.confirmedNotRewarded)}
+    {row('Досмотрено (устройство)',p=>p.outcomes.done+p.outcomes.lateDone)}
+    {row('Закрыто / не показано',p=>p.outcomes.notShown)}
+    {row('Нет ответа SDK',p=>p.outcomes.stalled)}
+    {row('Ошибка SDK',p=>p.outcomes.sdkError)}
+    {row('Без отчёта устройства',p=>p.outcomes.unknown)}
+   </tbody></table>
+  {r.places.length>0&&<p>За 30 дней по местам · {r.places.map(x=>`${x.place} ${x.rewarded}/${x.attempts} · ${adRevenueText(x)}`).join(' · ')}</p>}
+  {r.periods.month.attempts>0&&r.periods.month.priced===0&&<p><small>Monetag не передаёт цену показа: допишите в конец адреса postback
+   {' '}<code>{'&price={estimated_price}'}</code>.</small></p>}
+ </div>;
+}
+
 function AdminAnalytics(){
  const [days,setDays]=useState(14);
  const [scope,setScope]=useState<'real'|'test'|'all'>('real');
@@ -305,6 +343,7 @@ function AdminAnalytics(){
     {report.purchases.length?report.purchases.map(p=><p key={p.sku+p.currency}>{p.sku} · {p.currency} · {p.count} шт. · {p.total}</p>):<p>Покупок пока нет.</p>}
     <h3>Реклама</h3>
     {report.ads?<p>Начато просмотров · {report.ads.started} · подтверждено сетью · {report.ads.confirmed} · игроков · {report.ads.players}</p>:<p>Нет данных.</p>}
+    <AdRevenue scope={scope}/>
     <Measures days={days} scope={scope}/>
     <h3>Ошибки клиента</h3>
     {report.errors.length?report.errors.map(e=><p key={e.code}>{e.code} · {e.count} раз · игроков {e.players}{e.example?' · '+e.example:''}</p>):<p>Ошибок нет.</p>}

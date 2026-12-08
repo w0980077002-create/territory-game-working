@@ -474,5 +474,8 @@ pg -At -c "select set_config('t.player','$direct_player',false),set_config('t.va
  set_config('t.expired','$direct_expired',false),set_config('t.foreign','$direct_foreign',false)" \
  -v player="$direct_player" -v valid="$direct_valid" -v expired="$direct_expired" -v foreign="$direct_foreign" \
  -f /dev/stdin < tests/pg/w066-direct-gateway.sql | grep -q 'ok direct gateway'
+pg -At -c "select set_config('t.player','$direct_player',false),set_config('t.valid','$direct_valid',false)" \
+ -f /dev/stdin < tests/pg/w066-ad-revenue.sql | grep -q 'ok ad revenue'
 pg -c "drop table vault.decrypted_secrets;"
 echo 'W066 direct gateway: session tokens, rights, track, boss, rollup'
+echo 'W066 ad revenue: report, device outcomes, gateway branch'
