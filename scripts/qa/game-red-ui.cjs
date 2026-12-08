@@ -93,6 +93,9 @@ async function fits(page,label){
    const labels=lang==='ru'?[/^Драккары · Рубины Верфи$/,/^Игровая валюта · без вывода · 5 в час · запас до 60$/,/^20 рубинов → 1 печать призыва$/]
     :[/^Drakkars · Shipyard Rubies$/,/^Game currency · no withdrawal · 5 per hour · stock up to 60$/,/^20 rubies → 1 summon seal$/];
    for(const l of labels)await card(page).getByText(l).waitFor();
+   // Berth levels are the device fleet for voyages; the note names the server fleet that mines rubies.
+   await card(page).getByText(lang==='ru'?'Суда на причалах (ур. 1) ходят в морские походы на этом устройстве. Рубины Верфи добывает флот на сервере: ур. 3, ур. 2.'
+    :'Ships at the berths (lv. 1) sail voyages on this device. Shipyard Rubies are mined by the server fleet: lv. 3, lv. 2.',{exact:true}).waitFor();
    assert.doesNotMatch(await card(page).innerText(),/красн|алмаз|red diamond/i,label+' old currency name');
    if(shots)await page.screenshot({path:`${shots}/server-${label.replace(' ','-')}.png`});
    await card(page).getByRole('button',{name:text.claim}).tap();
