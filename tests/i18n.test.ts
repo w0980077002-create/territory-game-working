@@ -28,3 +28,10 @@ test('composite strings translate part by part, with numbers kept',()=>{
  assert.equal(translate('Купить · 8 самоцветов'),'Buy · 8 gems');
  assert.equal(translate('Крылья · не надето'),'Wings · not equipped');
 });
+test('every Russian string a player can see has an English entry (owner-only and disabled finance screens excepted)',async()=>{
+ const {execFileSync}=await import('node:child_process');
+ const missing=JSON.parse(execFileSync(process.execPath,['scripts/i18n/extract.cjs','--json'],{encoding:'utf8',maxBuffer:32<<20})) as {file:string;ru:string}[];
+ const ownerOnly=/^ui\/(NetworkAdmin|TonWallet|RedLedgerPanel|PaidNavalPanel)\.tsx$|^ui\/admin\//;
+ const left=missing.filter(m=>!ownerOnly.test(m.file)).map(m=>m.file+' · '+m.ru);
+ assert.deepEqual(left,[],'add these to src/i18n/en.json');
+});
