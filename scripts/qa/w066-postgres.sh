@@ -62,6 +62,40 @@ test "$(sort "$results/promo-a" "$results/promo-b")" = "$(printf 'exhausted\nok'
 test "$(pg -At -c "select uses from vvr.promo_codes where code='RACE1'")" = 1
 pg < tests/pg/w066-stars.sql
 pg < tests/pg/w066-stars-refund-receipt.sql
+# The owner presses «refund» twice at once, then the Telegram receipt and the owner's finish arrive together:
+# the gems are held back once, the order is refunded once, one ledger entry.
+pg <<'SQL'
+do $$declare o uuid; b uuid:=vvr.resolve_player('48101','Refund race buyer'); r jsonb;begin
+ select player_id into o from vvr.admin_access where role='owner' limit 1;
+ if o is null then o:=vvr.resolve_player('48100','Refund race owner'); insert into vvr.admin_access(player_id,role) values(o,'owner'); end if;
+ insert into vvr.admin_credentials(player_id,login,password_hash,unlocked_until)
+  values(o,'refundrace',extensions.crypt('x',extensions.gen_salt('bf',4)),clock_timestamp()+interval '1 hour')
+  on conflict (player_id) do update set unlocked_until=excluded.unlocked_until;
+ update vvr.network_features set enabled=true where name='stars_shop';
+ r:=public.vvr_stars_order(b,'gems-100');
+ perform public.vvr_stars_paid((r->>'order')::uuid,'48101',(r->>'stars')::int,'refund-race-charge');
+end$$;
+SQL
+refund_sql() { pg -At -v call="$1" <<'SQL'
+select o.id as order, o.stars, a.player_id as owner from vvr.stars_orders o, vvr.admin_access a
+ where o.charge_id='refund-race-charge' and a.role='owner' limit 1 \gset
+set role service_role;
+select case :'call' when 'begin' then public.vvr_shipyard_refund_begin(:'owner',:'order')->>'status'
+ when 'finish' then public.vvr_stars_refund_finish(:'owner',:'order',true)->>'status'
+ else public.vvr_stars_refunded(:'order','48101',:stars,'refund-race-charge')::text end;
+SQL
+}
+gems_before=$(pg -At -c "select balance from vvr.wallets w join vvr.players p on p.id=w.player_id where p.telegram_id='48101' and resource='paid_gems'")
+refund_sql begin > "$results/refund-a" & first=$!
+refund_sql begin > "$results/refund-b" & second=$!
+wait "$first"; wait "$second"
+test "$(sort "$results/refund-a" "$results/refund-b")" = "$(printf 'not_paid\nok')"
+refund_sql receipt > "$results/refund-a" & first=$!
+refund_sql finish > "$results/refund-b" & second=$!
+wait "$first"; wait "$second"
+test "$(pg -At -c "select status from vvr.stars_orders where charge_id='refund-race-charge'")" = refunded
+test "$(pg -At -c "select count(*) from vvr.finance_ledger where kind='stars_refund' and ref='refund-race-charge'")" = 1
+test "$(pg -At -c "select $gems_before-balance from vvr.wallets w join vvr.players p on p.id=w.player_id where p.telegram_id='48101' and resource='paid_gems'")" = "$(pg -At -c "select gems from vvr.stars_orders where charge_id='refund-race-charge'")"
 pg < tests/pg/w066-shipyard.sql
 pg -c "update vvr.network_features set enabled=true where name='premium_shop';"
 pg < tests/pg/w066-premium-wallet.sql

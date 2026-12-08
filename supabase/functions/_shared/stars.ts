@@ -10,7 +10,7 @@ export async function webhookSecret(sessionKey:string){
  return Array.from(mac,b=>b.toString(16).padStart(2,'0')).join('');
 }
 
-export async function botApi(botToken:string,method:string,body:object={}):Promise<{ok:boolean;result?:unknown;description?:string}>{
+export async function botApi(botToken:string,method:string,body:object={}):Promise<{ok:boolean;result?:unknown;description?:string;error_code?:number}>{
  const response=await fetch(`https://api.telegram.org/bot${botToken}/${method}`,{method:'POST',
   headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)});
  return await response.json();
@@ -154,8 +154,9 @@ export async function handleStarsAction(action:string,body:Record<string,unknown
   const refund=await botApi(botToken,'refundStarPayment',{user_id:Number(b.telegram),telegram_payment_charge_id:b.charge}).catch(()=>null);
   // No answer: Telegram may already have returned the Stars. The order stays «refunding» with the gems held back;
   // the signed receipt or a retry settles it. Only Telegram's own refusal restores the purchase.
-  if(!refund)return reply(200,{status:'refund_pending'});
-  const done=refund.ok===true||/CHARGE_ALREADY_REFUNDED/i.test(String(refund.description??''));
+  // A 429 or 5xx is not a refusal either: a parallel retry may have refunded the charge meanwhile.
+  const done=refund?.ok===true||/CHARGE_ALREADY_REFUNDED/i.test(String(refund?.description??''));
+  if(!done&&refund?.error_code!==400)return reply(200,{status:'refund_pending'});
   const finish=await rpc('vvr_stars_refund_finish',{p_actor:player,p_order:body.order,p_ok:done});
   return finish.ok?reply(200,finish.data):reply(rpcError(finish.data),{error:'admin_request_rejected'});
  }

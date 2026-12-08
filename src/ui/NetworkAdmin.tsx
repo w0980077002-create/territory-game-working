@@ -89,7 +89,9 @@ type Finance={sales:number;support:number;refunds:number;test:number;testCount:n
 const STAR_USD=0.013;
 const orderStatus:Record<string,string>={paid:'оплачен',refunded:'возвращён',refunding:'возврат…'};
 const refundText:Record<string,string>={refunded:'Stars возвращены игроку.',restored:'Telegram не выполнил возврат · самоцветы возвращены игроку.',
- gems_spent:'Самоцветы уже потрачены · возврат невозможен.',not_paid:'Заказ уже не в статусе «оплачен».'};
+ gems_spent:'Самоцветы уже потрачены · возврат невозможен.',not_paid:'Заказ уже не в статусе «оплачен».',
+ refund_pending:'Telegram не ответил · заказ ждёт квитанции, самоцветы удержаны. Повторите возврат позже.',
+ not_refunding:'Возврат уже завершён.',gift_claimed:'Подарок из заказа уже получен · возврат невозможен.'};
 
 /** Owner finance: bot payment webhook, Stars income, refunds and the net result. */
 type RedAdmin={enabled:boolean;requestsOpen:boolean;rewardsOpen:boolean;fund:string;dailyBudget:string;minimum:string;liabilities:string;
@@ -189,7 +191,7 @@ function AdminFinance({owner}:{owner:boolean}){
     <details className="saga-disclosure"><summary>Заказы · {finance.orders.length}</summary>
     {finance.orders.map(o=><div key={o.id}>
      <p>{new Date(o.created_at).toLocaleString()} · {o.sku} · ⭐ {o.stars} · {o.gems} самоц. · {orderStatus[o.status]??o.status} · игрок {o.telegram}</p>
-     {owner&&o.status==='paid'&&<button type="button" className="adm-btn" disabled={busy} onClick={()=>void refund(o.id)}>Вернуть Stars</button>}
+     {owner&&(o.status==='paid'||o.status==='refunding')&&<button type="button" className="adm-btn" disabled={busy} onClick={()=>void refund(o.id)}>{o.status==='paid'?'Вернуть Stars':'Повторить возврат'}</button>}
     </div>)}
     </details>
    </>}

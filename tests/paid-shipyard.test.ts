@@ -73,6 +73,13 @@ test('owner refund: a lost Telegram answer keeps the order refunding; a retry se
     {status: 'not_paid', current: 'refunding'});
   assert.deepEqual(retried.calls.map(c => c.name), ['vvr_admin_status', 'vvr_shipyard_refund_begin', 'vvr_stars_refund_retry', 'vvr_stars_refund_finish']);
   assert.equal(retried.calls.at(-1)!.value.p_ok, true);
-  const refused = await run(async () => Response.json({ok: false, description: 'Bad Request: CHARGE_NOT_FOUND'}), {status: 'ok'});
+  const busy = await run(async () => Response.json({ok: false, error_code: 429, description: 'Too Many Requests: retry after 5'}),
+    {status: 'not_paid', current: 'refunding'});
+  assert.deepEqual(busy.body, {status: 'refund_pending'});
+  assert.ok(!busy.calls.some(c => c.name === 'vvr_stars_refund_finish'),
+    'a busy Telegram is no refusal: a parallel retry may already have returned the Stars');
+  const down = await run(async () => new Response('<html>Bad Gateway</html>', {status: 502}), {status: 'ok'});
+  assert.deepEqual(down.body, {status: 'refund_pending'});
+  const refused = await run(async () => Response.json({ok: false, error_code: 400, description: 'Bad Request: CHARGE_NOT_FOUND'}), {status: 'ok'});
   assert.equal(refused.calls.at(-1)!.value.p_ok, false, 'only Telegram’s own refusal restores the purchase');
 });
