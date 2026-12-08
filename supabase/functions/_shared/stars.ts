@@ -10,7 +10,7 @@ export async function webhookSecret(sessionKey:string){
  return Array.from(mac,b=>b.toString(16).padStart(2,'0')).join('');
 }
 
-export async function botApi(botToken:string,method:string,body:object={}):Promise<{ok:boolean;result?:unknown;description?:string}>{
+export async function botApi(botToken:string,method:string,body:object={}):Promise<{ok:boolean;result?:unknown;description?:string;error_code?:number}>{
  const response=await fetch(`https://api.telegram.org/bot${botToken}/${method}`,{method:'POST',
   headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)});
  return await response.json();
@@ -45,8 +45,11 @@ export async function handleWebhook(request:Request,sessionKey:string,botToken:s
  const refunded=message.refunded_payment;
  if(isRecord(refunded)&&refunded.currency==='XTR'&&uuid.test(String(refunded.invoice_payload))&&
     isRecord(message.chat)&&message.chat.type==='private'){
-  const result=await rpc('vvr_shipyard_refunded',{p_order:refunded.invoice_payload,p_telegram:String(message.chat.id),
-   p_stars:Number(refunded.total_amount),p_charge:String(refunded.telegram_payment_charge_id??'')});
+  const receipt={p_order:refunded.invoice_payload,p_telegram:String(message.chat.id),
+   p_stars:Number(refunded.total_amount),p_charge:String(refunded.telegram_payment_charge_id??'')};
+  let result=await rpc('vvr_shipyard_refunded',receipt);
+  // Gem and support orders: the receipt closes an owner refund whose Telegram answer was lost.
+  if(result.ok&&result.data===false)result=await rpc('vvr_stars_refunded',receipt);
   return result.ok?ok():new Response('{}',{status:500});
  }
  const payment=message.successful_payment;
@@ -140,11 +143,21 @@ export async function handleStarsAction(action:string,body:Record<string,unknown
   if(!owner)return reply(403,{error:'owner_required'});
   const begin=await rpc('vvr_shipyard_refund_begin',{p_actor:player,p_order:body.order});
   if(!begin.ok)return reply(rpcError(begin.data),{error:'admin_request_rejected'});
-  const b=begin.data as {status:string;telegram?:string;charge?:string;ship?:boolean};
+  type Begin={status:string;current?:string;telegram?:string;charge?:string;ship?:boolean};
+  let b=begin.data as Begin;
+  if(b.status==='not_paid'&&b.current==='refunding'){
+   const again=await rpc('vvr_stars_refund_retry',{p_actor:player,p_order:body.order});
+   if(!again.ok)return reply(rpcError(again.data),{error:'admin_request_rejected'});
+   b=again.data as Begin;
+  }
   if(b.status!=='ok')return reply(200,b);
   const refund=await botApi(botToken,'refundStarPayment',{user_id:Number(b.telegram),telegram_payment_charge_id:b.charge}).catch(()=>null);
-  if(!refund&&b.ship)return reply(200,{status:'refund_pending'});
-  const finish=await rpc('vvr_stars_refund_finish',{p_actor:player,p_order:body.order,p_ok:refund?.ok===true});
+  // No answer: Telegram may already have returned the Stars. The order stays «refunding» with the gems held back;
+  // the signed receipt or a retry settles it. Only Telegram's own refusal restores the purchase.
+  // A 429 or 5xx is not a refusal either: a parallel retry may have refunded the charge meanwhile.
+  const done=refund?.ok===true||/CHARGE_ALREADY_REFUNDED/i.test(String(refund?.description??''));
+  if(!done&&refund?.error_code!==400)return reply(200,{status:'refund_pending'});
+  const finish=await rpc('vvr_stars_refund_finish',{p_actor:player,p_order:body.order,p_ok:done});
   return finish.ok?reply(200,finish.data):reply(rpcError(finish.data),{error:'admin_request_rejected'});
  }
  return reply(400,{error:'invalid_request'});
