@@ -61,6 +61,7 @@ wait "$second"
 test "$(sort "$results/promo-a" "$results/promo-b")" = "$(printf 'exhausted\nok')"
 test "$(pg -At -c "select uses from vvr.promo_codes where code='RACE1'")" = 1
 pg < tests/pg/w066-stars.sql
+pg < tests/pg/w066-stars-refund-receipt.sql
 pg < tests/pg/w066-shipyard.sql
 pg -c "update vvr.network_features set enabled=true where name='premium_shop';"
 pg < tests/pg/w066-premium-wallet.sql
