@@ -55,21 +55,21 @@ export function ShipyardRed({p,localView}:{p:Player;localView:ReactNode}){
    writePending(null);accept(next);
    if(next.status!=='ok'){setMessage('Серверная Верфь сейчас закрыта');return;}
    const done=next.operation?.kind===order.kind;
-   if(order.kind==='claim')setMessage(done?'Собрано '+fmt(next.operation!.delta)+' красных алмазов':next.result==='limit'?'Достигнут лимит алмазов':'Корабли продолжают добычу');
-   else setMessage(done?'Получено печатей призыва: '+next.operation!.detail.seals:'Недостаточно красных алмазов');
+   if(order.kind==='claim')setMessage(done?'Собрано рубинов: '+fmt(next.operation!.delta):next.result==='limit'?'Достигнут лимит рубинов':'Корабли продолжают добычу');
+   else setMessage(done?'Получено печатей призыва: '+next.operation!.detail.seals:'Недостаточно рубинов Верфи');
   }catch{setMessage('Нет связи · повторите, операция не будет засчитана дважды');}
   finally{setBusy(false)}
  }
  if(!communityEnabled)return <>{localView}</>;
  if(state?.status!=='ok'){
   const kept=p.redDiamonds??0;
-  const note=!tg()?.initData?'Красные алмазы учитываются на сервере · откройте игру в Telegram'
-   :state?.status==='disabled'?'Добыча красных алмазов переходит на сервер игры и откроется после запуска'
-   :failed?'Нет связи с сервером · красные алмазы доступны только онлайн':'Загрузка счёта Верфи…';
+  const note=!tg()?.initData?'Рубины Верфи учитываются на сервере · откройте игру в Telegram'
+   :state?.status==='disabled'?'Добыча рубинов Верфи переходит на сервер игры и откроется после запуска'
+   :failed?'Нет связи с сервером · рубины Верфи доступны только онлайн':'Загрузка счёта Верфи…';
   return <section className="naval-panel" aria-label="Драккары старого флота"><div className="naval-card">
-   <h4>Драккары · красные алмазы</h4>
+   <h4>Драккары · Рубины Верфи</h4>
    <p className="hint">{note}</p>
-   {kept>0&&<p className="hint">{`На устройстве · ${fmt(kept)} красных · сохранены, не тратятся`}</p>}
+   {kept>0&&<p className="hint">{`Рубины на устройстве: ${fmt(kept)} · сохранены, не тратятся`}</p>}
    {failed&&tg()?.initData&&<Action kind="secondary" onClick={load}>Повторить</Action>}
   </div></section>;
  }
@@ -78,21 +78,21 @@ export function ShipyardRed({p,localView}:{p:Player;localView:ReactNode}){
  const waitMs=ready>0||s.rate<=0?0:Math.ceil((1-stored%1)*3_600_000/s.rate);
  const pending=readPending();
  return <section className="naval-panel" aria-label="Драккары старого флота"><div className="naval-card">
-  <h4>Драккары · красные алмазы</h4>
-  <div className="harbor-economy"><strong className="content-with-icon"><Icon name="red-diamond"/>{`${fmt(s.balance)} красных алмазов`}</strong>
-   <span>{`Игровые, без вывода · ${s.rate} в час · запас до ${cap}`}</span></div>
+  <h4>Драккары · Рубины Верфи</h4>
+  <div className="harbor-economy"><strong className="content-with-icon"><Icon name="red-diamond"/>{`Рубины Верфи: ${fmt(s.balance)}`}</strong>
+   <span>{`Игровая валюта · без вывода · ${s.rate} в час · запас до ${cap}`}</span></div>
   <details className="saga-disclosure"><summary>{`На кораблях · ${Math.floor(stored)} из ${cap}`}</summary>
-   <p>{`Баланс и добыча хранятся на сервере игры. Драккары (${s.levels.map(l=>'ур. '+l).join(', ')}) добывают по ${s.rules.perLevelHour} красному в час за уровень, запас — до ${s.rules.maxStoredHours} часов. Красные алмазы меняются только на печати призыва и не выводятся.`}</p></details>
-  <CollectionStatus title="Следующий алмаз" waitMs={waitMs} progress={ready>0?1:stored%1} readyText={`К сбору · ${ready} красных алмазов`}/>
+   <p>{`Баланс и добыча хранятся на сервере игры. Драккары (${s.levels.map(l=>'ур. '+l).join(', ')}) добывают по ${s.rules.perLevelHour} рубину в час за уровень, запас — до ${s.rules.maxStoredHours} часов. Рубины Верфи меняются только на печати призыва и не выводятся.`}</p></details>
+  <CollectionStatus title="Следующий рубин" waitMs={waitMs} progress={ready>0?1:stored%1} readyText={`К сбору · рубинов: ${ready}`}/>
   <Action disabled={busy||ready<=0} onClick={()=>void send(pending?.kind==='claim'?pending:{kind:'claim',operationId:crypto.randomUUID()})}>
-   {ready>0?'Забрать '+ready+' красных алмазов':'Добыча продолжается'}</Action>
+   {ready>0?'Забрать рубины · '+ready:'Добыча продолжается'}</Action>
   <div className="row"><Icon name="red-diamond"/><div className="row-content"><strong>Обмен у корабельщика</strong>
-   <small>{`${price} красных алмазов → 1 печать призыва для спутников`}</small></div>
+   <small>{`${price} рубинов → 1 печать призыва`}</small></div>
    <Action disabled={busy||affordable<1} onClick={()=>void send(pending?.kind==='seal'&&pending.count===1?pending:{kind:'seal',count:1,operationId:crypto.randomUUID()})}>
-    {affordable<1?`Нужно ${price} красных`:`Обменять · ${price} красных`}</Action>
+    {affordable<1?`Нужно ${price} рубинов`:`Обменять · ${price} рубинов`}</Action>
   </div>
   {affordable>1&&<Action kind="secondary" disabled={busy} onClick={()=>void send(pending?.kind==='seal'&&pending.count===affordable?pending:{kind:'seal',count:affordable,operationId:crypto.randomUUID()})}>
-   {`Обменять все · ${affordable} печ. за ${affordable*price} красных`}</Action>}
+   {`Обменять все · ${affordable} печ. за ${affordable*price} рубинов`}</Action>}
   {message&&<p role="status" className="hint">{message}</p>}
  </div></section>;
 }

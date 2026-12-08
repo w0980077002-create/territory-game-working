@@ -510,16 +510,16 @@ export const useGame=create<Store>((set,get)=>{
  shipAction:(action,id)=>{const g=get(),now=Date.now(),p=g.p,s=p.shipyard??starterShipyard(now);
   // With a W066 server the reds live only there: the device balance can be neither collected nor spent,
   // so an edited save, an old copy or a second device cannot bypass the server account or its reset.
-  if(serverReds&&(action==='claim'||action==='trade')){g.notice('Красные алмазы учитываются на сервере · откройте Верфь в Telegram');return}
+  if(serverReds&&(action==='claim'||action==='trade')){g.notice('Рубины Верфи учитываются на сервере · откройте Верфь в Telegram');return}
   if(action==='claim'){
    const n=shipClaimable(s,now);if(n<=0){g.notice('Корабли продолжают добычу');return}
-   if((p.redDiamonds??0)+n>1_000_000_000){g.notice('Достигнут лимит алмазов');return}
-   if(g.mutate(q=>{claimShips(q,now)})){haptic(true);g.notice('Собрано '+n+' красных алмазов')}
+   if((p.redDiamonds??0)+n>1_000_000_000){g.notice('Достигнут лимит рубинов');return}
+   if(g.mutate(q=>{claimShips(q,now)})){haptic(true);g.notice('Собрано рубинов: '+n)}
    return;
   }
   if(action==='trade'){
    const price=SHIP_RULES.sealPrice;if(performance.now()-lastSealTrade<600)return;
-   if((p.redDiamonds??0)<price){g.notice(`Нужно ${price} красных алмазов · корабли добывают их в походе`);return}
+   if((p.redDiamonds??0)<price){g.notice(`Нужно ${price} рубинов Верфи · корабли добывают их в походе`);return}
    if(g.mutate(q=>{q.redDiamonds=(q.redDiamonds??0)-price;addRes(q,'seal',1)})){lastSealTrade=performance.now();haptic(true);g.notice('Печать призыва получена · призыв в окне «Спутники»')}
    return;
   }

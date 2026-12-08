@@ -155,13 +155,13 @@ async function harvest({page,button,close,read},now){
  assert.equal(collected.chaosite,p.chaosite);
  assert.equal(await mine.isDisabled(),true);
  await page.getByRole('navigation',{name:'Постройки гавани'}).getByRole('button',{name:'Верфь',exact:true}).tap();
- await page.getByText('Следующий алмаз через').waitFor();
+ await page.getByText('Следующий рубин через').waitFor();
  assert.match(await page.locator('.collection-status').innerText(),/00:01/);
  assert.equal(await button('Добыча продолжается').isDisabled(),true);
  await page.clock.setFixedTime(now+3_000);
- await button(/^Забрать 1 красных алмазов/).tap();
+ await button(/^Забрать рубины · 1/).tap();
  assert.equal((await read()).redDiamonds,(p.redDiamonds??0)+1);
- await page.getByText('Следующий алмаз через').waitFor();
+ await page.getByText('Следующий рубин через').waitFor();
  await close();
  await page.reload();
  await page.waitForFunction(()=>!!window.__lootborn?.battle);
