@@ -16,6 +16,8 @@ import {Icon} from './Icon';
 import {MiniReward} from './MiniReward';
 import './worldBoss.css';
 import {art} from '../data/catalog';
+/** Others' hits show up within 15 s; your own hit answers with the new state at once (Мастер-ТЗ №14: was 5 s). */
+const BOSS_POLL_MS=15_000;
 
 const BOSSES=['minotaur_echo','fire_abyss_lord','spider_queen','fungal_king','capybara_bruiser','senior_driller','moss_eater'];
 const num=(n:number)=>Math.round(n).toLocaleString('ru');
@@ -98,7 +100,7 @@ export function WorldBossPanel({p}:{p:Player}){
  const [hit,setHit]=useState<{n:number;damage:number;critical:boolean;killing?:boolean}|null>(null);
  const accept=useCallback((s:BossState)=>{setData(s);setOffset(Date.parse(s.serverNow)-Date.now());setError('')},[]);
  const load=useCallback(()=>bossState().then(accept).catch((e:unknown)=>setError(e instanceof BossError?e.code:'world_boss_unavailable')),[accept]);
- useEffect(()=>{void load();const poll=setInterval(()=>{if(!document.hidden)void load()},5000),tick=setInterval(()=>setNow(Date.now()),500);return ()=>{clearInterval(poll);clearInterval(tick)}},[load]);
+ useEffect(()=>{void load();const poll=setInterval(()=>{if(!document.hidden)void load()},BOSS_POLL_MS),tick=setInterval(()=>setNow(Date.now()),500);return ()=>{clearInterval(poll);clearInterval(tick)}},[load]);
  const serverNow=now+offset,e=data?.event??null;
  const readyIn=e?.me.nextHitAt?Date.parse(e.me.nextHitAt)-serverNow:0;
  const hitsLeft=e?e.dailyHits-e.me.hitsToday:0;

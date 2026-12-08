@@ -96,3 +96,24 @@ test('the start-up entry no longer depends on a local first-entry flag', () => {
  assert.doesNotMatch(src,/analytics-entered/);
  assert.match(src,/track\('enter',\{version,stage:p\.stage,source:acquisitionSource\(startParam\)\}\)/);
 });
+
+test('fights are summed per mode: one «battles» fact per 5 minutes, at 50 fights, or when the page hides (ТЗ14)',async()=>{
+ let now=2_000_000;const sent:Record<string,unknown>[][]=[];
+ const a=createAnalytics(async events=>{sent.push(events as Record<string,unknown>[])},()=>now,undefined,{summarizeBattles:true});
+ for(let i=0;i<10;i++)a.add('battle',{mode:'Campaign',win:i!==3,seconds:30,stage:i+1});
+ a.add('battle',{mode:'farm',win:true,seconds:5,stage:2});
+ a.add('stage',{stage:11,level:4});
+ await a.flush();
+ assert.deepEqual(sent[0].map(e=>e.kind),['stage'],'nothing per fight; summaries wait');
+ assert.equal(a.pendingBattles(),11);
+ now+=5*60_000;await a.flush();
+ const sums=sent[1].filter(e=>e.kind==='battles').map(({id:_id,session:_s,ago:_a,...rest})=>rest);
+ assert.deepEqual(sums,[{kind:'battles',mode:'campaign',count:10,wins:9,seconds:300,stage:10},{kind:'battles',mode:'farm',count:1,wins:1,seconds:5,stage:2}]);
+ for(let i=0;i<50;i++)a.add('battle',{mode:'campaign',win:true,seconds:1,stage:1});
+ assert.equal(a.pendingBattles(),0,'the 50th fight closes the summary at once');
+ a.add('battle',{mode:'arena',win:false,seconds:60,stage:1});
+ await a.flush(true);
+ assert.equal(a.pendingBattles(),0,'hiding the page sends every open summary');
+ const all=sent.flat().filter(e=>e.kind==='battles');
+ assert.equal(all.reduce((n,e)=>n+Number(e.count),0),62,'every fight is counted exactly once');
+});

@@ -6,6 +6,7 @@
  */
 import type {Player} from '../core/types';
 import {tg} from '../core/telegram';
+import {communityEnabled,directGatewayEnabled,directOrEdge,CommunityError,type DirectAction} from '../community/client';
 import {grant,type Reward} from '../saga/rewards';
 import {boxOf,peekBox} from '../saga/save';
 
@@ -53,13 +54,31 @@ async function call<T>(action:string,extra:Record<string,unknown>={}):Promise<T>
  if(!res.ok)throw new BossError(String(body.error??'world_boss_unavailable'));
  return body as T;
 }
-export const bossState=()=>call<BossState>('state');
+/**
+ * Player actions go to the database gateway with the community session (Мастер-ТЗ №14): no Edge invocation per poll.
+ * The Edge Function stays the fallback and serves local QA (?wb=local). The database answers the same JSON.
+ */
+async function viaGateway<T>(action:DirectAction,body:object,edge:()=>Promise<T>):Promise<T>{
+ if(localQa()||!communityEnabled||!directGatewayEnabled())return edge();
+ try{return await directOrEdge<T>(action,body,edge)}
+ catch(e){
+  if(e instanceof BossError)throw e;
+  if(e instanceof CommunityError)throw new BossError(e.status===409&&e.detail?.startsWith('world_boss_')?e.detail:
+   e.status===400?'world_boss_bad_request':'world_boss_unavailable');
+  throw new BossError('world_boss_offline');
+ }
+}
+export const bossState=()=>viaGateway<BossState>('boss_state',{},()=>call<BossState>('state'));
 /** A failed network attempt is retried with the same request id, so it can land at most once. */
 export async function bossAttack(requestId=crypto.randomUUID()){
- try{return await call<BossState>('attack',{requestId})}
- catch(e){if(e instanceof BossError&&e.code==='world_boss_offline')return call<BossState>('attack',{requestId});throw e}
+ const edge=async()=>{
+  try{return await call<BossState>('attack',{requestId})}
+  catch(e){if(e instanceof BossError&&e.code==='world_boss_offline')return call<BossState>('attack',{requestId});throw e}
+ };
+ return viaGateway<BossState>('boss_attack',{requestId},edge);
 }
-export const bossClaim=(eventId:string,kind:string)=>call<{eventId:string;kind:string;payload:BossReward;firstClaim:boolean}>('claim',{eventId,kind});
+type Claimed={eventId:string;kind:string;payload:BossReward;firstClaim:boolean};
+export const bossClaim=(eventId:string,kind:string)=>viaGateway<Claimed>('boss_claim',{eventId,kind},()=>call<Claimed>('claim',{eventId,kind}));
 export const bossAdminStart=(input:{title:string;boss:string;minutes:number;maxHp:number;config:Record<string,unknown>})=>call<BossState>('admin_start',input);
 export const bossAdminEnd=(eventId:string)=>call<BossState>('admin_end',{eventId});
 

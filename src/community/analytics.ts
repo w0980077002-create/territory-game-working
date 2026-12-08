@@ -13,9 +13,12 @@ function restore(saved:unknown,now:number):Pending[]{
  return saved.filter((e):e is Pending=>!!e&&typeof e==='object'&&uuid.test(String(e.id))&&uuid.test(String(e.session))&&
   typeof e.kind==='string'&&Number.isFinite(e.at)&&now-e.at<MAX_AGE_MS&&e.at<=now+60_000&&!!e.data&&typeof e.data==='object');
 }
-export const ANALYTICS_BATCH=25,ANALYTICS_QUEUE=200,ANALYTICS_FLUSH_MS=20_000,ANALYTICS_URGENT_MS=1000;
+export const ANALYTICS_BATCH=25,ANALYTICS_QUEUE=200,ANALYTICS_FLUSH_MS=60_000,ANALYTICS_URGENT_MS=1000;
+/** Fights are summed per mode and sent as one «battles» fact at most every 5 minutes, at 50 fights, or on hide (#81, ТЗ14). */
+export const BATTLE_SUMMARY_MS=5*60_000,BATTLE_SUMMARY_MAX=50;
+type BattleSum={count:number;wins:number;seconds:number;stage:number;since:number};
 // Telegram's invoice callback often comes just before the player closes the Mini App: it is sent within a second,
-// not on the next 20-second tick (a cancelled bundle on Android was lost that way).
+// not on the next regular tick (a cancelled bundle on Android was lost that way).
 const urgentKinds=new Set<AnalyticsKind>(['checkout']);
 const version='1.0';
 const token=(value:string,max:number)=>value.toLowerCase().replace(/[^a-z0-9_.:-]+/g,'_').slice(0,max)||'unknown';
@@ -25,7 +28,8 @@ export function cleanErrorMessage(message:string){
  return message.replace(/https?:\/\/\S+/g,'<url>').replace(/[\w.+-]+@[\w.-]+/g,'<email>').replace(/\d{4,}/g,'#').replace(/\s+/g,' ').trim().slice(0,120);
 }
 
-export function createAnalytics(send:(events:object[],closing:boolean)=>Promise<unknown>,now=()=>Date.now(),store?:AnalyticsStore){
+export function createAnalytics(send:(events:object[],closing:boolean)=>Promise<unknown>,now=()=>Date.now(),store?:AnalyticsStore,
+ options:{summarizeBattles?:boolean}={}){
  const session=crypto.randomUUID();
  let saved:unknown;
  try{saved=store?.load()}catch{saved=undefined}
@@ -33,7 +37,31 @@ export function createAnalytics(send:(events:object[],closing:boolean)=>Promise<
  const persist=()=>{try{store?.save(queue)}catch{/* storage full or private mode: the queue still lives in memory */}};
  const errors=new Map<string,number>();
  let flushing=false,again=false,retryAt=0,soon:ReturnType<typeof setTimeout>|undefined;
+ const sums=new Map<string,BattleSum>();
+ /** Moves finished summaries (or all of them, when the page hides) into the queue as «battles» facts. */
+ const settle=(all:boolean)=>{
+  for(const [mode,sum] of sums){
+   if(!all&&sum.count<BATTLE_SUMMARY_MAX&&now()-sum.since<BATTLE_SUMMARY_MS)continue;
+   sums.delete(mode);
+   push('battles',{mode,count:sum.count,wins:sum.wins,seconds:sum.seconds,stage:sum.stage});
+  }
+ };
+ const push=(kind:AnalyticsKind,data:AnalyticsData)=>{
+  queue.push({id:crypto.randomUUID(),session,kind,at:now(),data});
+  if(queue.length>ANALYTICS_QUEUE)queue.splice(0,queue.length-ANALYTICS_QUEUE);
+  persist();
+ };
  const add=(kind:AnalyticsKind,data:AnalyticsData)=>{
+  if(options.summarizeBattles&&kind==='battle'){
+   const mode=token(String(data.mode??'unknown'),16);
+   const sum=sums.get(mode)??{count:0,wins:0,seconds:0,stage:1,since:now()};
+   sum.count++;if(data.win===true)sum.wins++;
+   sum.seconds+=Math.max(0,Math.min(3600,Math.round(Number(data.seconds)||0)));
+   sum.stage=Math.max(sum.stage,Math.max(1,Math.round(Number(data.stage)||1)));
+   sums.set(mode,sum);
+   settle(false);
+   return;
+  }
   if(kind==='error'){
    const code=token(String(data.code??'error'),40),seen=errors.get(code)??0;
    if(seen>=5)return;
@@ -42,13 +70,12 @@ export function createAnalytics(send:(events:object[],closing:boolean)=>Promise<
   }
   for(const key of ['mode','sku','currency','version','source','from','result','phase','order'])
    if(typeof data[key]==='string')data={...data,[key]:token(data[key] as string,key==='sku'?48:key==='order'?36:24)};
-  queue.push({id:crypto.randomUUID(),session,kind,at:now(),data});
-  if(queue.length>ANALYTICS_QUEUE)queue.splice(0,queue.length-ANALYTICS_QUEUE);
-  persist();
+  push(kind,data);
   if(urgentKinds.has(kind)&&!soon)soon=setTimeout(()=>{soon=undefined;void flush()},ANALYTICS_URGENT_MS);
  };
  /** `closing`: the page is being hidden, so the request is sent with keepalive and survives the WebView closing. */
  const flush=async(closing=false):Promise<void>=>{
+  settle(closing);
   if(flushing){again=true;return}
   if(!queue.length||now()<retryAt)return;
   flushing=true;again=false;
@@ -65,7 +92,7 @@ export function createAnalytics(send:(events:object[],closing:boolean)=>Promise<
   // A flush asked for while one was in flight (an urgent event) runs right after it.
   if(again&&!retryAt)return flush(closing);
  };
- return {session,queue,add,flush};
+ return {session,queue,add,flush,pendingBattles:()=>[...sums.values()].reduce((n,s)=>n+s.count,0)};
 }
 
 export function queueStore(key:string):AnalyticsStore{
@@ -82,8 +109,10 @@ export function startAnalytics(startParam?:string|null){
  if(started)return;
  started=true;
  const client=import('./client');  // loaded up front: on hide there is no time left to fetch a module
- const sender=createAnalytics((events,closing)=>client.then(({community,communityKeepalive})=>
-  closing?communityKeepalive('track',{events}):community('track',{events})),undefined,queueStore(SAVE_KEY+':analytics-queue'));
+ // Reports go straight to the database (vvr_direct); the Edge Function remains the fallback (Мастер-ТЗ №14).
+ const sender=createAnalytics((events,closing)=>client.then(({community,communityKeepalive,directOrEdge})=>
+  directOrEdge('track',{events},()=>closing?communityKeepalive('track',{events}):community('track',{events}),undefined,closing)),
+  undefined,queueStore(SAVE_KEY+':analytics-queue'),{summarizeBattles:true});
  setAnalyticsSink(sender.add);
  const p=useGame.getState().p;
  track('enter',{version,stage:p.stage,source:acquisitionSource(startParam)});

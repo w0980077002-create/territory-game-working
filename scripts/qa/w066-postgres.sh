@@ -463,3 +463,16 @@ wait "$first"
 wait "$second"
 test "$(sort "$results/red-a" "$results/red-b")" = $'ok\nrequest_pending'
 echo 'W066 red ledger: one concurrent withdrawal hold'
+
+# Direct gateway (Мастер-ТЗ №14): tokens made by the Edge Function's own issueVvrSession are checked by the database.
+direct_key=$(od -An -N48 -tx1 /dev/urandom | tr -d ' \n')
+pg -c "create schema if not exists vault; create table if not exists vault.decrypted_secrets(name text,decrypted_secret text);
+ delete from vault.decrypted_secrets where name='VVR_SESSION_SECRET'; insert into vault.decrypted_secrets values('VVR_SESSION_SECRET','$direct_key');"
+direct_player=$(pg -At -c "select vvr.resolve_player('77001','Direct test')")
+read -r direct_valid direct_expired direct_foreign < <(node --import tsx scripts/qa/direct-token.ts "$direct_key" "$direct_player")
+pg -At -c "select set_config('t.player','$direct_player',false),set_config('t.valid','$direct_valid',false),
+ set_config('t.expired','$direct_expired',false),set_config('t.foreign','$direct_foreign',false)" \
+ -v player="$direct_player" -v valid="$direct_valid" -v expired="$direct_expired" -v foreign="$direct_foreign" \
+ -f /dev/stdin < tests/pg/w066-direct-gateway.sql | grep -q 'ok direct gateway'
+pg -c "drop table vault.decrypted_secrets;"
+echo 'W066 direct gateway: session tokens, rights, track, boss, rollup'
