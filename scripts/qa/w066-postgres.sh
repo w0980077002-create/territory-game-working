@@ -96,6 +96,8 @@ wait "$first"; wait "$second"
 test "$(pg -At -c "select status from vvr.stars_orders where charge_id='refund-race-charge'")" = refunded
 test "$(pg -At -c "select count(*) from vvr.finance_ledger where kind='stars_refund' and ref='refund-race-charge'")" = 1
 test "$(pg -At -c "select $gems_before-balance from vvr.wallets w join vvr.players p on p.id=w.player_id where p.telegram_id='48101' and resource='paid_gems'")" = "$(pg -At -c "select gems from vvr.stars_orders where charge_id='refund-race-charge'")"
+# Later scenarios add their own owner: remove the one this race created.
+pg -c "delete from vvr.admin_credentials where player_id in (select id from vvr.players where telegram_id='48100'); delete from vvr.admin_access where player_id in (select id from vvr.players where telegram_id='48100');"
 pg < tests/pg/w066-shipyard.sql
 pg -c "update vvr.network_features set enabled=true where name='premium_shop';"
 pg < tests/pg/w066-premium-wallet.sql
