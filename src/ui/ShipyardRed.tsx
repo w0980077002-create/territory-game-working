@@ -77,10 +77,12 @@ export function ShipyardRed({p,localView}:{p:Player;localView:ReactNode}){
  const price=s.rules.sealPrice,affordable=Math.min(s.rules.maxSeals,Math.floor(s.balance/price));
  const waitMs=ready>0||s.rate<=0?0:Math.ceil((1-stored%1)*3_600_000/s.rate);
  const pending=readPending();
+ const levelText=(l:number[])=>l.map(n=>'ур. '+n).join(', '),serverLevels=levelText(s.levels),localLevels=levelText(legacyLevels(p.shipyard));
  return <section className="naval-panel" aria-label="Драккары старого флота"><div className="naval-card">
   <h4>Драккары · Рубины Верфи</h4>
   <div className="harbor-economy"><strong className="content-with-icon"><Icon name="red-diamond"/>{`Рубины Верфи: ${fmt(s.balance)}`}</strong>
    <span>{`Игровая валюта · без вывода · ${s.rate} в час · запас до ${cap}`}</span></div>
+  {localLevels!==serverLevels&&<p className="hint shipyard-fleet-note">{`Суда на причалах (${localLevels}) ходят в морские походы на этом устройстве. Рубины Верфи добывает флот на сервере: ${serverLevels}.`}</p>}
   <details className="saga-disclosure"><summary>{`На кораблях · ${Math.floor(stored)} из ${cap}`}</summary>
    <p>{`Баланс и добыча хранятся на сервере игры. Драккары (${s.levels.map(l=>'ур. '+l).join(', ')}) добывают по ${s.rules.perLevelHour} рубину в час за уровень, запас — до ${s.rules.maxStoredHours} часов. Рубины Верфи меняются только на печати призыва и не выводятся.`}</p></details>
   <CollectionStatus title="Следующий рубин" waitMs={waitMs} progress={ready>0?1:stored%1} readyText={`К сбору · рубинов: ${ready}`}/>
