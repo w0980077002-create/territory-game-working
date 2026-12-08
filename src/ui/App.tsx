@@ -115,7 +115,7 @@ function ResourceSources({kind,returnTo}:{kind:string;returnTo?:string}){const g
   {kind==='chaosite'&&<>{mine}{quests}<Row icon="ship" title="Северная гавань" detail="Шахта и мастерские"><Action kind="secondary" onClick={()=>g.open('port')}>Перейти</Action></Row><p className="hint">Хаосит тратится на вход в Логово мини-босса и Царство тьмы.</p></>}
   {kind==='tokens'&&<><Row icon="arena" title="Победы на Арене" detail="Поединки с противниками под управлением игры">{go('arena')}</Row>{quests}<p className="hint">Жетоны Арены тратятся на припасы в Лавке сокровищ.</p></>}
   {kind==='horn'&&<><Row icon="horn" title="Восстановление со временем" detail={`1 заряд за ${balance.horn_test_settings.recharge_one_charge_every_seconds/60} мин · до ${balance.horn_test_settings.maximum_charges}`}/>{daily}{quests}{shop}</>}
-  {(Object.hasOwn(resources,kind)||kind==='dusk')&&<><Row icon="portal" title="Царство тьмы" detail={kind==='dusk'?'Победа над владыкой этажа.':resources[kind as ResId].source}>{go('realm')}</Row>{kind==='seal'&&<><Row icon="arena" title="Победить на Арене">{go('arena')}</Row><Row icon="ship" title="Верфь драккаров" detail={`Обмен ${SHIP_RULES.sealPrice} красных алмазов → 1 печать`}>{go('shipyard')}</Row></>}{kind!=='dusk'&&shop}</>}
+  {(Object.hasOwn(resources,kind)||kind==='dusk')&&<><Row icon="portal" title="Царство тьмы" detail={kind==='dusk'?'Победа над владыкой этажа.':resources[kind as ResId].source}>{go('realm')}</Row>{kind==='seal'&&<><Row icon="arena" title="Победить на Арене">{go('arena')}</Row><Row icon="ship" title="Верфь драккаров" detail={`Обмен ${SHIP_RULES.sealPrice} рубинов Верфи → 1 печать`}>{go('shipyard')}</Row></>}{kind!=='dusk'&&shop}</>}
   {materials[kind]&&kind!=='dusk'&&<><Row icon="axes" title={regions[materialIds.indexOf(kind)]?.name??'Основная глава'} detail="Материал за победы в регионе. В кузнице также доступен обмен 3 → 1."/>{quests}{shop}</>}
  </>}
 function ItemDecisions({item,p,isTrophy,onRewardResolved}:{item:Item;p:Player;isTrophy:boolean;onRewardResolved:()=>void}){
@@ -445,7 +445,7 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
   <HarborScene view="port" ships={fleet.ships} badges={!communityEnabled&&claimable>0?{shipyard:'+'+claimable}:undefined} onNavigate={destination=>{setRealmFromHarbor(destination==='realm');g.open(destination)}}/>
   <button type="button" className="harbor-help" aria-expanded={harborHelp} aria-label="Что такое Верфь, Тёмная энергия и Камни" onClick={()=>setHarborHelp(v=>!v)}>{harborHelp?'×':'?'}</button>
   <ul className="harbor-guide" id="harbor-guide">
-   <li><button type="button" onClick={()=>g.open('shipyard')}><Icon name="red-diamond"/><span><b>Верфь{!communityEnabled&&claimable>0?` · +${claimable}`:''}</b><small>Игровые красные · {SHIP_RULES.sealPrice} → 1 печать</small></span></button></li>
+   <li><button type="button" onClick={()=>g.open('shipyard')}><Icon name="red-diamond"/><span><b>Верфь{!communityEnabled&&claimable>0?` · +${claimable}`:''}</b><small>{`Рубины Верфи · ${SHIP_RULES.sealPrice} → 1 печать`}</small></span></button></li>
    <li><button type="button" onClick={()=>g.open('darkgear')}><Icon name="essence"/><span><b>Тёмная энергия</b><small>Свои 12 слотов · из Царства тьмы</small></span></button></li>
    <li><button type="button" onClick={()=>g.open('gems')}><Icon name="gem"/><span><b>Камни</b><small>В гнёзда 12 основных слотов</small></span></button></li>
   </ul>
@@ -454,13 +454,13 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
  </div>}
  {panel==='shipyard'&&<>
   <HarborScene view="shipyard" ships={fleet.ships} selectedShipId={currentShip.id} onChooseShip={setSelectedShipId}/>
-  <ShipyardRed p={p} localView={<section className="naval-panel" aria-label="Драккары старого флота"><div className="naval-card"><h4>Драккары · красные алмазы</h4>
-  <div className="harbor-economy"><strong className="content-with-icon"><Icon name="red-diamond"/>{fmt(p.redDiamonds??0)} красных алмазов</strong><span>Игровые, без вывода · {shipRate(fleet)} в час · запас до {shipCapacity(fleet)}</span></div>
-  <details className="saga-disclosure"><summary>На кораблях · {Math.floor(fleet.stored)} из {shipCapacity(fleet)}</summary><p>Драккары старого флота добывают игровые красные алмазы и вне игры: только для обмена на печати, без вывода. Запас рассчитан на 12 часов.</p></details>
-  {shipLimit?<p className="hint">Достигнут лимит алмазов. Обменяйте часть запаса у корабельщика.</p>:<CollectionStatus title="Следующий алмаз" waitMs={shipWait} progress={shipProgress} readyText={`К сбору · ${claimable} красных алмазов`}/>}
-  <Action disabled={claimable<=0||shipLimit} onClick={()=>g.shipAction('claim')}>{claimable>0?'Забрать '+claimable+' красных алмазов':'Добыча продолжается'}</Action>
-  <Row icon="red-diamond" title="Обмен у корабельщика" detail={`${SHIP_RULES.sealPrice} красных алмазов → 1 печать призыва для спутников`}>
-    <Action disabled={(p.redDiamonds??0)<SHIP_RULES.sealPrice} onClick={()=>g.shipAction('trade')}>{(p.redDiamonds??0)<SHIP_RULES.sealPrice?`Нужно ${SHIP_RULES.sealPrice} красных`:`Обменять · ${SHIP_RULES.sealPrice} красных`}</Action>
+  <ShipyardRed p={p} localView={<section className="naval-panel" aria-label="Драккары старого флота"><div className="naval-card"><h4>Драккары · Рубины Верфи</h4>
+  <div className="harbor-economy"><strong className="content-with-icon"><Icon name="red-diamond"/>{`Рубины Верфи: ${fmt(p.redDiamonds??0)}`}</strong><span>{`Игровая валюта · без вывода · ${shipRate(fleet)} в час · запас до ${shipCapacity(fleet)}`}</span></div>
+  <details className="saga-disclosure"><summary>{`На кораблях · ${Math.floor(fleet.stored)} из ${shipCapacity(fleet)}`}</summary><p>Драккары старого флота добывают рубины Верфи и вне игры: только для обмена на печати, без вывода. Запас рассчитан на 12 часов.</p></details>
+  {shipLimit?<p className="hint">Достигнут лимит рубинов. Обменяйте часть запаса у корабельщика.</p>:<CollectionStatus title="Следующий рубин" waitMs={shipWait} progress={shipProgress} readyText={`К сбору · рубинов: ${claimable}`}/>}
+  <Action disabled={claimable<=0||shipLimit} onClick={()=>g.shipAction('claim')}>{claimable>0?'Забрать рубины · '+claimable:'Добыча продолжается'}</Action>
+  <Row icon="red-diamond" title="Обмен у корабельщика" detail={`${SHIP_RULES.sealPrice} рубинов → 1 печать призыва`}>
+    <Action disabled={(p.redDiamonds??0)<SHIP_RULES.sealPrice} onClick={()=>g.shipAction('trade')}>{(p.redDiamonds??0)<SHIP_RULES.sealPrice?`Нужно ${SHIP_RULES.sealPrice} рубинов`:`Обменять · ${SHIP_RULES.sealPrice} рубинов`}</Action>
   </Row>
   </div></section>}/>
   <RedLedgerPanel ships={fleet.ships}/>

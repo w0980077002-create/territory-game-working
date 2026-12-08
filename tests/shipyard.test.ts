@@ -67,5 +67,5 @@ test('red diamonds have a real use: the harbor trades them for summon seals once
  const saved=parseSave([...data.values()][0])!;assert.equal(saved.redDiamonds,SHIP_RULES.sealPrice-1);assert.equal(resCount(saved,'seal'),s0+1,'the seal survives reload');
  const now=performance.now;performance.now=()=>now.call(performance)+1000;try{useGame.getState().shipAction('trade')}finally{performance.now=now}
  assert.equal(useGame.getState().p.redDiamonds,SHIP_RULES.sealPrice-1,'not enough diamonds changes nothing');assert.equal(seals(),s0+1);
- assert.match(useGame.getState().toast,new RegExp(`Нужно ${SHIP_RULES.sealPrice} красных алмазов`));
+ assert.match(useGame.getState().toast,new RegExp(`Нужно ${SHIP_RULES.sealPrice} рубинов Верфи`));
 });

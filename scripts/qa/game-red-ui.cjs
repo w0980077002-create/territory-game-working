@@ -1,4 +1,4 @@
-// Shipyard game reds against a mocked W066 route (the server rules are covered by tests/pg/w066-game-red.sql):
+// Shipyard Rubies (game reds) against a mocked W066 route (the server rules are covered by tests/pg/w066-game-red.sql):
 // server balance and claim, seal trade with a lost answer retried under the same operation (seals once),
 // insufficient balance, the closed feature (no local fallback, local reds unspendable), the owner's reset
 // mirrored on the save, no Cyrillic left on the EN Shipyard, RU and EN at 320/360/390/430 px without horizontal overflow. Run against `vite preview` (BASE_URL)
@@ -82,16 +82,21 @@ async function fits(page,label){
    // Server mode: balance, claim, trade with a lost answer, insufficient balance.
    const mock=server();
    const {context,page,errors}=await open(browser,{width,height,lang,mock,red:340});
-   const text=lang==='ru'?{bal:/65 красных алмазов/,claim:/Забрать 7 красных алмазов/,trade:/^Обменять · 20 красных$/,all:/Обменять все/,lost:/Нет связи/,got:/Получено печатей призыва: 1/}
-    :{bal:/65 red diamonds/,claim:/Claim 7 red diamonds/,trade:/^Trade · 20 red$/,all:/Trade all/,lost:/No connection/,got:/Summon seals received: 1/};
+   const text=lang==='ru'?{bal:/^Рубины Верфи: 65$/,claim:/Забрать рубины · 7/,trade:/^Обменять · 20 рубинов$/,all:/Обменять все/,lost:/Нет связи/,got:/Получено печатей призыва: 1/}
+    :{bal:/^Shipyard Rubies: 65$/,claim:/Claim rubies · 7/,trade:/^Trade · 20 rubies$/,all:/Trade all/,lost:/No connection/,got:/Summon seals received: 1/};
    await card(page).getByText(text.bal).waitFor();
    assert.equal(mock.s.calls[0].kind,'state');
    assert.deepEqual(mock.s.calls[0].legacyLevels,[1]);
    assert.equal(mock.s.calls[0].legacyBalance,340,'the device reports its local balance once as evidence');
    await fits(page,label);
+   // The Shipyard currency is named apart from the backed red diamonds.
+   const labels=lang==='ru'?[/^Драккары · Рубины Верфи$/,/^Игровая валюта · без вывода · 5 в час · запас до 60$/,/^20 рубинов → 1 печать призыва$/]
+    :[/^Drakkars · Shipyard Rubies$/,/^Game currency · no withdrawal · 5 per hour · stock up to 60$/,/^20 rubies → 1 summon seal$/];
+   for(const l of labels)await card(page).getByText(l).waitFor();
+   assert.doesNotMatch(await card(page).innerText(),/красн|алмаз|red diamond/i,label+' old currency name');
    if(shots)await page.screenshot({path:`${shots}/server-${label.replace(' ','-')}.png`});
    await card(page).getByRole('button',{name:text.claim}).tap();
-   await card(page).getByText(lang==='ru'?/72 красных алмазов/:/72 red diamonds/).waitFor();
+   await card(page).getByText(lang==='ru'?/^Рубины Верфи: 72$/:/^Shipyard Rubies: 72$/).waitFor();
    const before=await seals(page);
    mock.s.dropNextSeal=true;
    await card(page).getByRole('button',{name:text.trade}).tap();
@@ -104,7 +109,7 @@ async function fits(page,label){
    assert.equal(await seals(page),before+1,'one seal for one operation');
    assert.equal(mock.s.balance,52);
    await card(page).getByRole('button',{name:text.all}).tap();
-   await card(page).getByText(lang==='ru'?/12 красных алмазов/:/12 red diamonds/).waitFor();
+   await card(page).getByText(lang==='ru'?/^Рубины Верфи: 12$/:/^Shipyard Rubies: 12$/).waitFor();
    assert.equal(await seals(page),before+3);
    assert.equal(await card(page).getByRole('button',{name:text.trade}).count(),0,'trade disabled text when short');
    assert.equal(await page.evaluate(()=>window.__lootborn.useGame.getState().p.redDiamonds),340,'server trades never touch the local balance');
@@ -119,12 +124,14 @@ async function fits(page,label){
    const p=await local.page.evaluate(()=>window.__lootborn.useGame.getState().p);
    assert.equal(p.redDiamonds,0);assert.equal(p.redResets.backup[run].red,340);
    await card(local.page).getByText(lang==='ru'?/откроется после запуска/:/opens after launch/).waitFor();
+   assert.doesNotMatch(await card(local.page).innerText(),/красн|алмаз|red diamond/i,label+' closed card name');
    assert.equal(await card(local.page).getByRole('button').count(),0,'no claim or trade while closed');
    // A forged local balance cannot be claimed or traded through the store either.
    const forged=await local.page.evaluate(()=>{const g=window.__lootborn.useGame.getState();g.mutate(q=>{q.redDiamonds=5000});
     const seals=g.p.saga?.n['res:seal']??0;g.shipAction?.('trade');g.shipAction?.('claim');const n=window.__lootborn.useGame.getState().p;
     return {red:n.redDiamonds,seals:n.saga?.n['res:seal']??0,before:seals}});
    assert.equal(forged.red,5000);assert.equal(forged.seals,forged.before,'local trade is blocked in a server build');
+   await card(local.page).getByText(lang==='ru'?/^Рубины на устройстве: 5\s000 · сохранены, не тратятся$/:/^Rubies on this device: 5\s000 · kept, not spendable$/).waitFor();
    await fits(local.page,label+' closed');
    if(lang==='en'){
     const cyr=await local.page.evaluate(()=>{const root=document.querySelector('[data-panel="shipyard"]')||document.body;
