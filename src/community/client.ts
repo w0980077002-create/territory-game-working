@@ -1,4 +1,5 @@
 import {tg} from '../core/telegram';
+import {CommunityError,createDirectGateway,restBaseOf,type DirectAction} from './direct';
 
 const endpoint=import.meta.env.VITE_VVR_COMMUNITY_URL as string|undefined;
 export const communityEnabled=!!endpoint;
@@ -23,9 +24,7 @@ export type GuildState={
 export type Chat={moderator:boolean;messages:{id:number;name:string;text:string;at:string}[]};
 type Season={id:string;name:string;starts_at:string;ends_at:string};
 export type Ranking={season:Season|null;seasons:Season[];rows:{rank:number;name:string;points:number;mine:boolean}[]};
-export class CommunityError extends Error {
- constructor(readonly status:number){super(String(status));}
-}
+export {CommunityError};
 let session:Promise<string>|undefined;
 
 async function request<T>(action:string,body:object,token?:string,signal?:AbortSignal,path='',keepalive=false):Promise<T>{
@@ -66,6 +65,15 @@ export function community<T>(action:string,body:object={},signal?:AbortSignal){
 export function communityKeepalive<T>(action:string,body:object){
  return authenticated<T>(action,body,undefined,'',true);
 }
+
+// ── Direct database gateway (Мастер-ТЗ №14): see ./direct.ts ──
+const gateway=createDirectGateway({
+ restBase:restBaseOf(endpoint),key:(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string|undefined)??'',
+ token:()=>connectCommunity(),
+});
+export const directGatewayEnabled=gateway.enabled;
+export const directOrEdge=gateway.directOrEdge;
+export type {DirectAction};
 
 type BrotherhoodResource='gold'|'gems'|'horn'|'chaosite'|'rune_scrolls'|'summon_seals'|'relic_shards';
 export type BrotherhoodResources=Partial<Record<BrotherhoodResource,number>>;

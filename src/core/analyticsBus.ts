@@ -3,7 +3,7 @@
  * the W066 sender (src/community/analytics.ts) attaches itself only for signed Telegram players.
  * Values are numbers, booleans or short lowercase tokens — never names, ids or free text.
  */
-export type AnalyticsKind='enter'|'session'|'stage'|'battle'|'purchase'|'error'
+export type AnalyticsKind='enter'|'session'|'stage'|'battle'|'battles'|'purchase'|'error'
  // Measurements (#81): the Shop funnel, Царство тьмы and chapter rewards. They only observe; nothing is granted by them.
  |'shop_open'|'offer_view'|'checkout'|'realm_open'|'realm_run'|'chapter_reward';
 export type AnalyticsData=Record<string,string|number|boolean>;

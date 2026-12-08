@@ -27,6 +27,8 @@ jobs:
         env:
           VITE_ARENA_API_ORIGIN: https://vvr-arena-test-staging.up.railway.app
           VITE_VVR_COMMUNITY_URL: ${{ vars.VVR_COMMUNITY_URL || 'https://cemifozgxyhnbknsexzt.supabase.co/functions/v1/vvr-community' }}
+          # Public by design (it only lets the browser reach the API; the database checks the player's session token).
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_7R4s1MWh-i0uAhS_v8OHfQ_G-UoVtG9' }}
           VITE_WORLD_BOSS_URL: ${{ vars.VVR_WORLD_BOSS_URL || 'https://cemifozgxyhnbknsexzt.supabase.co/functions/v1/vvr-world-boss' }}
       - uses: actions/upload-pages-artifact@v3
         with:

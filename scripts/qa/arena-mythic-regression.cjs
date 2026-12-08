@@ -40,6 +40,10 @@ async function check(browser,width,height){
    day:{id:'2026-12-07',picks:['d_arena'],base:{'win:arena':0},claimed:[]},
    week:{id:'2026-12-07',picks:['w_arena'],base:{'win:arena':0},claimed:[]},
   };
+  // The bot duel is random and an even level-2 duel is sometimes lost (CI saw «Поражение» at 576 HP left): a fixed random
+  // sequence makes this check about the quest, the session and the mythic art, not about luck.
+  await context.addInitScript(()=>{let s=0x2f6e2b1;Math.random=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);
+   t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}});
   await context.addInitScript(({player,launch,key})=>{
    window.Telegram={WebApp:{ready(){},expand(){},initData:new URLSearchParams({
     user:JSON.stringify({id:900000071}),auth_date:String(launch/1000),

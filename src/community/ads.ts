@@ -1,6 +1,6 @@
 /** Monetag Rewarded Interstitial loader. The SDK URL and zone come from the server only when the owner enabled ads;
  * nothing is loaded otherwise. The reward is decided by the provider's server postback, never by this promise. */
-import {community} from './client';
+import {community,directOrEdge} from './client';
 import {applyAdReceipts,type AdPlace,type AdReceipt} from '../core/adReward';
 import {useGame} from '../core/store';
 import {combineRewards,type Reward} from '../saga/rewards';
@@ -49,7 +49,8 @@ export async function claimAdRewards(){
   for(const x of waiting){try{await reportDone(x.attempt)}catch{left.push(x)}}
   saveUnreported(left);
  }
- const r=await community<{status:string;receipts?:AdReceipt[];left?:Partial<Record<AdPlace,number>>}>('rewarded_claims',{},AbortSignal.timeout(8000));
+ type Claims={status:string;receipts?:AdReceipt[];left?:Partial<Record<AdPlace,number>>};
+ const r=await directOrEdge<Claims>('rewarded_claims',{},()=>community<Claims>('rewarded_claims',{},AbortSignal.timeout(8000)),AbortSignal.timeout(8000));
  if(r.left&&typeof r.left==='object'){adLeft=r.left;leftListeners.forEach(fn=>fn())}
  if(r.status!=='ok'||!r.receipts?.length)return [] as string[];
  let given:string[]=[];
