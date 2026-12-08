@@ -96,22 +96,33 @@ export function watchRewardedAd(place:AdPlace='privileges',wait=(ms:number)=>new
  running=watchOnce(place,wait).finally(()=>{running=undefined});
  return running;
 }
+export type ShowOutcome='done'|'not_shown'|'stalled'|'late_done'|'sdk_error';
+/** How the show ended on this device, for the owner's ad report (ТЗ14). Bookkeeping only: it grants nothing, and a lost
+ * report changes nothing for the player. */
+export function reportAdOutcome(attempt:string,outcome:ShowOutcome,seconds:number){
+ const body={attempt,outcome,seconds:Math.max(0,Math.min(3600,Math.round(seconds)))};
+ return directOrEdge('ad_outcome',body,()=>community('rewarded_outcome',body,AbortSignal.timeout(8000)),AbortSignal.timeout(8000))
+  .then(()=>undefined,()=>undefined);
+}
 async function watchOnce(place:AdPlace,wait:(ms:number)=>Promise<unknown>):Promise<AdOutcome>{
  let ad:{status:string;attempt?:string;zone?:string;sdk?:string};
  try{ad=await community('rewarded_ad',place==='privileges'?{}:{place},AbortSignal.timeout(8000))}catch{return {status:'error'}}
  if(ad.status==='limit'||ad.status==='busy')return {status:ad.status};
  if(ad.status!=='ok'||!ad.attempt||!ad.zone||!ad.sdk)return {status:'unavailable'};
  let show;
- try{show=await loadAdSdk(ad.sdk,ad.zone)}catch{return {status:'unavailable'}}
+ try{show=await loadAdSdk(ad.sdk,ad.zone)}catch{void reportAdOutcome(ad.attempt,'sdk_error',0);return {status:'unavailable'}}
  // The SDK's promise resolves only when the ad was shown to the end; an error or a closed ad rejects it. Some
  // Telegram WebViews never settle it (no fill, a broken ad layer): after a guard time the game is freed and the
  // player told; a show that still finishes later is reported then, so a real view is not lost.
+ const startedAt=Date.now(),elapsed=()=>(Date.now()-startedAt)/1000;
  const shown=show({ymid:ad.attempt});
  const outcome=await Promise.race([shown.then(()=>'done' as const,()=>'failed' as const),wait(showGuardMs()).then(()=>'stalled' as const)]);
+ void reportAdOutcome(ad.attempt,outcome==='failed'?'not_shown':outcome,elapsed());
  if(outcome==='failed')return {status:'not_shown'};
  if(outcome==='stalled'){
   const attempt=ad.attempt;
-  void shown.then(()=>reportDone(attempt).then(()=>claimAdRewards()),()=>undefined).catch(()=>undefined);
+  void shown.then(()=>{void reportAdOutcome(attempt,'late_done',elapsed());return reportDone(attempt).then(()=>claimAdRewards())},()=>undefined)
+   .catch(()=>undefined);
   return {status:'stalled'};
  }
  let done='waiting';

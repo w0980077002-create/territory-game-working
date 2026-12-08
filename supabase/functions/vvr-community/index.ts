@@ -15,6 +15,8 @@ actions.add('shipyard_invoice');
 actions.add('admin_measures');
 actions.add('shipyard_paid');
 actions.add('game_red');
+actions.add('admin_ads');
+actions.add('rewarded_outcome');
 const sanctions=['chat_mute','trade_ban','network_ban'];
 const flagNames=['arena_ranked','arena_team','auction_trade','chat','world_boss','premium_shop','stars_shop'];
 const starsActions=new Set(['stars_offers','stars_invoice','shipyard_invoice','shipyard_paid','premium_transfer','admin_finance','admin_bot','admin_stars_refund','ton_wallet','admin_treasury']);
@@ -83,6 +85,9 @@ function valid(action:string,body:Record<string,unknown>){
   case 'admin_lock':return keys===0;
   case 'admin_analytics':return keys===0||keys===1&&Number.isSafeInteger(body.days)&&Number(body.days)>=1&&Number(body.days)<=90||
    keys===2&&Number.isSafeInteger(body.days)&&Number(body.days)>=1&&Number(body.days)<=90&&['real','test','all'].includes(String(body.scope));
+  case 'admin_ads':return keys===0||keys===1&&['real','test','all'].includes(String(body.scope));
+  case 'rewarded_outcome':return keys===3&&isUuid(body.attempt)&&['done','not_shown','stalled','late_done','sdk_error'].includes(String(body.outcome))&&
+   Number.isSafeInteger(body.seconds)&&Number(body.seconds)>=0&&Number(body.seconds)<=3600;
   case 'admin_measures':return keys===2&&Number.isSafeInteger(body.days)&&Number(body.days)>=1&&Number(body.days)<=90&&['real','test','all'].includes(String(body.scope));
   case 'mail_inbox':case 'admin_mail_history':return keys===0;
   case 'mail_claim':return keys===1&&isUuid(body.mail);
@@ -419,6 +424,14 @@ Deno.serve(async request=>{
      p_payload:b.payload,p_max_uses:b.maxUses,p_days:b.days,p_mail_days:b.mailDays});
    const result=await call;
    return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:value.action==='promo_redeem'?'promo_rejected':'admin_request_rejected'});
+  }
+  if(value.action==='admin_ads'){
+   const result=await rpc('vvr_ad_report',{p_actor:player,p_scope:value.body.scope??'real'});
+   return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'admin_request_rejected'});
+  }
+  if(value.action==='rewarded_outcome'){
+   const result=await rpc('vvr_rewarded_ad_outcome',{p_player:player,p_attempt:value.body.attempt,p_outcome:value.body.outcome,p_seconds:value.body.seconds});
+   return result.ok?reply(200,{status:result.data}):reply(rpcError(result.data),{error:'outcome_rejected'});
   }
   if(value.action==='admin_measures'){
    const result=await rpc('vvr_measures_report',{p_actor:player,p_days:value.body.days,p_scope:value.body.scope});

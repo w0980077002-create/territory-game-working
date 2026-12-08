@@ -6,7 +6,7 @@
 export class CommunityError extends Error {
  constructor(readonly status:number,readonly detail?:string){super(String(status));}
 }
-export type DirectAction='track'|'rewarded_claims'|'boss_state'|'boss_attack'|'boss_claim';
+export type DirectAction='track'|'rewarded_claims'|'boss_state'|'boss_attack'|'boss_claim'|'ad_outcome';
 
 /** `https://<project>.supabase.co/functions/v1/vvr-community` → `https://<project>.supabase.co/rest/v1`; otherwise ''. */
 export function restBaseOf(endpoint:string|undefined){
