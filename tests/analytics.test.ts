@@ -100,6 +100,10 @@ test('the start-up entry no longer depends on a local first-entry flag', () => {
 test('fights are summed per mode: one «battles» fact per 5 minutes, at 50 fights, or when the page hides (ТЗ14)',async()=>{
  let now=2_000_000;const sent:Record<string,unknown>[][]=[];
  const a=createAnalytics(async events=>{sent.push(events as Record<string,unknown>[])},()=>now,undefined,{summarizeBattles:true});
+ // The launch's first fight goes out on its own, as before: the first-entry funnel reads it.
+ a.add('battle',{mode:'Campaign',win:true,seconds:12,stage:1});
+ await a.flush();
+ assert.deepEqual(sent.shift()!.map(e=>[e.kind,e.mode,e.session]),[['battle','campaign',a.session]]);
  for(let i=0;i<10;i++)a.add('battle',{mode:'Campaign',win:i!==3,seconds:30,stage:i+1});
  a.add('battle',{mode:'farm',win:true,seconds:5,stage:2});
  a.add('stage',{stage:11,level:4});
