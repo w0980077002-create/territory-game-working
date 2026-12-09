@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:LG;src:url(a/lg.woff2)}
+@font-face{font-family:CZ;src:url(a/cz.woff2)}
+@font-face{font-family:RC;src:url(a/rc.woff2);font-weight:100 900;unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:RC;src:url(a/rc-cyr.woff2);font-weight:100 900;unicode-range:U+0400-045F,U+0490-0491}
+@font-face{font-family:RK;src:url(a/rk-lat.woff2);font-weight:900;unicode-range:U+0000-00FF}
+@font-face{font-family:RK;src:url(a/rk-cyr.woff2);font-weight:900;unicode-range:U+0400-045F}
+body{margin:0;background:transparent}</style></head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script src="render.js"></script><script src="v2.js"></script>
+<script>
+const OLANG = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'ru';
+const OT = { ru: { h1: 'СМОЖЕШЬ ПРОЙТИ', h2: 'ЛЕДЯНОЙ СКЛЕП?', cta: 'ИГРАЙ БЕСПЛАТНО В TELEGRAM' }, en: { h1: 'CAN YOU CLEAR', h2: 'THE ICE CRYPT?', cta: 'PLAY FREE IN TELEGRAM' } }[OLANG];
+window.makeOverlay = function (kind) {
+  ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,W,H); ctx.globalAlpha=1; ctx.filter='none';
+  if (kind === 'header') {
+    const g = ctx.createLinearGradient(0,0,0,210); g.addColorStop(0,'#070c1d'); g.addColorStop(1,'#141d3c'); ctx.fillStyle=g; ctx.fillRect(0,0,W,210);
+    const gl = ctx.createLinearGradient(0,0,W,0); gl.addColorStop(0,'rgba(227,169,42,0)'); gl.addColorStop(.5,'#f3c650'); gl.addColorStop(1,'rgba(227,169,42,0)'); ctx.fillStyle=gl; ctx.fillRect(0,204,W,6);
+    brandBadge(ctx, 205, 112, .62, {});
+    ctx.save(); ctx.translate(790,112); ctx.fillStyle='#1c86e0'; ctx.strokeStyle='#cfeaff'; ctx.lineWidth=4; ctx.beginPath(); ctx.roundRect(-255,-48,510,96,48); ctx.fill(); ctx.stroke(); ctx.restore();
+    textFX(ctx, '@VikingRomeGame', 790, 114, 54, { font:'RC', weight:700, grad:['#ffffff','#ffffff'], stroke:8, strokeCol:'#0b3f7a' });
+  }
+  if (kind === 'bug') {
+    ctx.save(); ctx.globalAlpha=.92; brandBadge(ctx, 968, 625, .36, {}); ctx.restore();
+    textFX(ctx, '@VikingRomeGame', 958, 690, 30, { font:'RC', weight:700, grad:['#ffffff','#ffffff'], stroke:6, strokeCol:'rgba(4,20,50,.9)' });
+  }
+  if (kind === 'hook') {
+    ctx.save(); ctx.fillStyle='rgba(8,10,25,.72)'; ctx.beginPath(); ctx.roundRect(70,300,940,190,40); ctx.fill(); ctx.strokeStyle='#f3c650'; ctx.lineWidth=5; ctx.stroke(); ctx.restore();
+    textFX(ctx, OT.h1, 540, 352, 62, { font:'RK', weight:900, grad:['#ffffff','#dff1ff'], stroke:10, strokeCol:'#071d40' });
+    textFX(ctx, OT.h2, 540, 436, 74, { font:'RK', weight:900, grad:['#e9fbff','#7fd4ff','#2f7fe0'], stroke:12, strokeCol:'#071d40' });
+  }
+  if (kind === 'end') {
+    brandBadge(ctx, 540, 300, 1.0, {});
+    textFX(ctx, 'VIKING', 540, 560, 210, { grad:['#ffffff','#b5e6ff','#2f7fe0'], stroke:30, strokeCol:'#071d40', depth:14, depthCol:'#061633', rot:-.04 });
+    textFX(ctx, 'VS', 540, 720, 120, { grad:['#ffffff','#fff1a8','#ffb000'], stroke:18, depth:8, rot:-.04 });
+    textFX(ctx, 'ROME', 540, 880, 220, { grad:['#fff1c4','#ff7a2a','#a01200'], stroke:30, depth:14, depthCol:'#3d0500', rot:-.04 });
+    textFX(ctx, OT.cta, 540, 1150, 60, { font:'RC', weight:700, grad:['#ffffff','#e6f2ff'], stroke:10, strokeCol:'rgba(0,0,0,.8)', spacing:2 });
+    ctx.save(); ctx.translate(540,1290); ctx.shadowColor='rgba(40,160,255,.9)'; ctx.shadowBlur=50; const bg=ctx.createLinearGradient(0,-72,0,72); bg.addColorStop(0,'#5cc4ff'); bg.addColorStop(1,'#1676d6'); ctx.fillStyle=bg; ctx.beginPath(); ctx.roundRect(-410,-74,820,148,74); ctx.fill(); ctx.shadowBlur=0; ctx.strokeStyle='#e8f6ff'; ctx.lineWidth=6; ctx.stroke(); ctx.restore();
+    textFX(ctx, '@VikingRomeGame', 540, 1292, 86, { font:'RC', weight:700, grad:['#ffffff','#ffffff'], stroke:12, strokeCol:'#0b3f7a' });
+  }
+  return cv.toDataURL('image/png');
+};
+</script></body></html>
