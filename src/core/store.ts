@@ -32,6 +32,7 @@ import {setFlag} from '../saga/save';
 import {applyPurchase,shopOffers,shopQuote,shopSold,shopStatus} from '../saga/shop';
 import {actualReward,claimDailyGift,claimSeason,dailyGiftReceived} from '../saga/events';
 import {dayOf} from '../saga/quests';
+import {dailyGiftClockPending,dailyGiftNow} from './dailyGiftClock';
 import {applyHonor,canClaimHonor} from '../saga/honor';
 import {applyMail,type MailAction} from '../saga/mail';
 import {normalizeCarnival,prepareCarnivalClaim,updateCarnival,type CarnivalClaimResult} from '../saga/carnival';
@@ -481,15 +482,16 @@ export const useGame=create<Store>((set,get)=>{
  importSave:incoming=>{if(!realmSessionWritable()){get().notice('Закройте другую вкладку игры перед восстановлением');return false}const checked=parseSave(JSON.stringify(incoming),true);if(!checked){get().notice('Некорректное сохранение');return false}if(!get().recoveryRequired&&!writable())return false;checked.progression=migrateProgression(checked,get().p.progression);resumeAfterPanel=false;encounterPause?.();try{localStorage.setItem(SAVE_KEY+':before-import',get().recoveryRequired?unreadableSave():exportSave())}catch{get().notice('Не удалось создать резервную копию · импорт отменён');return false}const raw=JSON.stringify(checked);try{localStorage.setItem(SAVE_KEY,raw)}catch{get().notice('Не удалось записать сохранение · импорт отменён');return false}observeLootSave(raw,true);observedRaw=raw;observedPlayer=checked;set({recoveryRequired:false,storageError:false,p:checked,auto:checked.preferences?.auto??true,speed:checked.preferences?.speed??1,stopOnDeath:checked.preferences?.stopOnDeath??true,continueOnVictory:checked.preferences?.continueOnVictory??true,autoSalvageWeaker:checked.preferences?.autoSalvageWeaker??false,selected:null});encounterRestore?.();get().notice('Импорт завершён · копия сохранена');return true},
  upgrade:(slot,expected)=>{const g=get(),i=g.p.equipment[slot];if(!i||expected&&(i.id!==expected.id||i.upgrade!==expected.upgrade))return;const plan=upgradePreview(i);if(!Number.isFinite(plan.cost)||g.p.gold<plan.cost){g.notice('Недостаточно золота');return}if(!g.mutate(p=>{p.gold-=plan.cost;p.equipment[slot]=plan.next;bumpCount(p,'upgrade')})){unsaved(get());return}g.notice('Усиление успешно!')},
  train:(type,index=0)=>{const g=get();if(!['forge','blessing','companion','skill','relic','talent'].includes(type))return false;if((type==='skill'||type==='talent')&&(!Number.isInteger(index)||index<0||index>2))return false;let cost=0;const p=g.p;if(type==='forge')cost=100*p.forge;else if(type==='blessing'){if(!blessingCanImprove(p.blessing)){g.notice('Максимум бонусов');return false}cost=150*p.blessing;}else if(type==='companion'){if(index!==0&&index!==1)return false;if(p.companions[index]>=FOLLOWER_MAX_LEVEL){g.notice('Достигнут предел уровня');return false}cost=120*p.companions[index]}else if(type==='skill'){if(index===1&&p.skills[index]>=odinCallMaxLevel){g.notice('Клич достиг предела');return false}cost=120*p.skills[index]}else if(type==='relic')cost=glacierUpgradeCost(p.relic);else if(type==='talent')cost=0;if(type==='talent'&&p.talents.reduce((a,b)=>a+b,0)>=p.level-1){g.notice('Нужно новое очко: повышайте уровень героя');return false}if(p.gold<cost){g.notice('Недостаточно золота');return false}if(!g.mutate(p=>{p.gold-=cost;if(type==='forge')p.forge++;if(type==='blessing')p.blessing++;if(type==='companion'&&raiseFollowerLevel(p,followerId(index===0?'goose_aviator':'brown_white_dog')))bumpCount(p,'carnival:companion');if(type==='skill'){p.skills[index]++;bumpCount(p,'carnival:skill')}if(type==='talent')p.talents[index]++;if(type==='relic')p.relic++})){unsaved(get());return false}haptic(true);g.notice('Уровень повышен');return true},
- claim:(id,expected)=>{const g=get(),p=g.p;let ok=true;const now=Date.now();if(id==='pending'){g.claimStored();return}if(id==='daily'||id.startsWith('season:')){
+ claim:(id,expected)=>{const g=get(),p=g.p;let ok=true;const now=id==='daily'?dailyGiftNow():Date.now();if(id==='pending'){g.claimStored();return}if(id==='daily'||id.startsWith('season:')){
   if(id==='daily'){
+   if(dailyGiftClockPending())return;
    const day=dayOf(now);
    if(expected!==undefined&&expected!==Date.parse(day))return;
    if(dailyGiftReceived(p,day)){g.notice('Награда уже получена. Возвращайтесь завтра');return}
   }
   let reward:Reward|null=null;
   if(!g.mutate(draft=>{
-   if(id==='daily'){const r=claimDailyGift(draft,now);if(r)reward=combineRewards([r.main,r.extra])}
+   if(id==='daily'){const r=claimDailyGift(draft,now,Date.now());if(r)reward=combineRewards([r.main,r.extra])}
    else reward=claimSeason(draft,id,now);
    return reward!==null;
   },true)){if(get().storageError)unsaved(get());return}

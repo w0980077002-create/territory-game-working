@@ -69,7 +69,8 @@ import {AdventureRules} from './AdventureRules';
 import {resCount,resources,duskCount,type ResId} from '../dark/rules';
 import {materials,matCount,materialIds,blessingEffects,blessingCanImprove} from '../saga/gear';
 import {shopQuote} from '../saga/shop';
-import {dailyGift,seasonBadge} from '../saga/events';
+import {dailyGift,dailyGiftReceived,seasonBadge} from '../saga/events';
+import {useUtcDay} from './useUtcDay';
 import {carnivalRefreshDue} from '../saga/carnival';
 import {CarnivalPanel} from './carnival/CarnivalPanel';
 import {DailyRewards,SeasonRewards} from './EventRewards';
@@ -101,9 +102,9 @@ function screenScale(shell?: HTMLElement | null) {
 const swapKey=(p:Player)=>slots.map(slot=>p.equipment[slot]?.id??'').join()+JSON.stringify((p.saga?.box?.gems as {sock?:unknown}|undefined)?.sock??null);
 /** Large backpacks and storage stay importable; this only rejects unreasonable files. */
 /** «+» next to a currency: real places to earn it, each button performs that action. */
-function ResourceSources({kind,returnTo}:{kind:string;returnTo?:string}){const g=useGame(),p=g.p;const today=p.daily!==new Date().toISOString().slice(0,10);
+function ResourceSources({kind,returnTo}:{kind:string;returnTo?:string}){const g=useGame(),p=g.p;const {day}=useUtcDay(),today=!dailyGiftReceived(p,day);
  const mine=<Row icon="rune" title="Северная шахта" detail="Золото и Хаосит · накопление ограничено"><MineCollection compact/></Row>;
- const daily=<Row icon="gift" title="Ежедневный подарок" detail={rewardText(dailyGift().base)}><Action kind={today?'':'secondary'} onClick={()=>g.open('rewards')}>{today?'Забрать':'Открыть'}</Action></Row>;
+ const daily=<Row icon="gift" title="Ежедневный подарок" detail={rewardText(dailyGift(Date.parse(day)).base)}><Action kind={today?'':'secondary'} onClick={()=>g.open('rewards')}>{today?'Забрать':'Открыть'}</Action></Row>;
  const quests=<Row icon="scroll" title="Задания" detail="Ежедневные, недельные и сюжетные цели"><Action kind="secondary" onClick={()=>g.open('quests')}>Перейти</Action></Row>;
  const shop=<Row icon="chest" title="Лавка сокровищ" detail="Припасы за золото, самоцветы и жетоны Арены"><Action kind="secondary" onClick={()=>g.open('shop')}>Перейти</Action></Row>;
  const title=currencyNames[kind]??materials[kind]?.name??kind;
@@ -167,6 +168,7 @@ export default function App(){
  const g=useGame(useShallow(({p,battle,panel,auto,speed,open,equipBest,select,configure,toast,toastReward,recoveryRequired,storageError})=>
   ({p,battle,panel,auto,speed,open,equipBest,select,configure,toast,toastReward,recoveryRequired,storageError})));
  const p=g.p,s=useMemo(()=>stats(p),[p]),upgradeSlots=useMemo(()=>new Set(bestUpgrades(p).map(upgrade=>upgrade.slot)),[p]),road=useRoadStatus();
+ const {day:giftDay}=useUtcDay();
  const playerName=useMemo(()=>telegramFirstName(),[]);
  const canvas=useRef<HTMLCanvasElement>(null),viewport=useRef<HTMLElement>(null),[scale,setScale]=useState(screenScale);
  useEffect(()=>battle?.invalidateViewport(),[scale]);
@@ -288,7 +290,7 @@ export default function App(){
  })()}<div>{upgradeSlots.size>0?<button onClick={()=>g.equipBest()}>Надеть лучшее</button>:<button onClick={()=>g.open('equipment')}>Снаряжение</button>}<button onClick={()=>g.open('forge')}>Кузница</button><button onClick={()=>g.open('skills')}>Навыки</button></div></section>}
  {trophy&&!g.panel?<button className="trophy-ribbon" style={{'--rarity':rarityColors[trophy.rarity]} as React.CSSProperties} onClick={()=>g.select(trophy.id)} aria-label="Трофей босса · открыть добычу"><Icon name={gearIcon(trophy.slot,trophy)}/><span><small>БОСС ПОВЕРЖЕН · {rarityNames[trophy.rarity]}</small><strong>{trophy.name}</strong><b className={compareItem(trophy,p)>0?'positive':'negative'}>{compareItem(trophy,p)>0?'+':''}{compareItem(trophy,p)} CP · посмотреть и выбрать →</b></span></button>:!g.panel&&!g.toast&&b.phase!=='victory'&&b.encounterTitle&&(b.intro!>0||b.phase==='walk'&&(b.travelRemaining??100)<32)&&<div className={`encounter-ribbon ${b.boss?'boss-arrival':''}`}><small>{(b.encounterRole??(b.boss?'ЦИТАДЕЛЬ':'ВСТРЕЧА')).toUpperCase()}{b.mode==='campaign'&&!b.boss?' · '+p.wave+'/4':''}</small><strong>{b.encounterTitle}</strong><span>{b.encounterHint}</span></div>}
  {b.counterReady&&b.running&&!g.panel&&<div className="counter-cue">Удар сейчас — сорвите атаку!</div>}
- <Side icon="scroll" label="Задания" panel="quests" style={{left:0,top:132}} badge={p.bosses>p.mission||questBadge(p)||activityReady(p)}/><Side icon="banner" label="События" panel="events" style={{left:0,top:227}} badge={seasonBadge(p)}/><Side icon="companion" label="Спутники" panel="companions" style={{left:0,top:321}}/><Side icon="gift" label="Награды" panel="rewards" style={{left:0,top:418}} badge={p.daily!==dailyGift().day}/><Side icon="handshake" label="Приглашение" panel="invite" style={{left:0,top:514}}/><Side icon="book" label="Коллекция" panel="collection" style={{left:0,top:615}} badge={collectionReady(p)}/><Side icon="ship" label="Верфь" panel="shipyard" style={{left:0,top:717}} badge={shipsReady}/>
+ <Side icon="scroll" label="Задания" panel="quests" style={{left:0,top:132}} badge={p.bosses>p.mission||questBadge(p)||activityReady(p)}/><Side icon="banner" label="События" panel="events" style={{left:0,top:227}} badge={seasonBadge(p)}/><Side icon="companion" label="Спутники" panel="companions" style={{left:0,top:321}}/><Side icon="gift" label="Награды" panel="rewards" style={{left:0,top:418}} badge={!dailyGiftReceived(p,giftDay)}/><Side icon="handshake" label="Приглашение" panel="invite" style={{left:0,top:514}}/><Side icon="book" label="Коллекция" panel="collection" style={{left:0,top:615}} badge={collectionReady(p)}/><Side icon="ship" label="Верфь" panel="shipyard" style={{left:0,top:717}} badge={shipsReady}/>
  <Side icon="menu" label="" panel="menu" style={{right:0}}/>
  <TreasureChestButton/><button type="button" className="hud-mail" onClick={()=>g.open('mail')} aria-label="Почта" aria-haspopup="dialog" aria-description={mailUnread?`Непрочитанных писем: ${mailUnread}`:undefined}><Icon name="mail"/><span aria-hidden="true">Почта</span>{mailUnread>0&&<i aria-hidden="true">{mailUnread>9?'9+':mailUnread}</i>}</button><Side icon="arena" label="Арена" panel="arena" style={{right:3,top:741}}/>
  <AdDragon/><AdRewardDialog/>
