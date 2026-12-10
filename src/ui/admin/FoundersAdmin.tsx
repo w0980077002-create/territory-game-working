@@ -3,41 +3,71 @@ import {community} from '../../community/client';
 import {Empty,Panel,Stat,Switch,type Confirm} from './AdminShell';
 import '../founders.css';
 
-type Row={player:string;name:string;telegram:string;red:string;usdt?:string;access:boolean};
+type Row={player:string;name:string;telegram:string;username?:string|null;photo?:string|null;red:string;usdt?:string;access:boolean};
 type Journal={id:number;kind:'manual'|'reversal'|'correction';red:string;debit:boolean;usdt:string;currency:string|null;amount:string|null;
- ref:string|null;reverses:number|null;reason:string;at:string;name:string;telegram:string;reversed:boolean};
+ ref:string|null;reverses:number|null;reason:string;at:string;name:string;telegram:string;username?:string|null;reversed:boolean};
 type State={enabled:boolean;totalRed:string;totalUsdt:string;founders:number;players:Row[];journal:Journal[]};
+type Reply={status:string;red?:string;players?:Row[]}&Partial<State>;
 const kindText={manual:'Начисление',reversal:'Отмена',correction:'Исправление'};
-const statusText:Record<string,string>={ok:'Готово.',repeated:'Эта операция уже выполнена.',duplicate_payment:'Этот платёж уже учтён · повторное начисление заблокировано.',
+const statusText:Record<string,string>={ok:'Готово.',repeated:'Это начисление уже выполнено.',duplicate_payment:'Этот платёж уже учтён · повторное начисление заблокировано.',
  insufficient:'Недостаточно красных алмазов на балансе игрока.',already_reversed:'Эта запись уже отменена.',unknown_entry:'Запись не найдена.'};
-const send=(body:object)=>community<{status:string}&Partial<State>&{players?:Row[]}>('admin_founders',body);
+const send=(body:object)=>community<Reply>('admin_founders',body);
+const number=(text:string)=>Number(text.trim().replace(',','.'));
+const who=(r:{username?:string|null;telegram:string})=>(r.username?'@'+r.username+' · ':'')+'ID '+r.telegram;
 
-/** S$s FOUNDERS (owner only): switches, player search, manual credit with a reason, history and totals. */
+/** Telegram avatar when the player has opened the game since it is kept, otherwise the first letter of the name. */
+function Avatar({row,big}:{row:Pick<Row,'name'|'photo'>;big?:boolean}){
+ const [broken,setBroken]=useState(false);
+ const letter=Array.from(row.name.trim())[0]?.toUpperCase()??'?';
+ return <span className={'founders-avatar'+(big?' big':'')} aria-hidden="true">
+  {row.photo&&!broken?<img src={row.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={()=>setBroken(true)}/>:letter}
+ </span>;
+}
+
+/** S$s FOUNDERS (owner only): one search box, the chosen player's card, a short credit form, switches and history. */
 export function FoundersAdmin({confirm}:{confirm:Confirm}){
  const [state,setState]=useState<State>(),[error,setError]=useState('');
- const [query,setQuery]=useState(''),[found,setFound]=useState<Row[]>(),[picked,setPicked]=useState<Row>();
- const [currency,setCurrency]=useState<'USDT'|'TON'|'XTR'>('USDT'),[amount,setAmount]=useState(''),[usdt,setUsdt]=useState('');
- const [ref,setRef]=useState(''),[reason,setReason]=useState(''),[notice,setNotice]=useState('');
- const load=()=>send({kind:'state'}).then(s=>setState(s as State),()=>setError('Раздел доступен только владельцу после входа.'));
+ const [query,setQuery]=useState(''),[found,setFound]=useState<Row[]>(),[searching,setSearching]=useState(false);
+ const [picked,setPicked]=useState<Row>();
+ const [red,setRed]=useState(''),[reason,setReason]=useState(''),[notice,setNotice]=useState('');
+ const [ref,setRef]=useState('');
+ // One operation per filled form: a second tap or a retry is answered «already done», never credited twice.
+ const [operation,setOperation]=useState(()=>crypto.randomUUID());
+ const load=()=>send({kind:'state'}).then(s=>{setState(s as State);return s as State},()=>{setError('Раздел доступен только владельцу после входа.');return undefined});
  useEffect(()=>{void load()},[]);
- const run=(question:string,body:object)=>confirm(question,async()=>{
-  const r=await send(body);await load();
-  if(found)setFound(undefined);
+ // After any change the chosen player's balance and switch are read back from the server.
+ const refresh=async()=>{
+  const s=await load();
+  if(!picked)return;
+  const listed=s?.players.find(r=>r.player===picked.player);
+  const fresh=listed??(await send({kind:'find',query:picked.telegram}).catch(()=>undefined))?.players?.find(r=>r.player===picked.player);
+  if(fresh)setPicked(fresh);
+ };
+ const run=(question:string,body:object,after?:(r:Reply)=>void)=>confirm(question,async()=>{
+  const r=await send(body);await refresh();after?.(r);
   return statusText[r.status]??r.status;
  });
  async function search(event:FormEvent){
   event.preventDefault();
-  if(!query.trim())return;
-  const r=await send({kind:'find',query:query.trim()}).catch(()=>undefined);
-  setFound(r?.players??[]);
+  const q=query.trim();
+  if(!q)return;
+  setSearching(true);
+  const r=await send({kind:'find',query:q}).catch(()=>undefined);
+  setSearching(false);setFound(r?.players??[]);
  }
+ function choose(row:Row){setPicked(row);setFound(undefined);setNotice('');setOperation(crypto.randomUUID())}
  function credit(event:FormEvent){
   event.preventDefault();setNotice('');
-  const a=Number(amount.replace(',','.')),u=Number(usdt.replace(',','.'));
-  if(!picked)return setNotice('Выберите игрока.');
-  if(!(a>0)||!(u>=0.01)||!ref.trim()||reason.trim().length<3)return setNotice('Заполните сумму, эквивалент USDT, ID платежа и основание.');
-  run(`Начислить ${picked.name} (${picked.telegram}) ${Math.round(u*100)/100} красных алмазов за ${a} ${currency}?`,
-   {kind:'credit',operation:crypto.randomUUID(),player:picked.player,currency,amount:a,usdt:u,paymentRef:ref.trim(),reason:reason.trim()});
+  if(!picked)return;
+  const n=Math.round(number(red)*100)/100,why=reason.trim();
+  if(!(n>=0.01&&n<=1_000_000))return setNotice('Укажите сумму подтверждённой поддержки в USDT.');
+  const tx=ref.trim();
+  if(!/^[A-Za-z0-9_:+/=.-]{8,200}$/.test(tx))return setNotice('Укажите TXID перевода USDT (без пробелов).');
+  if(why.length<3)return setNotice('Укажите основание (не короче 3 символов).');
+  const body={kind:'credit',operation,player:picked.player,usdt:n,paymentRef:tx,reason:why};
+  run(`Начислить ${picked.name} (${who(picked)}) ${n} красных алмазов за ${n} USDT?\nTXID: ${tx}\nОснование: ${why}`,body,r=>{
+   if(r.status==='ok'||r.status==='repeated'){setRed('');setReason('');setRef('');setOperation(crypto.randomUUID())}
+  });
  }
  function reverse(j:Journal){
   const why=window.prompt('Основание отмены (возврат, ошибка):','');
@@ -46,8 +76,11 @@ export function FoundersAdmin({confirm}:{confirm:Confirm}){
  }
  if(error)return <Panel title="S$s FOUNDERS"><Empty text={error}/></Panel>;
  if(!state)return <Panel title="S$s FOUNDERS"><Empty text="Загрузка…"/></Panel>;
- const access=(row:Row)=><Switch key={row.player} label={`${row.name} · ${row.telegram}`} hint={`Красных ${row.red} · новая поддержка ${row.access?'открыта':'закрыта'}`} on={row.access}
-  onToggle={()=>run(`${row.access?'Закрыть':'Открыть'} новую поддержку для ${row.name}? Начисленные красные алмазы останутся видны.`,{kind:'access',player:row.player,enabled:!row.access})}/>;
+ const toggleAccess=(row:Row)=>run(`${row.access?'Закрыть':'Открыть'} новую поддержку для ${row.name}? Начисленные красные алмазы останутся видны.`,
+  {kind:'access',player:row.player,enabled:!row.access});
+ const playerRow=(row:Row)=><><Avatar row={row}/><span className="founders-who"><b>{row.name}</b><small>{who(row)}</small></span>
+  <span className="founders-red" aria-label={`Красных алмазов: ${row.red}`}>{row.red}</span></>;
+ const founders=state.players.filter(r=>Number(r.red)>0),opened=state.players.filter(r=>r.access);
  return <Panel title="S$s FOUNDERS · красные алмазы">
   <div className="adm-grid">
    <Stat label="Красных алмазов у игроков" value={state.totalRed}/><Stat label="Подтверждённая поддержка" value={`${state.totalUsdt} USDT`}/>
@@ -55,37 +88,41 @@ export function FoundersAdmin({confirm}:{confirm:Confirm}){
   </div>
   <Switch label="Система S$s FOUNDERS" hint="Общий выключатель новой поддержки · действует вместе с личным" on={state.enabled}
    onToggle={()=>run(`${state.enabled?'Выключить':'Включить'} систему S$s FOUNDERS?`,{kind:'global',enabled:!state.enabled})}/>
-  <p className="hint">Учёт добровольной поддержки, не товар: 1 красный = эквивалент 1 USDT. Начисляет только владелец вручную по подтверждённой поддержке. Начисленные красные алмазы и статус игрок видит всегда. Выключатели открывают новую поддержку: нужны общий и личный. Выключение ничего не удаляет.</p>
-  <form className="adm-row" onSubmit={e=>void search(e)}>
-   <input aria-label="Игрок" placeholder="Telegram ID или имя" maxLength={64} value={query} onChange={e=>setQuery(e.target.value)}/>
-   <button type="submit" className="adm-btn">Найти</button>
+  <p className="hint">1 USDT подтверждённой поддержки = 1 красный алмаз. Только USDT, начисляете вы вручную. Красные алмазы — непередаваемый знак поддержки студии, без гарантии выкупа или доходности. Начисленное игрок видит всегда; выключатели лишь открывают новую поддержку.</p>
+
+  <form className="adm-row founders-search" role="search" onSubmit={e=>void search(e)}>
+   <input aria-label="Найти игрока" placeholder="Имя, @username или ID" maxLength={64} value={query} onChange={e=>setQuery(e.target.value)}/>
+   <button type="submit" className="adm-btn" disabled={searching||!query.trim()}>Найти</button>
   </form>
-  {found&&(found.length?found.map(row=><div key={row.player} className="founders-found">
-   {access(row)}<button type="button" className="adm-btn" aria-pressed={picked?.player===row.player} onClick={()=>setPicked(row)}>{picked?.player===row.player?'Выбран для начисления':'Выбрать для начисления'}</button>
-  </div>):<Empty text="Никого не нашли."/>)}
-  {state.players.some(r=>r.access)&&<p className="hint">Личный выключатель включён:</p>}
-  {state.players.filter(r=>r.access).map(access)}
-  <details className="saga-disclosure"><summary>Ручное начисление{picked?` · ${picked.name}`:''}</summary>
-   <form className="adm-form" onSubmit={credit}>
-    <p className="hint">Для поддержки, полученной ранее. Один платёж учитывается один раз.</p>
-    <label>Валюта<select value={currency} onChange={e=>setCurrency(e.target.value as 'USDT'|'TON'|'XTR')}>
-     <option value="USDT">USDT</option><option value="TON">TON</option><option value="XTR">Telegram Stars</option></select></label>
-    <label>Сумма<input inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
-    <label>Эквивалент USDT на момент получения<input inputMode="decimal" value={usdt} onChange={e=>setUsdt(e.target.value)}/></label>
-    <label>ID платежа (TXID / charge id)<input maxLength={200} value={ref} onChange={e=>setRef(e.target.value)}/></label>
-    <label>Основание<input maxLength={280} value={reason} onChange={e=>setReason(e.target.value)}/></label>
-    <button type="submit" className="adm-primary" disabled={!picked}>Начислить</button>
+  {found&&(found.length?<div className="founders-results" aria-label="Найденные игроки">{found.map(row=>
+   <button type="button" key={row.player} className="founders-player" onClick={()=>choose(row)}>{playerRow(row)}</button>)}</div>
+   :<Empty text="Никого не нашли. @username появляется, когда игрок заходит в игру."/>)}
+
+  {picked&&<section className="founders-picked" aria-label="Выбранный игрок">
+   <header className="founders-player"><Avatar row={picked} big/><span className="founders-who"><b>{picked.name}</b>{picked.username&&<small>@{picked.username}</small>}<small>ID {picked.telegram}</small></span>
+    <button type="button" className="adm-btn" onClick={()=>{setPicked(undefined);setNotice('')}}>Сменить</button></header>
+   <p className="founders-balance">Красные алмазы: <b>{picked.red}</b></p>
+   <Switch label="Новая поддержка для игрока" hint={picked.access?'Открыта (при включённой системе)':'Закрыта'} on={picked.access} onToggle={()=>toggleAccess(picked)}/>
+   <form className="adm-form" onSubmit={credit} onInput={()=>setNotice('')} onChange={()=>setNotice('')}>
+    <label>Поддержка, USDT (= красных алмазов)<input inputMode="decimal" placeholder="Например, 25" value={red} onChange={e=>setRed(e.target.value)}/></label>
+    <label>TXID перевода<input maxLength={200} autoComplete="off" spellCheck={false} placeholder="Хеш транзакции из обозревателя сети" value={ref} onChange={e=>setRef(e.target.value)}/></label>
+    <label>Основание<input maxLength={280} placeholder="Например: перевод 10 декабря" value={reason} onChange={e=>setReason(e.target.value)}/></label>
+    <p className="hint">Один TXID учитывается один раз: повторно по нему начислить нельзя.</p>
+    <button type="submit" className="adm-primary">Начислить</button>
     {notice&&<p role="status">{notice}</p>}
    </form>
-  </details>
-  <details className="saga-disclosure"><summary>Основатели · {state.players.filter(r=>Number(r.red)>0).length}</summary>
-   <ul className="adm-list">{state.players.filter(r=>Number(r.red)>0).map(r=><li key={r.player}><b>{r.name}</b><span className="hint">{r.telegram}</span>
-    <small>Красных {r.red} · поддержка {r.usdt} USDT</small></li>)}</ul>
+  </section>}
+
+  {opened.length>0&&<details className="saga-disclosure"><summary>Новая поддержка открыта · {opened.length}</summary>
+   <div className="founders-results">{opened.map(row=><button type="button" key={row.player} className="founders-player" onClick={()=>choose(row)}>{playerRow(row)}</button>)}</div>
+  </details>}
+  <details className="saga-disclosure"><summary>Основатели · {founders.length}</summary>
+   <div className="founders-results">{founders.map(row=><button type="button" key={row.player} className="founders-player" onClick={()=>choose(row)}>{playerRow(row)}</button>)}</div>
   </details>
   <details className="saga-disclosure"><summary>История начислений · {state.journal.length}</summary>
    <ul className="adm-list">{state.journal.map(j=><li key={j.id}>
     <b>№{j.id} · {kindText[j.kind]} · {j.debit?'−':'+'}{j.red}</b><span className="hint">{new Date(j.at).toLocaleString('ru')}</span>
-    <small>{j.name} · {j.telegram}{j.amount?` · ${j.amount} ${j.currency}`:''}{j.ref?` · ${j.ref}`:''} · {j.reason}{j.reversed?' · отменено':''}</small>
+    <small>{j.name} · {who(j)}{j.usdt&&j.kind!=='correction'?` · ${j.usdt.replace('-','−')} USDT`:''}{j.ref?` · TXID ${j.ref}`:''} · {j.reason}{j.reversed?' · отменено':''}</small>
     {j.kind==='manual'&&!j.reversed&&<button type="button" className="adm-btn" onClick={()=>reverse(j)}>Отменить</button>}
    </li>)}</ul>
   </details>

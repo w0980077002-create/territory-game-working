@@ -4,7 +4,8 @@
 // the "support opened" line; a player with permission but no credit sees the card only; everyone else sees nothing;
 // a login reply without the field (older server) changes nothing. The Stars shop shows nothing of FOUNDERS.
 // RU and EN at 320/360/390/430 px without horizontal overflow, Cyrillic or covered text.
-// Owner: the S$s FOUNDERS section of the admin panel (switches, search, manual credit with a reason, history).
+// Owner: the S$s FOUNDERS section of the admin panel: one search box (name, @username, ID), the chosen player's avatar,
+// name and balance, a short credit form (confirmed USDT = red diamonds, TXID, reason), switches and history.
 // Run after `npm run build` with the VITE_* URLs of window-ui.yml and `vite preview --port 18791`. QA_SHOTS=<dir> saves screenshots.
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -23,15 +24,18 @@ const players={
  old:undefined,
 };
 const adminState={status:'ok',enabled:true,totalRed:'165.5',totalUsdt:'165.5',founders:2,
- players:[{player:'11111111-1111-4111-8111-111111111111',name:'Бьорн',telegram:'92077',red:'125.5',cents:12550,usdt:'125.5',access:true},
-  {player:'22222222-2222-4222-8222-222222222222',name:'Хельга',telegram:'92078',red:'40',cents:4000,usdt:'40',access:false}],
- journal:[{id:3,kind:'manual',red:'25',debit:false,usdt:'25',currency:'XTR',amount:'1925',ref:'stxCharge…',reverses:null,reason:'Поддержка Stars в ноябре',at:'2026-12-10T08:00:00Z',name:'Бьорн',telegram:'92077',reversed:false},
-  {id:2,kind:'manual',red:'40',debit:false,usdt:'40',currency:'TON',amount:'12.5',ref:'EQ…tx',reverses:null,reason:'Поддержка в октябре',at:'2026-12-01T10:00:00Z',name:'Хельга',telegram:'92078',reversed:false},
+ players:[{player:'11111111-1111-4111-8111-111111111111',name:'Бьорн',telegram:'92077',username:'bjorn_iron',photo:'https://t.me/i/userpic/320/bjorn.svg',red:'125.5',cents:12550,usdt:'125.5',access:true},
+  {player:'22222222-2222-4222-8222-222222222222',name:'Хельга',telegram:'92078',username:null,photo:null,red:'40',cents:4000,usdt:'40',access:false}],
+ journal:[{id:3,kind:'manual',red:'25',debit:false,usdt:'25',currency:'USDT',amount:'25',ref:null,reverses:null,reason:'Поддержка в ноябре',at:'2026-12-10T08:00:00Z',name:'Бьорн',telegram:'92077',reversed:false},
+  {id:2,kind:'manual',red:'40',debit:false,usdt:'40',currency:'USDT',amount:'40',ref:'0xdef…',reverses:null,reason:'Поддержка в октябре',at:'2026-12-01T10:00:00Z',name:'Хельга',telegram:'92078',reversed:false},
   {id:1,kind:'manual',red:'100.5',debit:false,usdt:'100.5',currency:'USDT',amount:'100.5',ref:'0xabc…',reverses:null,reason:'Ранняя поддержка',at:'2026-11-20T10:00:00Z',name:'Бьорн',telegram:'92077',reversed:false}]};
 
 async function openGame(browser,{width,height,lang,who,calls,isolated=false}){
  const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:2});
  await context.route('https://telegram.org/**',route=>route.abort());
+ // Telegram avatar (kept from the signed launch data): a local stand-in picture.
+ await context.route('https://t.me/i/userpic/**',route=>route.fulfill({contentType:'image/svg+xml',
+  body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#3b82f6"/><circle cx="5" cy="4" r="2.2" fill="#fde68a"/><rect x="2" y="7" width="6" height="3" rx="1.5" fill="#fde68a"/></svg>'}));
  await context.addInitScript(({initData,lang})=>{
   window.Telegram={WebApp:{initData,ready(){},expand(){},openInvoice(){window.__invoice=true}}};
   localStorage.setItem('vvr-lang',lang);
@@ -74,7 +78,7 @@ async function checkCard(page,label,lang){
  assert.deepEqual(r.wide,[],label+' card overflow');
  assert.deepEqual(r.clash,[],label+' badge covers the title');
  assert.match(r.text,/S\$s FOUNDERS/);
- assert.doesNotMatch(r.text,/Stars|⭐|купить|buy/i,label+' no purchase on the card');
+ assert.doesNotMatch(r.text,/Stars|⭐|купить|\bbuy\b/i,label+' no purchase on the card');
  if(lang==='en')assert.doesNotMatch(r.text,/[А-Яа-яЁё]/,label+' Cyrillic left on the EN card');
 }
 
@@ -171,29 +175,71 @@ async function checkCard(page,label,lang){
    assert.equal(await page.getByText(/курс|цена в Stars|уровни/).count(),0,'no Stars prices in the section');
    await title.evaluate(n=>n.scrollIntoView({block:'start'}));
    if(shots)await page.screenshot({path:`${shots}/admin-top-${width}.png`});
-   await page.getByPlaceholder('Telegram ID или имя').fill('92077');
+   // One search box: game name, @username or numeric ID.
+   const box=page.getByPlaceholder('Имя, @username или ID');
+   await box.fill('@bjorn');
    await page.getByRole('button',{name:'Найти',exact:true}).tap();
-   await page.getByRole('button',{name:'Выбрать для начисления'}).first().tap();
-   await page.getByText(/Ручное начисление · Бьорн/).tap();
-   assert.ok(calls.some(c=>c.action==='admin_founders'&&c.body.kind==='find'&&c.body.query==='92077'));
-   // Manual credit: currency, amount, USDT equivalent, payment id and reason go to the server as one confirmed command.
-   const form=page.locator('form.adm-form').filter({hasText:'Валюта'});
-   await form.getByLabel('Валюта').selectOption('TON');
-   await form.getByLabel('Сумма').fill('12.5');
-   await form.getByLabel(/Эквивалент USDT/).fill('40');
-   await form.getByLabel(/ID платежа/).fill('EQ-test-tx');
-   await form.getByLabel('Основание').fill('Поддержка в октябре');
-   if(shots){await page.getByPlaceholder('Telegram ID или имя').evaluate(n=>n.scrollIntoView({block:'start'}));
-    await page.screenshot({path:`${shots}/admin-credit-${width}.png`});}
+   assert.ok(calls.some(c=>c.action==='admin_founders'&&c.body.kind==='find'&&c.body.query==='@bjorn'));
+   const results=page.getByLabel('Найденные игроки');
+   await results.waitFor();
+   // Each result: avatar (Telegram picture or the first letter), name, @username · ID, red balance.
+   const first=results.getByRole('button').first();
+   assert.match(await first.innerText(),/Бьорн[\s\S]*@bjorn_iron · ID 92077[\s\S]*125\.5/);
+   assert.equal(await results.locator('.founders-avatar img').count(),1,'Telegram avatar shown');
+   assert.equal(await results.getByRole('button').nth(1).locator('.founders-avatar').innerText(),'Х','letter when no avatar');
+   await page.waitForFunction(()=>{const i=document.querySelector('.founders-avatar img');return i&&i.complete&&i.naturalWidth>0});
+   if(shots){await box.evaluate(n=>n.scrollIntoView({block:'start'}));await page.screenshot({path:`${shots}/admin-search-${width}.png`});}
+   await first.tap();
+   // The chosen player: avatar, name, @username, ID and the current balance; the list closes.
+   const chosen=page.getByLabel('Выбранный игрок');
+   await chosen.waitFor();
+   assert.equal(await results.count(),0,'results close after choosing');
+   assert.match(await chosen.innerText(),/Бьорн[\s\S]*@bjorn_iron[\s\S]*ID 92077[\s\S]*Красные алмазы: 125\.5/);
+   // Name, @username and ID are shown in full (nothing cut off) at phone width.
+   assert.deepEqual(await chosen.locator('.founders-who > *').evaluateAll(ns=>ns.filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.textContent)),[]);
+   assert.equal(await chosen.locator('.founders-avatar.big img').count(),1);
+   // The simple form: confirmed USDT (= red diamonds), the transfer's TXID (required) and the reason. USDT only.
+   const form=chosen.locator('form.adm-form');
+   assert.equal(await form.locator('select').count(),0,'no currency choice');
+   assert.equal(await form.locator('details').count(),0,'nothing folded: three fields');
+   assert.doesNotMatch(await chosen.innerText(),/Stars|TON|XTR|Лавк/,'USDT only, nothing of the shop');
+   await form.getByRole('button',{name:'Начислить'}).tap();
+   await form.getByText('Укажите сумму подтверждённой поддержки в USDT.').waitFor();
+   await form.getByLabel('Поддержка, USDT (= красных алмазов)').fill('25,5');
+   assert.equal(await form.getByRole('status').count(),0,'hint cleared while typing');
+   await form.getByLabel('Основание').fill('Перевод 10 декабря');
+   // No TXID, or one with spaces: not sent.
+   await form.getByRole('button',{name:'Начислить'}).tap();
+   await form.getByText('Укажите TXID перевода USDT (без пробелов).').waitFor();
+   await form.getByLabel('TXID перевода').fill('abc def ghi');
+   await form.getByRole('button',{name:'Начислить'}).tap();
+   await form.getByText('Укажите TXID перевода USDT (без пробелов).').waitFor();
+   await form.getByLabel('TXID перевода').fill(' 0x9f2c51ab77e0d4 ');
+   if(shots){await chosen.evaluate(n=>n.scrollIntoView({block:'start'}));await page.screenshot({path:`${shots}/admin-credit-${width}.png`});}
    await form.getByRole('button',{name:'Начислить'}).tap();
    const dialog=page.getByRole('alertdialog',{name:'Подтверждение'});
-   await dialog.getByText(/Начислить Бьорн \(92077\) 40 красных алмазов за 12\.5 TON/).waitFor();
+   await dialog.getByText(/Начислить Бьорн \(@bjorn_iron · ID 92077\) 25\.5 красных алмазов за 25\.5 USDT\?/).waitFor();
+   await dialog.getByText(/TXID: 0x9f2c51ab77e0d4/).waitFor();
+   await dialog.getByText(/Основание: Перевод 10 декабря/).waitFor();
    assert.ok(!calls.some(c=>c.body?.kind==='credit'),'nothing sent before confirmation');
    await dialog.getByRole('button',{name:'Подтвердить'}).tap();
    await page.waitForFunction(()=>!document.querySelector('[role=alertdialog]'));
-   const credit=calls.find(c=>c.action==='admin_founders'&&c.body.kind==='credit');
-   assert.ok(credit,'credit sent');
-   assert.deepEqual({...credit.body,operation:'-'},{kind:'credit',operation:'-',player:'11111111-1111-4111-8111-111111111111',currency:'TON',amount:12.5,usdt:40,paymentRef:'EQ-test-tx',reason:'Поддержка в октябре'});
+   const credits=()=>calls.filter(c=>c.action==='admin_founders'&&c.body.kind==='credit');
+   assert.equal(credits().length,1,'credit sent once');
+   const op=credits()[0].body.operation;
+   assert.deepEqual({...credits()[0].body,operation:'-'},{kind:'credit',operation:'-',player:'11111111-1111-4111-8111-111111111111',
+    usdt:25.5,paymentRef:'0x9f2c51ab77e0d4',reason:'Перевод 10 декабря'});
+   // The form is cleared for the next credit, under a new operation.
+   for(const label of ['Поддержка, USDT (= красных алмазов)','TXID перевода','Основание'])assert.equal(await form.getByLabel(label).inputValue(),'');
+   await form.getByLabel('Поддержка, USDT (= красных алмазов)').fill('40');
+   await form.getByLabel('TXID перевода').fill('EQ-second-transfer');
+   await form.getByLabel('Основание').fill('Поддержка в октябре');
+   await form.getByRole('button',{name:'Начислить'}).tap();
+   await dialog.getByRole('button',{name:'Подтвердить'}).tap();
+   await page.waitForFunction(()=>!document.querySelector('[role=alertdialog]'));
+   assert.equal(credits().length,2);
+   assert.notEqual(credits()[1].body.operation,op,'a new operation for a new credit');
+   assert.equal(credits()[1].body.paymentRef,'EQ-second-transfer');
    await page.getByText(/История начислений/).first().tap();
    if(shots){await page.getByText(/История начислений/).first().evaluate(n=>n.scrollIntoView({block:'start'}));
     await page.screenshot({path:`${shots}/admin-history-${width}.png`});}

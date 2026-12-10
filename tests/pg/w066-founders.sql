@@ -47,32 +47,37 @@ begin
  begin perform public.vvr_founders_admin(owner_id,'{"kind":"rate","starsPerUsdt":80}'); raise exception 'rate exists';
  exception when invalid_parameter_value then null; end;
 
- -- Manual credit of confirmed support (TON) with the USDT equivalent; works while the system is off.
- r:=public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',op,'player',chosen,'currency','TON',
-  'amount',4.5,'usdt',12.34,'paymentRef','ton-tx-abc','reason','Earlier TON support'));
+ -- Manual credit of confirmed USDT support (1 USDT = 1 red diamond); works while the system is off.
+ r:=public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',op,'player',chosen,
+  'usdt',12.34,'paymentRef','usdt-tx-abc','reason','Earlier USDT support'));
  assert r->>'status'='ok' and r->>'red'='12.34',r::text;
  entry:=(r->>'entry')::bigint;
+ assert (select currency='USDT' and amount=12.34 and usdt=12.34 from vvr.founders_ledger where id=entry);
  -- Credited red diamonds are always shown to their owner, switches off or not; new support stays closed.
  assert public.vvr_founders_state(chosen)='{"visible":true,"red":"12.34","founder":true,"open":false}'::jsonb;
  assert public.vvr_founders_state(other)='{"visible":false}'::jsonb;
- -- The same operation again is answered once; the same payment under a new operation is refused.
- assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',op,'player',chosen,'currency','TON',
-  'amount',4.5,'usdt',12.34,'paymentRef','ton-tx-abc','reason','Earlier TON support'))->>'status'='repeated';
- assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',other,'currency','TON',
-  'amount',4.5,'usdt',12.34,'paymentRef','ton-tx-abc','reason','Same tx again'))->>'status'='duplicate_payment';
- assert (select count(*) from vvr.founders_ledger where payment_ref='ton-tx-abc')=1;
- -- Earlier Stars and USDT support are entered the same way.
- assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',chosen,'currency','XTR',
-  'amount',770,'usdt',10,'paymentRef','charge-1','reason','Earlier Stars support'))->>'red'='22.34';
- assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',chosen,'currency','XTR',
-  'amount',770,'usdt',10,'paymentRef','charge-1','reason','Same charge'))->>'status'='duplicate_payment';
- -- Bad input is rejected.
+ -- The same operation again is answered once; the same TXID under a new operation is refused.
+ assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',op,'player',chosen,
+  'usdt',12.34,'paymentRef','usdt-tx-abc','reason','Earlier USDT support'))->>'status'='repeated';
+ assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',other,
+  'usdt',12.34,'paymentRef','usdt-tx-abc','reason','Same tx again'))->>'status'='duplicate_payment';
+ assert (select count(*) from vvr.founders_ledger where payment_ref='usdt-tx-abc')=1;
+ assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',chosen,
+  'usdt',10,'paymentRef','usdt-tx-2','reason','Second USDT support'))->>'red'='22.34';
+ -- USDT only: Stars, TON or any other currency is refused; so is an empty reason.
  begin perform public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',chosen,
-  'currency','BTC','amount',1,'usdt',1,'paymentRef','x','reason','bad coin')); raise exception 'bad currency accepted';
+  'currency','XTR','amount',770,'usdt',10,'paymentRef','charge-1','reason','Stars support')); raise exception 'Stars accepted';
  exception when invalid_parameter_value then null; end;
  begin perform public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',chosen,
-  'currency','USDT','amount',1,'usdt',1,'paymentRef','x','reason','')); raise exception 'empty reason accepted';
+  'currency','TON','amount',1,'usdt',1,'paymentRef','x','reason','TON support')); raise exception 'TON accepted';
  exception when invalid_parameter_value then null; end;
+ begin perform public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',chosen,
+  'usdt',1,'paymentRef','x','reason','')); raise exception 'empty reason accepted';
+ exception when invalid_parameter_value then null; end;
+ -- The ledger itself holds manual rows in USDT only.
+ begin insert into vvr.founders_ledger(player_id,kind,red_cents,usdt,currency,amount,payment_ref,reason,actor,operation,balance_after)
+  values(chosen,'manual',100,1,'XTR',77,'direct','direct insert',owner_id,gen_random_uuid(),100); raise exception 'ledger accepted Stars';
+ exception when check_violation then null; end;
 
  -- Personal on, global off: new support closed; the balance still shows.
  perform public.vvr_founders_admin(owner_id,jsonb_build_object('kind','access','player',chosen,'enabled',true));
@@ -102,17 +107,17 @@ begin
   'red',-100,'reason','too much'))->>'status'='insufficient';
  assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','correct','operation',gen_random_uuid(),'player',chosen,
   'red',-10.34,'reason','Fix'))->>'red'='12';
- -- Reversing the TON credit needs the balance it gave; after a top-up it goes through, once.
+ -- Reversing the first credit needs the balance it gave; after a top-up it goes through, once.
  assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','reverse','operation',gen_random_uuid(),'entry',entry,
-  'reason','Refunded TON'))->>'status'='insufficient';
+  'reason','Refunded USDT'))->>'status'='insufficient';
  perform public.vvr_founders_admin(owner_id,jsonb_build_object('kind','correct','operation',gen_random_uuid(),'player',chosen,'red',0.34,'reason','Undo fix'));
  assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','reverse','operation',gen_random_uuid(),'entry',entry,
-  'reason','Refunded TON'))->>'status'='ok';
+  'reason','Refunded USDT'))->>'status'='ok';
  assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','reverse','operation',gen_random_uuid(),'entry',entry,
   'reason','Again'))->>'status'='already_reversed';
  r:=public.vvr_founders_state(chosen);
  assert r->>'red'='0' and r->>'founder'='false',r::text;
- assert (select support_usdt from vvr.founders_wallets where player_id=chosen)=10,'support keeps the Stars entry';
+ assert (select support_usdt from vvr.founders_wallets where player_id=chosen)=10,'support keeps the second USDT entry';
  -- The journal sums to the wallet and cannot be edited or deleted.
  assert (select sum(red_cents) from vvr.founders_ledger where player_id=chosen)=(select red_cents from vvr.founders_wallets where player_id=chosen);
  assert (select count(*) from vvr.founders_ledger where player_id=chosen)=5;

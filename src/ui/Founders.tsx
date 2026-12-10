@@ -30,7 +30,7 @@ export function FoundersCard(){
    <div><strong>S$s FOUNDERS</strong><small>{`Красные алмазы · ${view.red}`}</small></div>
    {view.founder&&<em className="founders-badge">Основатель</em>}
   </header>
-  <p className="founders-note">1 красный алмаз = 1 USDT подтверждённой поддержки студии S$s Interactive. Красные алмазы не дают игровых преимуществ, не передаются, не обмениваются и не выводятся.</p>
+  <p className="founders-note">1 красный алмаз = 1 USDT подтверждённой поддержки студии S$s Interactive. Это непередаваемый знак поддержки без игровых преимуществ, без гарантии выкупа и финансовой доходности; не обменивается и не выводится.</p>
   {view.open&&<p className="founders-note founders-open">Владелец открыл для вас добровольную поддержку студии.</p>}
  </section>;
 }

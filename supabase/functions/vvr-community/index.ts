@@ -71,6 +71,7 @@ function validGameRed(body:Record<string,unknown>){
 }
 
 const decimal=(value:unknown,min:number,max:number)=>typeof value==='number'&&Number.isFinite(value)&&value>=min&&value<=max;
+const txid=/^[A-Za-z0-9_:+/=.-]{8,200}$/;
 const reasonText=(value:unknown)=>typeof value==='string'&&value.trim().length>=3&&value.length<=280;
 /** S$s FOUNDERS owner commands; the database checks the owner, amounts and duplicates again. */
 function validFounders(body:Record<string,unknown>){
@@ -80,9 +81,9 @@ function validFounders(body:Record<string,unknown>){
   case 'find':return keys==='kind,query'&&text(body.query,64)&&String(body.query).trim().length>0;
   case 'global':return keys==='enabled,kind'&&typeof body.enabled==='boolean';
   case 'access':return keys==='enabled,kind,player'&&isUuid(body.player)&&typeof body.enabled==='boolean';
-  case 'credit':return keys==='amount,currency,kind,operation,paymentRef,player,reason,usdt'&&isUuid(body.operation)&&isUuid(body.player)&&
-   ['USDT','TON','XTR'].includes(String(body.currency))&&decimal(body.amount,1e-9,1e12)&&decimal(body.usdt,0.01,1_000_000)&&
-   text(body.paymentRef,200)&&reasonText(body.reason);
+  // Confirmed USDT transfer only: 1 USDT = 1 red diamond, with its TXID (required; the database counts it once).
+  case 'credit':return keys==='kind,operation,paymentRef,player,reason,usdt'&&isUuid(body.operation)&&isUuid(body.player)&&
+   decimal(body.usdt,0.01,1_000_000)&&reasonText(body.reason)&&typeof body.paymentRef==='string'&&txid.test(body.paymentRef.trim());
   case 'reverse':return keys==='entry,kind,operation,reason'&&isUuid(body.operation)&&Number.isSafeInteger(body.entry)&&Number(body.entry)>0&&reasonText(body.reason);
   case 'correct':return keys==='kind,operation,player,reason,red'&&isUuid(body.operation)&&isUuid(body.player)&&
    decimal(body.red,-1_000_000,1_000_000)&&body.red!==0&&reasonText(body.reason);
@@ -389,10 +390,11 @@ Deno.serve(async request=>{
     ?await rpc('vvr_resolve_referred_player',{...args,p_inviter:inviter})
     :await rpc('vvr_resolve_player',args);
    if(!ok||!isUuid(data))return reply(503,{error:'unavailable'});
-   // S$s FOUNDERS rides on the login reply (no extra request from the game). Optional: if the database does not have
-   // the function yet, or it fails, the login answers exactly as before.
+   // S$s FOUNDERS rides on the login reply (no extra request from the game); the same call keeps the Telegram @username
+   // and avatar current for the owner's FOUNDERS search. Optional: if it fails, the login answers exactly as before.
    const [token,founders]=await Promise.all([issueVvrSession(data,sessionKey,now),
-    rpc('vvr_founders_state',{p_player:data}).then(result=>result.ok&&isRecord(result.data)?result.data:undefined,()=>undefined)]);
+    rpc('vvr_login_profile',{p_player:data,p_username:identity.username??null,p_photo:identity.photoUrl??null})
+     .then(result=>result.ok&&isRecord(result.data)?result.data:undefined,()=>undefined)]);
    return reply(200,founders?{token,founders}:{token});
   }
   const auth=request.headers.get('authorization');
