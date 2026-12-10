@@ -87,14 +87,15 @@ export async function handleStarsAction(action:string,body:Record<string,unknown
    p_version:body.version??null,p_hours:body.hours??null,p_rig:body.rig??null});
   return r.ok?reply(200,r.data):reply(rpcError(r.data),{error:'shipyard_rejected'});
  }
- if(action==='stars_invoice'||action==='shipyard_invoice'){
+ if(action==='stars_invoice'||action==='shipyard_invoice'||action==='founders_invoice'){
   const r=action==='shipyard_invoice'?await rpc('vvr_shipyard_order',{p_player:player,p_hull:body.hull}):
+   action==='founders_invoice'?await rpc('vvr_founders_order',{p_player:player,p_usdt:body.usdt}):
    await rpc('vvr_stars_order',{p_player:player,p_sku:body.sku});
   if(!r.ok)return reply(rpcError(r.data),{error:'stars_unavailable'});
   const order=r.data as {status:string;order?:string;title?:string;stars?:number;gems?:number;kind?:string};
   if(order.status!=='ok')return reply(200,order);
   const link=await botApi(botToken,'createInvoiceLink',{title:order.title,
-   description:order.kind==='ship'?'Корабль на аккаунт за 250 Stars. Разбор через 21 день. Компенсация действует на морскую косметику и планировщик. Возврат: /paysupport.':order.kind==='support'?'Добровольная поддержка разработки игры.':`${order.gems} самоцветов на аккаунт VIKING VS ROME.`,
+   description:order.kind==='ship'?'Корабль на аккаунт за 250 Stars. Разбор через 21 день. Компенсация действует на морскую косметику и планировщик. Возврат: /paysupport.':order.kind==='support'?'Добровольная поддержка разработки игры.':order.kind==='founders'?'Добровольная поддержка студии S$s Interactive. Учитывается красными алмазами S$s FOUNDERS (1 = 1 USDT поддержки). Не даёт игровых преимуществ, не обменивается и не выводится.':`${order.gems} самоцветов на аккаунт VIKING VS ROME.`,
    payload:order.order,currency:'XTR',prices:[{label:order.title,amount:order.stars}]});
   return link.ok?reply(200,{status:'ok',link:link.result,order:order.order}):reply(503,{error:'invoice_failed'});
  }

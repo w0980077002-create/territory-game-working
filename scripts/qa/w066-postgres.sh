@@ -35,6 +35,7 @@ pg < tests/pg/w066-admin-password.sql
 pg < tests/pg/w066-analytics.sql
 pg < tests/pg/w066-admin-mail.sql
 pg < tests/pg/w066-promo-codes.sql
+pg < tests/pg/w066-founders.sql
 # Two players redeem a single-use promo code at the same moment: exactly one gets the letter.
 pg <<'SQL'
 do $$declare o uuid:=vvr.resolve_player('31101','Race lead');begin
