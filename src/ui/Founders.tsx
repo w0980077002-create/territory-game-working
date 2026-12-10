@@ -1,18 +1,16 @@
 import {useEffect,useState,type ReactNode} from 'react';
-import {cachedFounders,foundersInvoice,readFounders,refreshFoundersDaily,type FoundersState} from '../community/founders';
-import {communityEnabled} from '../community/client';
+import {cachedFounders,foundersInvoice,readFounders,type FoundersState} from '../community/founders';
 import {tg} from '../core/telegram';
 import {Icon} from './Icon';
 import './founders.css';
 
-/** Header line for players who supported the studio: red diamonds and the S$s FOUNDERS status; others keep the game title. */
+/** Header line for players who supported the studio: red diamonds and the S$s FOUNDERS status; others keep the game title.
+ * Drawn from what the shop card last loaded, so starting the game sends no extra request. */
 export function FoundersLine({fallback}:{fallback:ReactNode}){
  const [line,setLine]=useState(()=>cachedFounders());
  useEffect(()=>{
-  if(!communityEnabled||!tg()?.initData)return;
   const update=(e:Event)=>{const s=(e as CustomEvent<FoundersState>).detail;setLine({at:Date.now(),red:s.red,founder:s.founder})};
   window.addEventListener('vvr:founders',update);
-  refreshFoundersDaily();
   return ()=>window.removeEventListener('vvr:founders',update);
  },[]);
  if(!line?.founder)return fallback;

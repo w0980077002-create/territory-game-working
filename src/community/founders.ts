@@ -1,12 +1,12 @@
 // S$s FOUNDERS: red diamonds that record confirmed support of the studio (1 red = 1 USDT). The server keeps the
-// balance; the device only caches what the server last said, to draw the header line without an extra request.
+// balance; the device only caches what the server last said when the shop card loaded it, so the header line
+// costs no request at launch.
 import {community} from './client';
 
 export type FoundersTier={usdt:number;stars:number};
 export type FoundersState={red:string;founder:boolean;offer:boolean;tiers:FoundersTier[]};
 type Cached={at:number;red:string;founder:boolean};
 const KEY='vvr-founders';
-const DAY=86_400_000;
 
 export function cachedFounders():Cached|null{
  try{
@@ -24,13 +24,6 @@ export async function readFounders(){
  const state=await community<FoundersState>('founders',{},AbortSignal.timeout?.(7500));
  remember(state);
  return state;
-}
-
-/** At most one request a day per device for the header; the shop refreshes it whenever it opens. */
-export function refreshFoundersDaily(){
- const cached=cachedFounders();
- if(cached&&Date.now()-cached.at<DAY)return;
- void readFounders().catch(()=>undefined);
 }
 
 export const foundersInvoice=(usdt:number)=>

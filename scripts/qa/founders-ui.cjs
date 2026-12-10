@@ -1,5 +1,5 @@
 // S$s FOUNDERS in the game UI against a mocked vvr-community (server rules: tests/pg/w066-founders.sql).
-// Player: header line and shop card for a founder with the owner's permission (tiers, invoice, paid message),
+// Player: no request at launch; header line (from the shop's last answer) and shop card for a founder with the owner's permission (tiers, invoice, paid message),
 // a founder without permission (balance and status only), an ordinary player (nothing new on screen);
 // RU and EN at 320/360/390/430 px without horizontal overflow and with no Cyrillic left on the EN card.
 // Owner: the S$s FOUNDERS section of the admin panel (switches, search, manual credit with a reason, history).
@@ -75,16 +75,10 @@ async function openGame(browser,{width,height,lang,who,calls}){
    // A founder with the owner's permission.
    const calls=[];
    const {context,page,errors}=await openGame(browser,{width,height,lang,who:'offer',calls});
-   const line=page.locator('.founders-line');
-   await line.waitFor({timeout:30000});
-   assert.match(await line.innerText(),/125\.5\s*S\$s FOUNDERS/,label+' header line');
-   const covered=await page.evaluate(()=>{const l=document.querySelector('.founders-line').getBoundingClientRect();
-    // Visible parts of a button (its children), not its transparent hit area. The avatar art and the power badge
-    // overhang the name block with transparent margins in the base layout, so they are left out.
-    return [...document.querySelectorAll('.game button:not(.avatar):not(.power)')].filter(b=>[...(b.children.length?b.children:[b])].some(n=>{const r=n.getBoundingClientRect();
-     return r.width&&r.left<l.right&&r.right>l.left&&r.top<l.bottom&&r.bottom>l.top})).map(b=>b.getAttribute('aria-label')||b.className)});
-   assert.deepEqual(covered,[],label+' header line under a button');
-   if(shots)await page.screenshot({path:`${shots}/header-${lang}-${width}.png`,clip:{x:0,y:0,width,height:Math.min(140,height)}});
+   // Starting the game sends no FOUNDERS request: the header is drawn from what the shop card last loaded.
+   await page.waitForTimeout(1500);
+   assert.ok(!calls.some(c=>c.action==='founders'),label+' no request at launch');
+   assert.equal(await page.locator('.founders-line').count(),0,label+' no header line before the shop loaded it');
    await page.evaluate(()=>window.__lootborn.useGame.getState().open('shop'));
    await page.getByRole('button',{name:lang==='en'?'Donate':'Донат',exact:true}).tap();
    const card=page.locator('.founders-card');
@@ -99,6 +93,17 @@ async function openGame(browser,{width,height,lang,who,calls}){
    assert.deepEqual(calls.find(c=>c.action==='founders_invoice')?.body,{usdt:10},label+' invoice for the chosen tier');
    assert.equal(await page.evaluate(()=>window.__invoice),'https://t.me/$founders-10');
    if(shots&&width===390)await page.screenshot({path:`${shots}/shop-paid-${lang}-${width}.png`});
+   await page.evaluate(()=>window.__lootborn.useGame.getState().open(null));
+   const line=page.locator('.founders-line');
+   await line.waitFor();
+   assert.match(await line.innerText(),/125\.5\s*S\$s FOUNDERS/,label+' header line');
+   const covered=await page.evaluate(()=>{const l=document.querySelector('.founders-line').getBoundingClientRect();
+    // Visible parts of a button (its children), not its transparent hit area. The avatar art and the power badge
+    // overhang the name block with transparent margins in the base layout, so they are left out.
+    return [...document.querySelectorAll('.game button:not(.avatar):not(.power)')].filter(b=>[...(b.children.length?b.children:[b])].some(n=>{const r=n.getBoundingClientRect();
+     return r.width&&r.left<l.right&&r.right>l.left&&r.top<l.bottom&&r.bottom>l.top})).map(b=>b.getAttribute('aria-label')||b.className)});
+   assert.deepEqual(covered,[],label+' header line under a button');
+   if(shots)await page.screenshot({path:`${shots}/header-${lang}-${width}.png`,clip:{x:0,y:0,width,height:Math.min(140,height)}});
    assert.deepEqual(errors,[],label+' page errors');
    await context.close();
 
