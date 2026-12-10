@@ -71,6 +71,7 @@ function validGameRed(body:Record<string,unknown>){
 }
 
 const decimal=(value:unknown,min:number,max:number)=>typeof value==='number'&&Number.isFinite(value)&&value>=min&&value<=max;
+const txid=/^[A-Za-z0-9_:+/=.-]{8,200}$/;
 const reasonText=(value:unknown)=>typeof value==='string'&&value.trim().length>=3&&value.length<=280;
 /** S$s FOUNDERS owner commands; the database checks the owner, amounts and duplicates again. */
 function validFounders(body:Record<string,unknown>){
@@ -80,9 +81,9 @@ function validFounders(body:Record<string,unknown>){
   case 'find':return keys==='kind,query'&&text(body.query,64)&&String(body.query).trim().length>0;
   case 'global':return keys==='enabled,kind'&&typeof body.enabled==='boolean';
   case 'access':return keys==='enabled,kind,player'&&isUuid(body.player)&&typeof body.enabled==='boolean';
-  // Confirmed USDT support only: 1 USDT = 1 red diamond; the TXID is optional.
-  case 'credit':return isUuid(body.operation)&&isUuid(body.player)&&decimal(body.usdt,0.01,1_000_000)&&reasonText(body.reason)&&
-   (keys==='kind,operation,player,reason,usdt'||keys==='kind,operation,paymentRef,player,reason,usdt'&&text(body.paymentRef,200)&&String(body.paymentRef).trim().length>0);
+  // Confirmed USDT transfer only: 1 USDT = 1 red diamond, with its TXID (required; the database counts it once).
+  case 'credit':return keys==='kind,operation,paymentRef,player,reason,usdt'&&isUuid(body.operation)&&isUuid(body.player)&&
+   decimal(body.usdt,0.01,1_000_000)&&reasonText(body.reason)&&typeof body.paymentRef==='string'&&txid.test(body.paymentRef.trim());
   case 'reverse':return keys==='entry,kind,operation,reason'&&isUuid(body.operation)&&Number.isSafeInteger(body.entry)&&Number(body.entry)>0&&reasonText(body.reason);
   case 'correct':return keys==='kind,operation,player,reason,red'&&isUuid(body.operation)&&isUuid(body.player)&&
    decimal(body.red,-1_000_000,1_000_000)&&body.red!==0&&reasonText(body.reason);

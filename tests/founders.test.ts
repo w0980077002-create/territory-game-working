@@ -19,8 +19,8 @@ test('S$s FOUNDERS is a ledger, not a shop: closed by default, no payments, apar
  assert.match(sql,/enabled boolean not null default false/);
  assert.doesNotMatch(sql,/vvr\.(game_red_accounts|red_wallets|wallets)\b(?!_)/,'no writes to Shipyard rubies, backed red or game wallets');
  assert.doesNotMatch(sql.replace(/--.*$/gm,''),/stars_offers|stars_orders|precheck|invoice/i,'no Stars sales, orders or payment hooks');
- // A payment id, when given, is counted once (any currency, any letter case).
- assert.match(sql,/founders_payment_once on vvr\.founders_ledger\(lower\(payment_ref\)\) where kind='manual' and payment_ref is not null/);
+ // A transfer's TXID is counted once (any letter case).
+ assert.match(sql,/founders_payment_once on vvr\.founders_ledger\(lower\(payment_ref\)\) where kind='manual';/);
  const edge=readFileSync(new URL('../supabase/functions/vvr-community/index.ts',import.meta.url),'utf8');
  assert.doesNotMatch(edge,/founders_invoice/);
  // The player's state rides on the login reply and is optional there, so a database without the migration still logs in.
@@ -30,5 +30,7 @@ test('S$s FOUNDERS is a ledger, not a shop: closed by default, no payments, apar
  // USDT only: the owner's form offers no Stars, TON or currency choice, and the server refuses another currency.
  assert.doesNotMatch(readFileSync(new URL('../src/ui/admin/FoundersAdmin.tsx',import.meta.url),'utf8'),/XTR|Stars|TON|<select/);
  assert.match(sql,/currency='USDT' and amount=usdt/);
- assert.match(edge,/case 'credit':return isUuid\(body\.operation\)&&isUuid\(body\.player\)&&decimal\(body\.usdt/);
+ // A confirmed transfer always carries its TXID: the Edge requires it and the ledger refuses a manual row without one.
+ assert.match(edge,/case 'credit':return keys==='kind,operation,paymentRef,player,reason,usdt'&&/);
+ assert.match(sql,/payment_ref is not null and payment_ref ~ /);
 });

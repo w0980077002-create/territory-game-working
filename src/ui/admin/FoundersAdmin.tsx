@@ -61,9 +61,11 @@ export function FoundersAdmin({confirm}:{confirm:Confirm}){
   if(!picked)return;
   const n=Math.round(number(red)*100)/100,why=reason.trim();
   if(!(n>=0.01&&n<=1_000_000))return setNotice('Укажите сумму подтверждённой поддержки в USDT.');
+  const tx=ref.trim();
+  if(!/^[A-Za-z0-9_:+/=.-]{8,200}$/.test(tx))return setNotice('Укажите TXID перевода USDT (без пробелов).');
   if(why.length<3)return setNotice('Укажите основание (не короче 3 символов).');
-  const body={kind:'credit',operation,player:picked.player,usdt:n,reason:why,...(ref.trim()?{paymentRef:ref.trim()}:{})};
-  run(`Начислить ${picked.name} (${who(picked)}) ${n} красных алмазов за ${n} USDT?\nОснование: ${why}`,body,r=>{
+  const body={kind:'credit',operation,player:picked.player,usdt:n,paymentRef:tx,reason:why};
+  run(`Начислить ${picked.name} (${who(picked)}) ${n} красных алмазов за ${n} USDT?\nTXID: ${tx}\nОснование: ${why}`,body,r=>{
    if(r.status==='ok'||r.status==='repeated'){setRed('');setReason('');setRef('');setOperation(crypto.randomUUID())}
   });
  }
@@ -103,11 +105,9 @@ export function FoundersAdmin({confirm}:{confirm:Confirm}){
    <Switch label="Новая поддержка для игрока" hint={picked.access?'Открыта (при включённой системе)':'Закрыта'} on={picked.access} onToggle={()=>toggleAccess(picked)}/>
    <form className="adm-form" onSubmit={credit} onInput={()=>setNotice('')} onChange={()=>setNotice('')}>
     <label>Поддержка, USDT (= красных алмазов)<input inputMode="decimal" placeholder="Например, 25" value={red} onChange={e=>setRed(e.target.value)}/></label>
+    <label>TXID перевода<input maxLength={200} autoComplete="off" spellCheck={false} placeholder="Хеш транзакции из обозревателя сети" value={ref} onChange={e=>setRef(e.target.value)}/></label>
     <label>Основание<input maxLength={280} placeholder="Например: перевод 10 декабря" value={reason} onChange={e=>setReason(e.target.value)}/></label>
-    <details className="saga-disclosure"><summary>TXID перевода (необязательно)</summary>
-     <p className="hint">Один TXID учитывается один раз: повторно по нему начислить нельзя.</p>
-     <label>TXID<input maxLength={200} value={ref} onChange={e=>setRef(e.target.value)}/></label>
-    </details>
+    <p className="hint">Один TXID учитывается один раз: повторно по нему начислить нельзя.</p>
     <button type="submit" className="adm-primary">Начислить</button>
     {notice&&<p role="status">{notice}</p>}
    </form>

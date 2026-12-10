@@ -5,7 +5,7 @@
 // a login reply without the field (older server) changes nothing. The Stars shop shows nothing of FOUNDERS.
 // RU and EN at 320/360/390/430 px without horizontal overflow, Cyrillic or covered text.
 // Owner: the S$s FOUNDERS section of the admin panel: one search box (name, @username, ID), the chosen player's avatar,
-// name and balance, a short credit form (confirmed USDT = red diamonds + reason; TXID optional), switches and history.
+// name and balance, a short credit form (confirmed USDT = red diamonds, TXID, reason), switches and history.
 // Run after `npm run build` with the VITE_* URLs of window-ui.yml and `vite preview --port 18791`. QA_SHOTS=<dir> saves screenshots.
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -198,20 +198,28 @@ async function checkCard(page,label,lang){
    // Name, @username and ID are shown in full (nothing cut off) at phone width.
    assert.deepEqual(await chosen.locator('.founders-who > *').evaluateAll(ns=>ns.filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.textContent)),[]);
    assert.equal(await chosen.locator('.founders-avatar.big img').count(),1);
-   // The simple form: confirmed USDT (= red diamonds) and the reason; the TXID is folded and optional. USDT only.
+   // The simple form: confirmed USDT (= red diamonds), the transfer's TXID (required) and the reason. USDT only.
    const form=chosen.locator('form.adm-form');
-   assert.equal(await form.getByLabel('TXID').isVisible(),false,'TXID folded');
    assert.equal(await form.locator('select').count(),0,'no currency choice');
+   assert.equal(await form.locator('details').count(),0,'nothing folded: three fields');
    assert.doesNotMatch(await chosen.innerText(),/Stars|TON|XTR|Лавк/,'USDT only, nothing of the shop');
    await form.getByRole('button',{name:'Начислить'}).tap();
    await form.getByText('Укажите сумму подтверждённой поддержки в USDT.').waitFor();
    await form.getByLabel('Поддержка, USDT (= красных алмазов)').fill('25,5');
    assert.equal(await form.getByRole('status').count(),0,'hint cleared while typing');
    await form.getByLabel('Основание').fill('Перевод 10 декабря');
+   // No TXID, or one with spaces: not sent.
+   await form.getByRole('button',{name:'Начислить'}).tap();
+   await form.getByText('Укажите TXID перевода USDT (без пробелов).').waitFor();
+   await form.getByLabel('TXID перевода').fill('abc def ghi');
+   await form.getByRole('button',{name:'Начислить'}).tap();
+   await form.getByText('Укажите TXID перевода USDT (без пробелов).').waitFor();
+   await form.getByLabel('TXID перевода').fill(' 0x9f2c51ab77e0d4 ');
    if(shots){await chosen.evaluate(n=>n.scrollIntoView({block:'start'}));await page.screenshot({path:`${shots}/admin-credit-${width}.png`});}
    await form.getByRole('button',{name:'Начислить'}).tap();
    const dialog=page.getByRole('alertdialog',{name:'Подтверждение'});
    await dialog.getByText(/Начислить Бьорн \(@bjorn_iron · ID 92077\) 25\.5 красных алмазов за 25\.5 USDT\?/).waitFor();
+   await dialog.getByText(/TXID: 0x9f2c51ab77e0d4/).waitFor();
    await dialog.getByText(/Основание: Перевод 10 декабря/).waitFor();
    assert.ok(!calls.some(c=>c.body?.kind==='credit'),'nothing sent before confirmation');
    await dialog.getByRole('button',{name:'Подтвердить'}).tap();
@@ -219,22 +227,19 @@ async function checkCard(page,label,lang){
    const credits=()=>calls.filter(c=>c.action==='admin_founders'&&c.body.kind==='credit');
    assert.equal(credits().length,1,'credit sent once');
    const op=credits()[0].body.operation;
-   assert.deepEqual({...credits()[0].body,operation:'-'},{kind:'credit',operation:'-',player:'11111111-1111-4111-8111-111111111111',usdt:25.5,reason:'Перевод 10 декабря'});
+   assert.deepEqual({...credits()[0].body,operation:'-'},{kind:'credit',operation:'-',player:'11111111-1111-4111-8111-111111111111',
+    usdt:25.5,paymentRef:'0x9f2c51ab77e0d4',reason:'Перевод 10 декабря'});
    // The form is cleared for the next credit, under a new operation.
-   assert.equal(await form.getByLabel('Поддержка, USDT (= красных алмазов)').inputValue(),'');
-   // With the optional TXID (counted once by the server).
-   await form.getByText('TXID перевода (необязательно)').tap();
+   for(const label of ['Поддержка, USDT (= красных алмазов)','TXID перевода','Основание'])assert.equal(await form.getByLabel(label).inputValue(),'');
    await form.getByLabel('Поддержка, USDT (= красных алмазов)').fill('40');
+   await form.getByLabel('TXID перевода').fill('EQ-second-transfer');
    await form.getByLabel('Основание').fill('Поддержка в октябре');
-   await form.getByLabel('TXID').fill('0xtest-tx');
-   if(shots){await chosen.evaluate(n=>n.scrollIntoView({block:'start'}));await page.screenshot({path:`${shots}/admin-credit-txid-${width}.png`});}
    await form.getByRole('button',{name:'Начислить'}).tap();
    await dialog.getByRole('button',{name:'Подтвердить'}).tap();
    await page.waitForFunction(()=>!document.querySelector('[role=alertdialog]'));
    assert.equal(credits().length,2);
    assert.notEqual(credits()[1].body.operation,op,'a new operation for a new credit');
-   assert.deepEqual({...credits()[1].body,operation:'-'},{kind:'credit',operation:'-',player:'11111111-1111-4111-8111-111111111111',usdt:40,
-    reason:'Поддержка в октябре',paymentRef:'0xtest-tx'});
+   assert.equal(credits()[1].body.paymentRef,'EQ-second-transfer');
    await page.getByText(/История начислений/).first().tap();
    if(shots){await page.getByText(/История начислений/).first().evaluate(n=>n.scrollIntoView({block:'start'}));
     await page.screenshot({path:`${shots}/admin-history-${width}.png`});}
