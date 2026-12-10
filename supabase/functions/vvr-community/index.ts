@@ -17,7 +17,7 @@ actions.add('shipyard_paid');
 actions.add('game_red');
 actions.add('admin_ads');
 actions.add('rewarded_outcome');
-for(const action of ['founders','admin_founders'])actions.add(action);
+actions.add('admin_founders');
 const sanctions=['chat_mute','trade_ban','network_ban'];
 const flagNames=['arena_ranked','arena_team','auction_trade','chat','world_boss','premium_shop','stars_shop'];
 const starsActions=new Set(['stars_offers','stars_invoice','shipyard_invoice','shipyard_paid','premium_transfer','admin_finance','admin_bot','admin_stars_refund','ton_wallet','admin_treasury']);
@@ -150,7 +150,6 @@ function valid(action:string,body:Record<string,unknown>){
   case 'admin_finance':return keys===0||keys===1&&Number.isSafeInteger(body.days)&&Number(body.days)>=1&&Number(body.days)<=3650;
   case 'admin_bot':return keys===0||keys===1&&body.connect===true;
   case 'admin_stars_refund':return keys===1&&isUuid(body.order);
-  case 'founders':return keys===0;
   case 'admin_founders':return validFounders(body);
   case 'ton_wallet':return keys===1&&(body.action==='get'||body.action==='unlink')||keys===3&&body.action==='link'&&typeof body.address==='string'&&/^-?[0-9]:[0-9a-f]{64}$/.test(body.address)&&isRecord(body.proof);
   case 'ton_proof_payload':case 'admin_crypto_sync':return keys===0;
@@ -390,7 +389,11 @@ Deno.serve(async request=>{
     ?await rpc('vvr_resolve_referred_player',{...args,p_inviter:inviter})
     :await rpc('vvr_resolve_player',args);
    if(!ok||!isUuid(data))return reply(503,{error:'unavailable'});
-   return reply(200,{token:await issueVvrSession(data,sessionKey,now)});
+   // S$s FOUNDERS rides on the login reply (no extra request from the game). Optional: if the database does not have
+   // the function yet, or it fails, the login answers exactly as before.
+   const [token,founders]=await Promise.all([issueVvrSession(data,sessionKey,now),
+    rpc('vvr_founders_state',{p_player:data}).then(result=>result.ok&&isRecord(result.data)?result.data:undefined,()=>undefined)]);
+   return reply(200,founders?{token,founders}:{token});
   }
   const auth=request.headers.get('authorization');
   const player=auth?.startsWith('Bearer ')?await readVvrSession(auth.slice(7),sessionKey,now):undefined;
@@ -419,10 +422,9 @@ Deno.serve(async request=>{
     :await rpc('vvr_reminder_schedule',{p_player:player,p_kind:value.body.kind,p_at:value.body.at});
    return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'reminder_rejected'});
   }
-  if(value.action==='founders'||value.action==='admin_founders'){
-   const result=value.action==='founders'?await rpc('vvr_founders_state',{p_player:player})
-    :await rpc('vvr_founders_admin',{p_actor:player,p_command:value.body});
-   return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:value.action==='founders'?'founders_unavailable':'admin_request_rejected'});
+  if(value.action==='admin_founders'){
+   const result=await rpc('vvr_founders_admin',{p_actor:player,p_command:value.body});
+   return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'admin_request_rejected'});
   }
   if(value.action==='game_red'){
    const {kind,operationId,...rest}=value.body;

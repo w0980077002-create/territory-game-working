@@ -14,3 +14,4 @@
 .founders-badge{flex:0 0 auto;font-style:normal;font-size:12px;line-height:1.2;padding:2px 8px;border-radius:10px;background:#7c1b24;border:1px solid #ff8a8a;color:#fff}
 .game .founders-card .founders-note{margin:0;font-size:12px;line-height:1.3;font-weight:600;color:#e7c9c0}
 .founders-found{display:grid;gap:4px;margin-bottom:6px}
+.game .founders-card .founders-open{color:#ffd36b}

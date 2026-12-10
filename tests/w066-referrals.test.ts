@@ -11,6 +11,7 @@ test('W066 Edge attributes only a signed start parameter and reads only the sess
   SUPABASE_URL:'https://isolated-w066.example',SUPABASE_SERVICE_ROLE_KEY:'isolated-service-role'};
  let handle!:(request:Request)=>Promise<Response>;
  const rpcCalls:{name:string;args:unknown}[]=[];
+ let founders:Response|undefined;
  const network=globalThis.fetch;
  Object.assign(globalThis,{Deno:{env:{get:(name:string)=>env[name]},serve:(handler:typeof handle)=>{handle=handler;}}});
  globalThis.fetch=async (url,init)=>{
@@ -22,6 +23,7 @@ test('W066 Edge attributes only a signed start parameter and reads only the sess
    vvr_brotherhood_claim:{status:'received',wallet:{gems:25}},
   };
   if(name==='vvr_brotherhood_admin'||name==='vvr_admin_find_player')return Response.json({code:'42501'},{status:403});
+  if(name==='vvr_founders_state'&&founders)return founders.clone();
   return Response.json(result[name]??player);
  };
  try{
@@ -45,14 +47,30 @@ test('W066 Edge attributes only a signed start parameter and reads only the sess
   assert.equal((await post('login',{initData:String(modified)})).status,401);
   assert.equal((await post('login',{initData:String(signed()),inviter})).status,400);
   assert.equal(rpcCalls.length,0);
-  assert.equal((await post('login',{initData:String(signed('ref_'+inviter))})).status,200);
+  const login=await post('login',{initData:String(signed('ref_'+inviter))});
+  assert.equal(login.status,200);
   assert.deepEqual(rpcCalls.shift(),{name:'vvr_network_policy',args:{p_feature:'brotherhood',p_telegram:'801'}});
   assert.deepEqual(rpcCalls.shift(),{name:'vvr_resolve_referred_player',
    args:{p_telegram:'801',p_name:'Friend',p_inviter:inviter}});
+  // S$s FOUNDERS state rides on the login reply; an unusable answer leaves the reply exactly as before.
+  assert.deepEqual(rpcCalls.shift(),{name:'vvr_founders_state',args:{p_player:player}});
+  assert.deepEqual(Object.keys(await login.json() as object),['token']);
   for(const parameter of [undefined,'ref_invalid','mail_acceptance']){
    assert.equal((await post('login',{initData:String(signed(parameter))})).status,200);
    assert.deepEqual(rpcCalls.shift(),{name:'vvr_resolve_player',args:{p_telegram:'801',p_name:'Friend'}});
+   assert.deepEqual(rpcCalls.shift(),{name:'vvr_founders_state',args:{p_player:player}});
   }
+  founders=Response.json({visible:true,red:'12.5',founder:true,open:false});
+  const withFounders=await (await post('login',{initData:String(signed())})).json() as {token:unknown;founders:unknown};
+  assert.equal(typeof withFounders.token,'string');
+  assert.deepEqual(withFounders.founders,{visible:true,red:'12.5',founder:true,open:false});
+  // Before the migration the function is missing (404): the login still answers with the token only.
+  founders=Response.json({code:'PGRST202'},{status:404});
+  const old=await post('login',{initData:String(signed())});
+  assert.equal(old.status,200);
+  assert.deepEqual(Object.keys(await old.json() as object),['token']);
+  founders=undefined;
+  rpcCalls.splice(0);
   const session=await issueVvrSession(player,secret,now);
   assert.equal((await post('referrals',{})).status,401);
   assert.equal((await post('referrals',{player:inviter},session)).status,400);

@@ -8,7 +8,8 @@ test('S$s FOUNDERS player texts have English translations',()=>{
  assert.equal(translate('Красные алмазы · 12.5'),'Red diamonds · 12.5');
  assert.equal(translate('S$s FOUNDERS · красных алмазов: 40'),'S$s FOUNDERS · red diamonds: 40');
  for(const ru of ['Основатель',
-  '1 красный алмаз = 1 USDT подтверждённой поддержки студии S$s Interactive. Красные алмазы не дают игровых преимуществ, не передаются, не обмениваются и не выводятся.'])
+  '1 красный алмаз = 1 USDT подтверждённой поддержки студии S$s Interactive. Красные алмазы не дают игровых преимуществ, не передаются, не обмениваются и не выводятся.',
+  'Владелец открыл для вас добровольную поддержку студии.'])
   assert.doesNotMatch(translate(ru),/[А-Яа-яЁё]/,ru);
 });
 
@@ -20,5 +21,8 @@ test('S$s FOUNDERS is a ledger, not a shop: closed by default, no payments, apar
  assert.match(sql,/founders_payment_once on vvr\.founders_ledger\(currency,payment_ref\)/);
  const edge=readFileSync(new URL('../supabase/functions/vvr-community/index.ts',import.meta.url),'utf8');
  assert.doesNotMatch(edge,/founders_invoice/);
+ // The player's state rides on the login reply and is optional there, so a database without the migration still logs in.
+ assert.match(edge,/rpc\('vvr_founders_state',\{p_player:data\}\)\.then\(result=>result\.ok&&isRecord\(result\.data\)\?result\.data:undefined,\(\)=>undefined\)/);
+ assert.doesNotMatch(edge,/actions\.add\('founders'\)|case 'founders':/,'no separate player request');
  assert.doesNotMatch(readFileSync(new URL('../src/ui/StarsStore.tsx',import.meta.url),'utf8'),/Founders/);
 });

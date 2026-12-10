@@ -46,16 +46,16 @@ export function FoundersAdmin({confirm}:{confirm:Confirm}){
  }
  if(error)return <Panel title="S$s FOUNDERS"><Empty text={error}/></Panel>;
  if(!state)return <Panel title="S$s FOUNDERS"><Empty text="Загрузка…"/></Panel>;
- const access=(row:Row)=><Switch key={row.player} label={`${row.name} · ${row.telegram}`} hint={`Красных ${row.red} · статус ${row.access?'показан':'скрыт'}`} on={row.access}
-  onToggle={()=>run(`${row.access?'Скрыть':'Показать'} статус S$s FOUNDERS игроку ${row.name}?`,{kind:'access',player:row.player,enabled:!row.access})}/>;
+ const access=(row:Row)=><Switch key={row.player} label={`${row.name} · ${row.telegram}`} hint={`Красных ${row.red} · новая поддержка ${row.access?'открыта':'закрыта'}`} on={row.access}
+  onToggle={()=>run(`${row.access?'Закрыть':'Открыть'} новую поддержку для ${row.name}? Начисленные красные алмазы останутся видны.`,{kind:'access',player:row.player,enabled:!row.access})}/>;
  return <Panel title="S$s FOUNDERS · красные алмазы">
   <div className="adm-grid">
    <Stat label="Красных алмазов у игроков" value={state.totalRed}/><Stat label="Подтверждённая поддержка" value={`${state.totalUsdt} USDT`}/>
    <Stat label="Основателей" value={state.founders}/>
   </div>
-  <Switch label="Система S$s FOUNDERS" hint="Общий выключатель · статус видят только игроки с личным выключателем" on={state.enabled}
+  <Switch label="Система S$s FOUNDERS" hint="Общий выключатель новой поддержки · действует вместе с личным" on={state.enabled}
    onToggle={()=>run(`${state.enabled?'Выключить':'Включить'} систему S$s FOUNDERS?`,{kind:'global',enabled:!state.enabled})}/>
-  <p className="hint">Учёт добровольной поддержки, не товар: 1 красный = эквивалент 1 USDT. Начисляет только владелец вручную по подтверждённой поддержке. Игрок видит статус и баланс, только когда включены общий и его личный выключатель. Выключение ничего не удаляет.</p>
+  <p className="hint">Учёт добровольной поддержки, не товар: 1 красный = эквивалент 1 USDT. Начисляет только владелец вручную по подтверждённой поддержке. Начисленные красные алмазы и статус игрок видит всегда. Выключатели открывают новую поддержку: нужны общий и личный. Выключение ничего не удаляет.</p>
   <form className="adm-row" onSubmit={e=>void search(e)}>
    <input aria-label="Игрок" placeholder="Telegram ID или имя" maxLength={64} value={query} onChange={e=>setQuery(e.target.value)}/>
    <button type="submit" className="adm-btn">Найти</button>

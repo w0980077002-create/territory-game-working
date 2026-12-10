@@ -2,7 +2,8 @@
 -- An accounting of support, not a shop item: nothing here sells, invoices or takes payments, and nothing touches the
 -- Stars shop, the Shipyard (vvr.game_red_*), the frozen payout ledger (vvr.red_*), gems or any game wallet.
 -- Red diamonds are credited only by the owner, by hand, for support already confirmed. Not tradable, not exchangeable,
--- never paid out. Everything starts closed: the global switch and every personal switch are off.
+-- never paid out. Everything starts closed: the global switch and every personal switch are off. The switches govern
+-- new support only; a balance once credited is always shown to its owner.
 
 create table vvr.founders_controls (
  id boolean primary key default true check(id),
@@ -11,7 +12,8 @@ create table vvr.founders_controls (
 );
 insert into vvr.founders_controls(id) values(true);
 
--- Personal switch: the player sees the S$s FOUNDERS status and red diamonds only with the global switch on too.
+-- Personal switch: with the global switch on too, new support is open to this player. It never hides red diamonds
+-- already credited.
 create table vvr.founders_access (
  player_id uuid primary key references vvr.players(id),
  enabled boolean not null default false,
@@ -88,17 +90,17 @@ create function vvr.founders_red_text(p_cents bigint) returns text language sql 
  select trim(trailing '.' from trim(trailing '0' from to_char(coalesce(p_cents,0)/100.0,'FM9999999999990.00')))
 $$;
 
-/** Player view. Shown only with both switches on; otherwise nothing is revealed. Switching off deletes nothing. */
+/** Player view. A player with red diamonds always sees the balance and the status, whatever the switches say.
+ * The switches only open new support: with both on, `open` is true (and the section shows even with no balance yet).
+ * Everyone else gets nothing. Sent with the login reply, so it costs the game no extra request. */
 create function public.vvr_founders_state(p_player uuid)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
-declare v_cents bigint;
+declare v_cents bigint:=coalesce((select red_cents from vvr.founders_wallets where player_id=p_player),0);
+ v_open boolean:=coalesce((select enabled from vvr.founders_controls where id),false)
+  and coalesce((select enabled from vvr.founders_access where player_id=p_player),false);
 begin
- if not ((select enabled from vvr.founders_controls where id)
-   and coalesce((select enabled from vvr.founders_access where player_id=p_player),false)) then
-  return '{"visible":false}';
- end if;
- select red_cents into v_cents from vvr.founders_wallets where player_id=p_player;
- return jsonb_build_object('visible',true,'red',vvr.founders_red_text(v_cents),'founder',coalesce(v_cents,0)>0);
+ if v_cents=0 and not v_open then return '{"visible":false}'; end if;
+ return jsonb_build_object('visible',true,'red',vvr.founders_red_text(v_cents),'founder',v_cents>0,'open',v_open);
 end;
 $$;
 

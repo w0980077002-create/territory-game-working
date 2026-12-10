@@ -34,7 +34,7 @@ begin
  assert has_function_privilege('service_role','public.vvr_founders_state(uuid)','EXECUTE');
  assert has_function_privilege('service_role','public.vvr_founders_admin(uuid,jsonb)','EXECUTE');
 
- -- Defaults: both switches off. Nobody sees anything.
+ -- Defaults: both switches off. A player without red diamonds sees nothing.
  assert public.vvr_founders_state(chosen)='{"visible":false}'::jsonb;
  r:=public.vvr_founders_admin(owner_id,'{"kind":"state"}');
  assert r->>'enabled'='false' and r->>'totalRed'='0' and r->>'totalUsdt'='0',r::text;
@@ -52,7 +52,9 @@ begin
   'amount',4.5,'usdt',12.34,'paymentRef','ton-tx-abc','reason','Earlier TON support'));
  assert r->>'status'='ok' and r->>'red'='12.34',r::text;
  entry:=(r->>'entry')::bigint;
- assert public.vvr_founders_state(chosen)='{"visible":false}'::jsonb,'switches off: still hidden';
+ -- Credited red diamonds are always shown to their owner, switches off or not; new support stays closed.
+ assert public.vvr_founders_state(chosen)='{"visible":true,"red":"12.34","founder":true,"open":false}'::jsonb;
+ assert public.vvr_founders_state(other)='{"visible":false}'::jsonb;
  -- The same operation again is answered once; the same payment under a new operation is refused.
  assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',op,'player',chosen,'currency','TON',
   'amount',4.5,'usdt',12.34,'paymentRef','ton-tx-abc','reason','Earlier TON support'))->>'status'='repeated';
@@ -72,19 +74,25 @@ begin
   'currency','USDT','amount',1,'usdt',1,'paymentRef','x','reason','')); raise exception 'empty reason accepted';
  exception when invalid_parameter_value then null; end;
 
- -- Personal on, global off: hidden.
+ -- Personal on, global off: new support closed; the balance still shows.
  perform public.vvr_founders_admin(owner_id,jsonb_build_object('kind','access','player',chosen,'enabled',true));
- assert public.vvr_founders_state(chosen)->>'visible'='false';
- -- Global on: only the chosen player sees status and red diamonds; the other player (personal off) sees nothing.
+ assert public.vvr_founders_state(chosen)='{"visible":true,"red":"22.34","founder":true,"open":false}'::jsonb;
+ -- Global on, personal off: closed for that player, who has no balance and so sees nothing.
  perform public.vvr_founders_admin(owner_id,'{"kind":"global","enabled":true}');
- assert public.vvr_founders_state(chosen)='{"visible":true,"red":"22.34","founder":true}'::jsonb;
+ assert public.vvr_founders_state(other)='{"visible":false}'::jsonb;
+ -- Both on: new support open for the chosen player only.
+ assert public.vvr_founders_state(chosen)='{"visible":true,"red":"22.34","founder":true,"open":true}'::jsonb;
+ -- A player with permission but no credit yet sees the section (status, zero balance, support open).
+ perform public.vvr_founders_admin(owner_id,jsonb_build_object('kind','access','player',other,'enabled',true));
+ assert public.vvr_founders_state(other)='{"visible":true,"red":"0","founder":false,"open":true}'::jsonb;
+ perform public.vvr_founders_admin(owner_id,jsonb_build_object('kind','access','player',other,'enabled',false));
  assert public.vvr_founders_state(other)='{"visible":false}'::jsonb;
  r:=public.vvr_founders_admin(owner_id,'{"kind":"state"}');
  assert r->>'totalRed'='22.34' and r->>'totalUsdt'='22.34' and r->>'founders'='1',r::text;
 
- -- Global off: nothing is deleted; switching back on shows the same balance.
+ -- Global off: nothing is deleted and the balance stays visible; only new support closes.
  perform public.vvr_founders_admin(owner_id,'{"kind":"global","enabled":false}');
- assert public.vvr_founders_state(chosen)='{"visible":false}'::jsonb;
+ assert public.vvr_founders_state(chosen)='{"visible":true,"red":"22.34","founder":true,"open":false}'::jsonb;
  assert (select red_cents from vvr.founders_wallets where player_id=chosen)=2234;
  perform public.vvr_founders_admin(owner_id,'{"kind":"global","enabled":true}');
  assert public.vvr_founders_state(chosen)->>'red'='22.34';
