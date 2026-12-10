@@ -14,15 +14,17 @@ test('S$s FOUNDERS player texts have English translations',()=>{
 });
 
 test('S$s FOUNDERS is a ledger, not a shop: closed by default, no payments, apart from game currencies',()=>{
- const sql=readFileSync(new URL('../supabase/migrations/20261211000000_vvr_founders.sql',import.meta.url),'utf8');
+ const sql=['20261211000000_vvr_founders.sql','20261212000000_vvr_founders_simple.sql']
+  .map(f=>readFileSync(new URL('../supabase/migrations/'+f,import.meta.url),'utf8')).join('\n');
  assert.match(sql,/enabled boolean not null default false/);
  assert.doesNotMatch(sql,/vvr\.(game_red_accounts|red_wallets|wallets)\b(?!_)/,'no writes to Shipyard rubies, backed red or game wallets');
  assert.doesNotMatch(sql.replace(/--.*$/gm,''),/stars_offers|stars_orders|precheck|invoice/i,'no Stars sales, orders or payment hooks');
- assert.match(sql,/founders_payment_once on vvr\.founders_ledger\(currency,payment_ref\)/);
+ // A payment id, when given, is counted once (any currency, any letter case).
+ assert.match(sql,/founders_payment_once on vvr\.founders_ledger\(lower\(payment_ref\)\) where kind='manual' and payment_ref is not null/);
  const edge=readFileSync(new URL('../supabase/functions/vvr-community/index.ts',import.meta.url),'utf8');
  assert.doesNotMatch(edge,/founders_invoice/);
  // The player's state rides on the login reply and is optional there, so a database without the migration still logs in.
- assert.match(edge,/rpc\('vvr_founders_state',\{p_player:data\}\)\.then\(result=>result\.ok&&isRecord\(result\.data\)\?result\.data:undefined,\(\)=>undefined\)/);
+ assert.match(edge,/rpc\('vvr_login_profile',\{p_player:data,p_username:identity\.username\?\?null,p_photo:identity\.photoUrl\?\?null\}\)\s*\.then\(result=>result\.ok&&isRecord\(result\.data\)\?result\.data:undefined,\(\)=>undefined\)/);
  assert.doesNotMatch(edge,/actions\.add\('founders'\)|case 'founders':/,'no separate player request');
  assert.doesNotMatch(readFileSync(new URL('../src/ui/StarsStore.tsx',import.meta.url),'utf8'),/Founders/);
 });

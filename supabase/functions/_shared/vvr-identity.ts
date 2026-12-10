@@ -26,11 +26,15 @@ export async function verifyTelegramIdentity(raw:string,botToken:string,now:numb
  const age=Math.floor(now/1000)-Number(timestamp);
  if(age<-30||age>maxAgeSeconds)return;
  try{
-  const {id,first_name}=JSON.parse(params.get('user')??'null');
+  const {id,first_name,username,photo_url}=JSON.parse(params.get('user')??'null');
   if(!Number.isSafeInteger(id)||id<=0)return;
   const name=typeof first_name==='string'?Array.from(first_name.replace(/[\p{Cc}\p{Cf}]/gu,'').trim()).slice(0,32).join(''):'';
   const startParam=params.get('start_param');
-  return {telegramId:String(id),displayName:name||'Северный страж',...(startParam?{startParam}:{})};
+  // Signed by Telegram with the rest; kept only when well formed (the database checks them again).
+  const handle=typeof username==='string'&&/^[A-Za-z0-9_]{4,32}$/.test(username)?username:undefined;
+  const photo=typeof photo_url==='string'&&/^https:\/\/t\.me\/[^\s"'<>\\]{1,255}$/.test(photo_url)?photo_url:undefined;
+  return {telegramId:String(id),displayName:name||'Северный страж',...(startParam?{startParam}:{}),
+   ...(handle?{username:handle}:{}),...(photo?{photoUrl:photo}:{})};
  }catch{return undefined;}
 }
 

@@ -1,4 +1,4 @@
-/* S$s FOUNDERS: header line (720-px game canvas) and the hero card (device pixels, like the hero panel); .founders-found is the admin search row. */
+/* S$s FOUNDERS: header line (720-px game canvas) and the hero card (device pixels, like the hero panel); .founders-player and .founders-picked are the admin search and credit. */
 .name>.founders-line{display:grid;grid-template-columns:auto auto;column-gap:5px;align-items:center;justify-content:start;max-width:136px;color:#ff8d8d;line-height:1;white-space:nowrap}
 .founders-line .icon{grid-row:1/3;width:28px;height:28px}
 .founders-line b{color:#fff1d6;font-size:20px}
@@ -13,5 +13,23 @@
 .game .founders-card small{color:#ffc7c7;font-size:13px;line-height:1.2}
 .founders-badge{flex:0 0 auto;font-style:normal;font-size:12px;line-height:1.2;padding:2px 8px;border-radius:10px;background:#7c1b24;border:1px solid #ff8a8a;color:#fff}
 .game .founders-card .founders-note{margin:0;font-size:12px;line-height:1.3;font-weight:600;color:#e7c9c0}
-.founders-found{display:grid;gap:4px;margin-bottom:6px}
+/* Admin (owner): search results, the chosen player's card and the credit form. */
+.founders-results{display:grid;gap:6px;margin:6px 0}
+.founders-player{display:flex;align-items:center;gap:10px;width:100%;min-width:0;padding:8px 10px;border-radius:11px;border:1px solid #334155;
+ background:#0f172a;color:#e2e8f0;text-align:left;font:inherit}
+button.founders-player{min-height:52px;cursor:pointer}
+.founders-avatar{flex:0 0 auto;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;overflow:hidden;
+ background:linear-gradient(135deg,#7c1b24,#3b1219);color:#ffd9d9;font-weight:700;font-size:16px}
+.founders-avatar.big{width:56px;height:56px;font-size:24px}
+.founders-avatar img{width:100%;height:100%;object-fit:cover}
+.founders-who{flex:1;min-width:0;display:grid;gap:2px}
+.founders-who b,.founders-who small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.founders-who small{color:#94a3b8;font-size:12px}
+.founders-red{flex:0 0 auto;padding:2px 9px;border-radius:10px;background:#450a0a;border:1px solid #b0353c;color:#fecaca;font-weight:700;font-size:13px}
+.founders-red::before{content:"♦ ";color:#ff5a66}
+.founders-picked{display:grid;gap:8px;margin:8px 0;padding:10px;border-radius:12px;border:1px solid #b0353c;background:#1a0f14}
+.founders-picked>.founders-player{border:0;padding:0;background:none}
+.founders-picked .adm-btn{flex:0 0 auto}
+.founders-balance{margin:0;font-size:15px;color:#fecaca}
+.founders-balance b{color:#fff;font-size:20px}
 .game .founders-card .founders-open{color:#ffd36b}

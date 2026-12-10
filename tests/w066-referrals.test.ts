@@ -23,7 +23,7 @@ test('W066 Edge attributes only a signed start parameter and reads only the sess
    vvr_brotherhood_claim:{status:'received',wallet:{gems:25}},
   };
   if(name==='vvr_brotherhood_admin'||name==='vvr_admin_find_player')return Response.json({code:'42501'},{status:403});
-  if(name==='vvr_founders_state'&&founders)return founders.clone();
+  if(name==='vvr_login_profile'&&founders)return founders.clone();
   return Response.json(result[name]??player);
  };
  try{
@@ -33,8 +33,8 @@ test('W066 Edge attributes only a signed start parameter and reads only the sess
   const post=(action:string,body:object,token?:string)=>handle(new Request(app+'?tgWebAppStartParam=ref_'+inviter,{
    method:'POST',body:JSON.stringify({action,body}),headers:token?{Authorization:'Bearer '+token}:{},
   }));
-  const signed=(startParam?:string)=>{
-   const fields=new URLSearchParams({auth_date:String(Math.floor(now/1000)),user:JSON.stringify({id:801,first_name:'Friend'})});
+  const signed=(startParam?:string,user:object={id:801,first_name:'Friend'})=>{
+   const fields=new URLSearchParams({auth_date:String(Math.floor(now/1000)),user:JSON.stringify(user)});
    if(startParam)fields.set('start_param',startParam);
    fields.sort();
    const seed=createHmac('sha256','WebAppData').update(bot).digest();
@@ -53,13 +53,20 @@ test('W066 Edge attributes only a signed start parameter and reads only the sess
   assert.deepEqual(rpcCalls.shift(),{name:'vvr_resolve_referred_player',
    args:{p_telegram:'801',p_name:'Friend',p_inviter:inviter}});
   // S$s FOUNDERS state rides on the login reply; an unusable answer leaves the reply exactly as before.
-  assert.deepEqual(rpcCalls.shift(),{name:'vvr_founders_state',args:{p_player:player}});
+  assert.deepEqual(rpcCalls.shift(),{name:'vvr_login_profile',args:{p_player:player,p_username:null,p_photo:null}});
   assert.deepEqual(Object.keys(await login.json() as object),['token']);
   for(const parameter of [undefined,'ref_invalid','mail_acceptance']){
    assert.equal((await post('login',{initData:String(signed(parameter))})).status,200);
    assert.deepEqual(rpcCalls.shift(),{name:'vvr_resolve_player',args:{p_telegram:'801',p_name:'Friend'}});
-   assert.deepEqual(rpcCalls.shift(),{name:'vvr_founders_state',args:{p_player:player}});
+   assert.deepEqual(rpcCalls.shift(),{name:'vvr_login_profile',args:{p_player:player,p_username:null,p_photo:null}});
   }
+  // The Telegram @username and avatar from the signed launch data go along (for the owner's search); malformed ones do not.
+  assert.equal((await post('login',{initData:String(signed(undefined,{id:801,first_name:'Friend',username:'friend_801',photo_url:'https://t.me/i/userpic/320/abc.svg'}))})).status,200);
+  rpcCalls.shift();
+  assert.deepEqual(rpcCalls.shift(),{name:'vvr_login_profile',args:{p_player:player,p_username:'friend_801',p_photo:'https://t.me/i/userpic/320/abc.svg'}});
+  assert.equal((await post('login',{initData:String(signed(undefined,{id:801,first_name:'Friend',username:'a b',photo_url:'https://evil.example/x.png'}))})).status,200);
+  rpcCalls.shift();
+  assert.deepEqual(rpcCalls.shift(),{name:'vvr_login_profile',args:{p_player:player,p_username:null,p_photo:null}});
   founders=Response.json({visible:true,red:'12.5',founder:true,open:false});
   const withFounders=await (await post('login',{initData:String(signed())})).json() as {token:unknown;founders:unknown};
   assert.equal(typeof withFounders.token,'string');
