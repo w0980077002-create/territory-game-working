@@ -1,5 +1,5 @@
 -- S$s FOUNDERS, simple owner flow: search by game name, @username or numeric ID; credit red diamonds with a reason;
--- payment details optional, a payment id still counted once; Telegram @username and avatar kept at login.
+-- USDT only (1 USDT = 1 red), the TXID optional and counted once; Telegram @username and avatar kept at login.
 begin;
 set local plpgsql.check_asserts=on;
 do $$
@@ -45,49 +45,45 @@ begin
  assert (public.vvr_founders_admin(owner_id,'{"kind":"find","query":"50%"}')#>>'{players,0,player}')::uuid=bjorn;
  assert jsonb_array_length(public.vvr_founders_admin(owner_id,'{"kind":"find","query":"5_%"}')->'players')=0;
 
- -- Simple credit: red diamonds and a reason, nothing else. 1 red = 1 USDT.
- r:=public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',op,'player',sigrid,'red',25,'reason','Поддержка студии'));
+ -- Simple credit: confirmed USDT and a reason, nothing else. 1 USDT = 1 red diamond, recorded in USDT.
+ r:=public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',op,'player',sigrid,'usdt',25,'reason','Поддержка студии'));
  assert r->>'status'='ok' and r->>'red'='25',r::text;
  entry:=(r->>'entry')::bigint;
- assert (select usdt from vvr.founders_ledger where id=entry)=25 and (select currency from vvr.founders_ledger where id=entry) is null;
+ assert (select usdt=25 and currency='USDT' and amount=25 and payment_ref is null from vvr.founders_ledger where id=entry);
  assert (select support_usdt from vvr.founders_wallets where player_id=sigrid)=25;
  -- A second tap of the same form (same operation) does nothing new.
- assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',op,'player',sigrid,'red',25,'reason','Поддержка студии'))->>'status'='repeated';
+ assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',op,'player',sigrid,'usdt',25,'reason','Поддержка студии'))->>'status'='repeated';
  assert (select red_cents from vvr.founders_wallets where player_id=sigrid)=2500;
  -- The search shows the new balance; the player now sees it.
  assert public.vvr_founders_admin(owner_id,'{"kind":"find","query":"@sigrid_sea"}')#>>'{players,0,red}'='25';
  assert public.vvr_founders_state(sigrid)='{"visible":true,"red":"25","founder":true,"open":false}'::jsonb;
 
- -- Optional payment details; a payment id is counted once whatever the currency or letter case.
- r:=public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',bjorn,'red',10.5,
-  'reason','TON support','currency','TON','amount',3,'paymentRef','TxAbC'));
+ -- Optional TXID: counted once, in any letter case.
+ r:=public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',bjorn,'usdt',10.5,
+  'reason','USDT перевод','paymentRef','TxAbC'));
  assert r->>'status'='ok' and r->>'red'='10.5',r::text;
- assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',sigrid,'red',10.5,
+ assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',sigrid,'usdt',10.5,
   'reason','Same payment again','paymentRef','txabc'))->>'status'='duplicate_payment';
- assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',sigrid,'red',1,
-  'reason','Same payment again','currency','USDT','paymentRef','TXABC'))->>'status'='duplicate_payment';
- -- A payment id without a currency is enough; an amount needs its currency.
- assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',sigrid,'red',1,
-  'reason','Stars support','paymentRef','stxCharge1'))->>'status'='ok';
- begin perform public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',sigrid,'red',1,
-  'reason','Amount alone','amount',5)); raise exception 'amount without currency';
+ -- Not USDT: refused, whatever the amount.
+ begin perform public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',sigrid,'usdt',1,
+  'reason','Stars','currency','XTR')); raise exception 'Stars accepted';
  exception when invalid_parameter_value then null; end;
- begin perform public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',sigrid,'red',0,
+ begin perform public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',sigrid,'usdt',0,
   'reason','Nothing')); raise exception 'zero credit';
  exception when invalid_parameter_value then null; end;
- begin perform public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',sigrid,'red',5,
+ begin perform public.vvr_founders_admin(owner_id,jsonb_build_object('kind','credit','operation',gen_random_uuid(),'player',sigrid,'usdt',5,
   'reason','no')); raise exception 'short reason';
  exception when invalid_parameter_value then null; end;
- -- The ledger itself refuses a manual row without red diamonds = USDT.
- begin insert into vvr.founders_ledger(player_id,kind,red_cents,usdt,reason,actor,operation,balance_after)
-  values(sigrid,'manual',100,2,'direct insert',owner_id,gen_random_uuid(),100); raise exception 'ledger accepted usdt<>red';
+ -- The ledger itself refuses a manual row where USDT differs from the red diamonds.
+ begin insert into vvr.founders_ledger(player_id,kind,red_cents,usdt,currency,amount,reason,actor,operation,balance_after)
+  values(sigrid,'manual',100,2,'USDT',2,'direct insert',owner_id,gen_random_uuid(),100); raise exception 'ledger accepted usdt<>red';
  exception when check_violation then null; end;
 
  -- Reversal of a simple credit still works and the history keeps both rows.
  assert public.vvr_founders_admin(owner_id,jsonb_build_object('kind','reverse','operation',gen_random_uuid(),'entry',entry,'reason','Ошибка'))->>'status'='ok';
- assert (select red_cents from vvr.founders_wallets where player_id=sigrid)=100;
+ assert (select red_cents from vvr.founders_wallets where player_id=sigrid)=0;
  r:=public.vvr_founders_admin(owner_id,'{"kind":"state"}');
- assert jsonb_array_length(r->'journal')=4 and r#>>'{journal,0,username}'='sigrid_sea',r::text;
+ assert jsonb_array_length(r->'journal')=3 and r#>>'{journal,0,username}'='sigrid_sea',r::text;
  assert exists(select from jsonb_array_elements(r->'players') p where p->>'photo'='https://t.me/i/userpic/320/sigrid.svg');
  -- Game wallets untouched.
  assert wallets_before=(select coalesce(jsonb_agg(to_jsonb(w) order by w.player_id,w.resource),'[]') from vvr.wallets w);

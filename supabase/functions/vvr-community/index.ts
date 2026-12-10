@@ -80,15 +80,9 @@ function validFounders(body:Record<string,unknown>){
   case 'find':return keys==='kind,query'&&text(body.query,64)&&String(body.query).trim().length>0;
   case 'global':return keys==='enabled,kind'&&typeof body.enabled==='boolean';
   case 'access':return keys==='enabled,kind,player'&&isUuid(body.player)&&typeof body.enabled==='boolean';
-  case 'credit':{
-   // Required: player, red diamonds, reason. Optional payment details: currency, amount (needs the currency), payment id.
-   const extra=Object.keys(body).filter(k=>!['kind','operation','player','red','reason'].includes(k));
-   return isUuid(body.operation)&&isUuid(body.player)&&decimal(body.red,0.01,1_000_000)&&reasonText(body.reason)&&
-    extra.every(k=>['currency','amount','paymentRef'].includes(k))&&
-    (body.currency===undefined||['USDT','TON','XTR'].includes(String(body.currency)))&&
-    (body.amount===undefined||body.currency!==undefined&&decimal(body.amount,1e-9,1e12))&&
-    (body.paymentRef===undefined||text(body.paymentRef,200)&&String(body.paymentRef).trim().length>0);
-  }
+  // Confirmed USDT support only: 1 USDT = 1 red diamond; the TXID is optional.
+  case 'credit':return isUuid(body.operation)&&isUuid(body.player)&&decimal(body.usdt,0.01,1_000_000)&&reasonText(body.reason)&&
+   (keys==='kind,operation,player,reason,usdt'||keys==='kind,operation,paymentRef,player,reason,usdt'&&text(body.paymentRef,200)&&String(body.paymentRef).trim().length>0);
   case 'reverse':return keys==='entry,kind,operation,reason'&&isUuid(body.operation)&&Number.isSafeInteger(body.entry)&&Number(body.entry)>0&&reasonText(body.reason);
   case 'correct':return keys==='kind,operation,player,reason,red'&&isUuid(body.operation)&&isUuid(body.player)&&
    decimal(body.red,-1_000_000,1_000_000)&&body.red!==0&&reasonText(body.reason);

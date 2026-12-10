@@ -9,7 +9,6 @@ type Journal={id:number;kind:'manual'|'reversal'|'correction';red:string;debit:b
 type State={enabled:boolean;totalRed:string;totalUsdt:string;founders:number;players:Row[];journal:Journal[]};
 type Reply={status:string;red?:string;players?:Row[]}&Partial<State>;
 const kindText={manual:'Начисление',reversal:'Отмена',correction:'Исправление'};
-const currencyText:Record<string,string>={USDT:'USDT',TON:'TON',XTR:'Stars'};
 const statusText:Record<string,string>={ok:'Готово.',repeated:'Это начисление уже выполнено.',duplicate_payment:'Этот платёж уже учтён · повторное начисление заблокировано.',
  insufficient:'Недостаточно красных алмазов на балансе игрока.',already_reversed:'Эта запись уже отменена.',unknown_entry:'Запись не найдена.'};
 const send=(body:object)=>community<Reply>('admin_founders',body);
@@ -31,7 +30,7 @@ export function FoundersAdmin({confirm}:{confirm:Confirm}){
  const [query,setQuery]=useState(''),[found,setFound]=useState<Row[]>(),[searching,setSearching]=useState(false);
  const [picked,setPicked]=useState<Row>();
  const [red,setRed]=useState(''),[reason,setReason]=useState(''),[notice,setNotice]=useState('');
- const [currency,setCurrency]=useState(''),[amount,setAmount]=useState(''),[ref,setRef]=useState('');
+ const [ref,setRef]=useState('');
  // One operation per filled form: a second tap or a retry is answered «already done», never credited twice.
  const [operation,setOperation]=useState(()=>crypto.randomUUID());
  const load=()=>send({kind:'state'}).then(s=>{setState(s as State);return s as State},()=>{setError('Раздел доступен только владельцу после входа.');return undefined});
@@ -60,14 +59,12 @@ export function FoundersAdmin({confirm}:{confirm:Confirm}){
  function credit(event:FormEvent){
   event.preventDefault();setNotice('');
   if(!picked)return;
-  const n=Math.round(number(red)*100)/100,a=amount.trim()?number(amount):undefined,why=reason.trim();
-  if(!(n>=0.01&&n<=1_000_000))return setNotice('Укажите, сколько красных алмазов начислить.');
+  const n=Math.round(number(red)*100)/100,why=reason.trim();
+  if(!(n>=0.01&&n<=1_000_000))return setNotice('Укажите сумму подтверждённой поддержки в USDT.');
   if(why.length<3)return setNotice('Укажите основание (не короче 3 символов).');
-  if(a!==undefined&&(!(a>0)||!currency))return setNotice('Для суммы платежа выберите валюту.');
-  const body={kind:'credit',operation,player:picked.player,red:n,reason:why,
-   ...(currency?{currency}:{}),...(a!==undefined?{amount:a}:{}),...(ref.trim()?{paymentRef:ref.trim()}:{})};
-  run(`Начислить ${n} красных алмазов игроку ${picked.name} (${who(picked)})?\nОснование: ${why}`,body,r=>{
-   if(r.status==='ok'||r.status==='repeated'){setRed('');setReason('');setCurrency('');setAmount('');setRef('');setOperation(crypto.randomUUID())}
+  const body={kind:'credit',operation,player:picked.player,usdt:n,reason:why,...(ref.trim()?{paymentRef:ref.trim()}:{})};
+  run(`Начислить ${picked.name} (${who(picked)}) ${n} красных алмазов за ${n} USDT?\nОснование: ${why}`,body,r=>{
+   if(r.status==='ok'||r.status==='repeated'){setRed('');setReason('');setRef('');setOperation(crypto.randomUUID())}
   });
  }
  function reverse(j:Journal){
@@ -89,7 +86,7 @@ export function FoundersAdmin({confirm}:{confirm:Confirm}){
   </div>
   <Switch label="Система S$s FOUNDERS" hint="Общий выключатель новой поддержки · действует вместе с личным" on={state.enabled}
    onToggle={()=>run(`${state.enabled?'Выключить':'Включить'} систему S$s FOUNDERS?`,{kind:'global',enabled:!state.enabled})}/>
-  <p className="hint">1 красный алмаз = 1 USDT подтверждённой поддержки. Начисляете только вы, вручную. Начисленное игрок видит всегда; выключатели лишь открывают новую поддержку.</p>
+  <p className="hint">1 USDT подтверждённой поддержки = 1 красный алмаз. Только USDT, начисляете вы вручную. Красные алмазы — непередаваемый знак поддержки студии, без гарантии выкупа или доходности. Начисленное игрок видит всегда; выключатели лишь открывают новую поддержку.</p>
 
   <form className="adm-row founders-search" role="search" onSubmit={e=>void search(e)}>
    <input aria-label="Найти игрока" placeholder="Имя, @username или ID" maxLength={64} value={query} onChange={e=>setQuery(e.target.value)}/>
@@ -105,14 +102,11 @@ export function FoundersAdmin({confirm}:{confirm:Confirm}){
    <p className="founders-balance">Красные алмазы: <b>{picked.red}</b></p>
    <Switch label="Новая поддержка для игрока" hint={picked.access?'Открыта (при включённой системе)':'Закрыта'} on={picked.access} onToggle={()=>toggleAccess(picked)}/>
    <form className="adm-form" onSubmit={credit} onInput={()=>setNotice('')} onChange={()=>setNotice('')}>
-    <label>Сколько красных алмазов<input inputMode="decimal" placeholder="Например, 25" value={red} onChange={e=>setRed(e.target.value)}/></label>
-    <label>Основание<input maxLength={280} placeholder="Например: перевод 25 USDT, 10 декабря" value={reason} onChange={e=>setReason(e.target.value)}/></label>
-    <details className="saga-disclosure"><summary>Платёжные данные (необязательно)</summary>
-     <p className="hint">ID платежа учитывается один раз: повторно по нему начислить нельзя.</p>
-     <label>Валюта<select value={currency} onChange={e=>setCurrency(e.target.value)}>
-      <option value="">—</option><option value="USDT">USDT</option><option value="TON">TON</option><option value="XTR">Telegram Stars</option></select></label>
-     <label>Сумма платежа<input inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
-     <label>ID платежа (TXID / charge id)<input maxLength={200} value={ref} onChange={e=>setRef(e.target.value)}/></label>
+    <label>Поддержка, USDT (= красных алмазов)<input inputMode="decimal" placeholder="Например, 25" value={red} onChange={e=>setRed(e.target.value)}/></label>
+    <label>Основание<input maxLength={280} placeholder="Например: перевод 10 декабря" value={reason} onChange={e=>setReason(e.target.value)}/></label>
+    <details className="saga-disclosure"><summary>TXID перевода (необязательно)</summary>
+     <p className="hint">Один TXID учитывается один раз: повторно по нему начислить нельзя.</p>
+     <label>TXID<input maxLength={200} value={ref} onChange={e=>setRef(e.target.value)}/></label>
     </details>
     <button type="submit" className="adm-primary">Начислить</button>
     {notice&&<p role="status">{notice}</p>}
@@ -128,7 +122,7 @@ export function FoundersAdmin({confirm}:{confirm:Confirm}){
   <details className="saga-disclosure"><summary>История начислений · {state.journal.length}</summary>
    <ul className="adm-list">{state.journal.map(j=><li key={j.id}>
     <b>№{j.id} · {kindText[j.kind]} · {j.debit?'−':'+'}{j.red}</b><span className="hint">{new Date(j.at).toLocaleString('ru')}</span>
-    <small>{j.name} · {who(j)}{j.amount?` · ${j.amount} ${currencyText[j.currency??'']??j.currency}`:''}{j.ref?` · ${j.ref}`:''} · {j.reason}{j.reversed?' · отменено':''}</small>
+    <small>{j.name} · {who(j)}{j.usdt&&j.kind!=='correction'?` · ${j.usdt.replace('-','−')} USDT`:''}{j.ref?` · TXID ${j.ref}`:''} · {j.reason}{j.reversed?' · отменено':''}</small>
     {j.kind==='manual'&&!j.reversed&&<button type="button" className="adm-btn" onClick={()=>reverse(j)}>Отменить</button>}
    </li>)}</ul>
   </details>

@@ -1,6 +1,7 @@
--- S$s FOUNDERS, simpler for the owner: find a player by game name, Telegram @username or numeric ID; see the name,
--- avatar and red balance; credit a number of red diamonds with a reason. Payment details (currency, amount, payment id)
--- become optional; a payment id, when given, is still counted once. Balances, the journal and the Shipyard are not touched.
+-- S$s FOUNDERS, simpler for the owner and USDT only: find a player by game name, Telegram @username or numeric ID; see
+-- the name, avatar and red balance; credit confirmed USDT support (1 USDT = 1 red diamond) with a reason. The TXID is
+-- optional and, when given, counted once. No Stars, no conversion, nothing linked to the shop.
+-- Balances, the journal and the Shipyard are not touched.
 
 -- Telegram @username and avatar URL, as Telegram signs them in the Mini App launch data. Written at login, read only by
 -- the owner's FOUNDERS search. Players who have not opened the game since this change have no row yet.
@@ -14,12 +15,11 @@ create index player_telegram_username on vvr.player_telegram(lower(username));
 alter table vvr.player_telegram enable row level security;
 revoke all on vvr.player_telegram from public,anon,authenticated,service_role;
 
--- Manual credit: red diamonds and the reason are required; payment details are optional (an amount needs its currency).
--- 1 red = 1 USDT, so usdt always equals the red diamonds credited.
+-- Manual credit: confirmed support in USDT only, 1 USDT = 1 red diamond; the TXID is optional.
 alter table vvr.founders_ledger drop constraint founders_ledger_check;
 alter table vvr.founders_ledger add constraint founders_ledger_manual check(kind<>'manual' or (red_cents>0 and usdt*100=red_cents
- and reverses is null and (amount is null or currency is not null)));
--- One payment is counted once, whatever the currency written next to it.
+ and currency='USDT' and amount=usdt and reverses is null));
+-- One payment (TXID) is counted once, in any letter case.
 drop index vvr.founders_payment_once;
 create unique index founders_payment_once on vvr.founders_ledger(lower(payment_ref)) where kind='manual' and payment_ref is not null;
 
@@ -43,7 +43,7 @@ $$;
 create or replace function public.vvr_founders_admin(p_actor uuid,p_command jsonb)
 returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
 declare v_role text:=vvr.require_admin(p_actor); v_action text:=p_command->>'kind'; c vvr.founders_controls;
- v_target uuid; v_op uuid; v_reason text; v_red bigint; v_currency text; v_amount numeric; v_ref text;
+ v_target uuid; v_op uuid; v_reason text; v_red bigint; v_ref text;
  v_row vvr.founders_ledger; v_old vvr.founders_ledger; v_q text; v_flag boolean;
 begin
  if v_role<>'owner' then raise exception 'founders_owner_required' using errcode='42501'; end if;
@@ -73,18 +73,16 @@ begin
   select * into v_old from vvr.founders_ledger where operation=v_op;
   if found then return jsonb_build_object('status','repeated','entry',v_old.id); end if;
   if v_action='credit' then
-   -- Red diamonds (2 decimals). `usdt` is the same number under its earlier name.
-   v_target:=(p_command->>'player')::uuid; v_red:=round(coalesce(p_command->>'red',p_command->>'usdt')::numeric*100);
-   v_currency:=nullif(p_command->>'currency',''); v_ref:=nullif(btrim(p_command->>'paymentRef'),''); v_amount:=(p_command->>'amount')::numeric;
+   -- Confirmed USDT (2 decimals) = red diamonds. Any other currency is refused.
+   v_target:=(p_command->>'player')::uuid; v_red:=round((p_command->>'usdt')::numeric*100); v_ref:=nullif(btrim(p_command->>'paymentRef'),'');
    if not exists(select from vvr.players where id=v_target) or v_red is null or v_red<1 or v_red>100000000
-     or (v_currency is not null and v_currency not in ('USDT','TON','XTR')) or (v_amount is not null and (v_amount<=0 or v_amount>1e12 or v_currency is null))
-     or (v_ref is not null and char_length(v_ref)>200) then
+     or coalesce(p_command->>'currency','USDT')<>'USDT' or (v_ref is not null and char_length(v_ref)>200) then
     raise exception 'founders_invalid_credit' using errcode='22023';
    end if;
    if v_ref is not null and exists(select from vvr.founders_ledger l where lower(l.payment_ref)=lower(v_ref) and l.kind='manual') then
     return '{"status":"duplicate_payment"}';
    end if;
-   v_row:=vvr.founders_post(v_target,'manual',v_red,v_red/100.0,v_currency,v_amount,v_ref,null,v_reason,p_actor,v_op);
+   v_row:=vvr.founders_post(v_target,'manual',v_red,v_red/100.0,'USDT',v_red/100.0,v_ref,null,v_reason,p_actor,v_op);
   elsif v_action='reverse' then
    select * into v_old from vvr.founders_ledger where id=(p_command->>'entry')::bigint;
    if not found or v_old.kind<>'manual' then return '{"status":"unknown_entry"}'; end if;

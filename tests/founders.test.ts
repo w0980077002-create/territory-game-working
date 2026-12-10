@@ -8,7 +8,7 @@ test('S$s FOUNDERS player texts have English translations',()=>{
  assert.equal(translate('Красные алмазы · 12.5'),'Red diamonds · 12.5');
  assert.equal(translate('S$s FOUNDERS · красных алмазов: 40'),'S$s FOUNDERS · red diamonds: 40');
  for(const ru of ['Основатель',
-  '1 красный алмаз = 1 USDT подтверждённой поддержки студии S$s Interactive. Красные алмазы не дают игровых преимуществ, не передаются, не обмениваются и не выводятся.',
+  '1 красный алмаз = 1 USDT подтверждённой поддержки студии S$s Interactive. Это непередаваемый знак поддержки без игровых преимуществ, без гарантии выкупа и финансовой доходности; не обменивается и не выводится.',
   'Владелец открыл для вас добровольную поддержку студии.'])
   assert.doesNotMatch(translate(ru),/[А-Яа-яЁё]/,ru);
 });
@@ -27,4 +27,8 @@ test('S$s FOUNDERS is a ledger, not a shop: closed by default, no payments, apar
  assert.match(edge,/rpc\('vvr_login_profile',\{p_player:data,p_username:identity\.username\?\?null,p_photo:identity\.photoUrl\?\?null\}\)\s*\.then\(result=>result\.ok&&isRecord\(result\.data\)\?result\.data:undefined,\(\)=>undefined\)/);
  assert.doesNotMatch(edge,/actions\.add\('founders'\)|case 'founders':/,'no separate player request');
  assert.doesNotMatch(readFileSync(new URL('../src/ui/StarsStore.tsx',import.meta.url),'utf8'),/Founders/);
+ // USDT only: the owner's form offers no Stars, TON or currency choice, and the server refuses another currency.
+ assert.doesNotMatch(readFileSync(new URL('../src/ui/admin/FoundersAdmin.tsx',import.meta.url),'utf8'),/XTR|Stars|TON|<select/);
+ assert.match(sql,/currency='USDT' and amount=usdt/);
+ assert.match(edge,/case 'credit':return isUuid\(body\.operation\)&&isUuid\(body\.player\)&&decimal\(body\.usdt/);
 });
