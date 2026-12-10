@@ -1,5 +1,6 @@
 import {tg} from '../core/telegram';
 import {CommunityError,createDirectGateway,restBaseOf,type DirectAction} from './direct';
+import {rememberFounders} from './founders';
 
 const endpoint=import.meta.env.VITE_VVR_COMMUNITY_URL as string|undefined;
 export const communityEnabled=!!endpoint;
@@ -42,7 +43,10 @@ export function connectCommunity(){
  if(session)return session;
  const initData=tg()?.initData;
  if(!initData)return Promise.reject(new CommunityError(401));
- session=request<{token:string}>('login',{initData},undefined,AbortSignal.timeout?.(7500)).then(reply=>reply.token).catch(error=>{
+ session=request<{token:string;founders?:unknown}>('login',{initData},undefined,AbortSignal.timeout?.(7500)).then(reply=>{
+  rememberFounders(reply.founders);
+  return reply.token;
+ }).catch(error=>{
   session=undefined;
   throw error;
  });

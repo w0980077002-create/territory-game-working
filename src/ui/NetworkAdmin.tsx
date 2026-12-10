@@ -6,6 +6,7 @@ import {BossAdmin} from './WorldBossPanel';
 import {BrotherhoodAdmin} from './Brotherhood';
 import {community,CommunityError,requestRedLedger} from '../community/client';
 import {redText} from '../core/redLedger';
+import {FoundersAdmin} from './admin/FoundersAdmin';
 
 const flags={
  stars_shop:'Покупки за Telegram Stars',arena_ranked:'Рейтинговая Арена',arena_team:'Командная Арена',auction_trade:'Аукцион и обмен',
@@ -668,7 +669,8 @@ function AdminLog({status}:{status:Status}){
  </>;
 }
 const kindName:Record<string,string>={mail:'Письмо / подарок',credit:'Компенсация',sanction:'Ограничение',lift:'Снятие ограничения',flag:'Функция игры',
- cancel_purchase:'Отмена покупки',search:'Поиск игрока',login:'Вход',password_changed:'Смена пароля',stars_refund:'Возврат Stars',test_account:'Тестовый аккаунт'};
+ cancel_purchase:'Отмена покупки',search:'Поиск игрока',login:'Вход',password_changed:'Смена пароля',stars_refund:'Возврат Stars',test_account:'Тестовый аккаунт',
+ founders_global:'S$s FOUNDERS · выключатель',founders_access:'S$s FOUNDERS · личный выключатель'};
 
 export function NetworkAdmin({onExit}:{onExit:()=>void}){
  const [status,setStatus]=useState<Status>();
@@ -687,7 +689,9 @@ export function NetworkAdmin({onExit}:{onExit:()=>void}){
    case 'mail':return <><AdminMailTab key={giftTo??'mail'} confirm={confirm} owner={owner} preset={giftTo}/><AdminPromo confirm={confirm} owner={owner}/></>;
    case 'events':return <AdminEvents/>;
    case 'stats':return <AdminAnalytics/>;
-   case 'finance':return <>{status.role==='owner'?<AdminRed/>:<Panel title="Обеспеченные красные алмазы"><Empty text="Раздел доступен только владельцу."/></Panel>}<AdminFinance owner={status.role==='owner'}/></>;
+   case 'finance':return <>{status.role==='owner'?<><FoundersAdmin confirm={confirm}/>
+    <details className="saga-disclosure"><summary>Старый реестр выплат USDT (заморожен)</summary><AdminRed/></details></>
+    :<Panel title="S$s FOUNDERS"><Empty text="Раздел доступен только владельцу."/></Panel>}<AdminFinance owner={status.role==='owner'}/></>;
    case 'log':return <AdminLog status={status}/>;
   }
  }}</AdminShell>;
