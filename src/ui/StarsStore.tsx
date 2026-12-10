@@ -6,7 +6,6 @@ import {checkoutOutcome,invoiceGate,offerSeen} from './shopMeasure';
 import {Icon} from './Icon';
 import {AssortmentPanel} from './AssortmentPanel';
 import {ShopBundles} from './ShopBundles';
-import {FoundersCard} from './Founders';
 
 type Offer={sku:string;kind:'gems'|'support'|'test';title:string;stars:number;gems:number;bonus?:boolean};
 type Catalog={open:boolean;admin:boolean;balance:number;offers:Offer[]};
@@ -93,7 +92,7 @@ export function StarsStore(){
  };
  const tabs=<nav className="shop-tabs stars-tabs" aria-label="Разделы Лавки">{storeTabs.map(([id,name])=>
   <button type="button" key={id} aria-pressed={tab===id} onClick={()=>setTab(id)}><span>{name}</span></button>)}</nav>;
- if(tab==='special'||tab==='sets')return <section className="stars-store" aria-label="Telegram Stars">{tabs}{tab==='special'&&<FoundersCard/>}<ShopBundles key={tab} tab={tab}/></section>;
+ if(tab==='special'||tab==='sets')return <section className="stars-store" aria-label="Telegram Stars">{tabs}<ShopBundles key={tab} tab={tab}/></section>;
  if(tab==='privileges')return <section className="stars-store" aria-label="Telegram Stars">{tabs}<AssortmentPanel/>{message&&<p role="status">{message}</p>}</section>;
  return <section className="stars-store" aria-label="Telegram Stars">
   {tabs}

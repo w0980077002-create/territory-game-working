@@ -670,7 +670,7 @@ function AdminLog({status}:{status:Status}){
 }
 const kindName:Record<string,string>={mail:'Письмо / подарок',credit:'Компенсация',sanction:'Ограничение',lift:'Снятие ограничения',flag:'Функция игры',
  cancel_purchase:'Отмена покупки',search:'Поиск игрока',login:'Вход',password_changed:'Смена пароля',stars_refund:'Возврат Stars',test_account:'Тестовый аккаунт',
- founders_global:'S$s FOUNDERS · выключатель',founders_access:'S$s FOUNDERS · личный доступ',founders_rate:'S$s FOUNDERS · курс Stars'};
+ founders_global:'S$s FOUNDERS · выключатель',founders_access:'S$s FOUNDERS · личный выключатель'};
 
 export function NetworkAdmin({onExit}:{onExit:()=>void}){
  const [status,setStatus]=useState<Status>();

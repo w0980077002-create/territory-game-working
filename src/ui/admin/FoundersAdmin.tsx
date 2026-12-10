@@ -4,10 +4,10 @@ import {Empty,Panel,Stat,Switch,type Confirm} from './AdminShell';
 import '../founders.css';
 
 type Row={player:string;name:string;telegram:string;red:string;usdt?:string;access:boolean};
-type Journal={id:number;kind:'stars'|'manual'|'refund'|'correction';red:string;debit:boolean;usdt:string;currency:string|null;amount:string|null;
+type Journal={id:number;kind:'manual'|'reversal'|'correction';red:string;debit:boolean;usdt:string;currency:string|null;amount:string|null;
  ref:string|null;reverses:number|null;reason:string;at:string;name:string;telegram:string;reversed:boolean};
-type State={enabled:boolean;starsPerUsdt:number;tiers:number[];totalRed:string;totalUsdt:string;founders:number;players:Row[];journal:Journal[]};
-const kindText={stars:'Stars',manual:'Ручное',refund:'Возврат',correction:'Исправление'};
+type State={enabled:boolean;totalRed:string;totalUsdt:string;founders:number;players:Row[];journal:Journal[]};
+const kindText={manual:'Начисление',reversal:'Отмена',correction:'Исправление'};
 const statusText:Record<string,string>={ok:'Готово.',repeated:'Эта операция уже выполнена.',duplicate_payment:'Этот платёж уже учтён · повторное начисление заблокировано.',
  insufficient:'Недостаточно красных алмазов на балансе игрока.',already_reversed:'Эта запись уже отменена.',unknown_entry:'Запись не найдена.'};
 const send=(body:object)=>community<{status:string}&Partial<State>&{players?:Row[]}>('admin_founders',body);
@@ -46,16 +46,16 @@ export function FoundersAdmin({confirm}:{confirm:Confirm}){
  }
  if(error)return <Panel title="S$s FOUNDERS"><Empty text={error}/></Panel>;
  if(!state)return <Panel title="S$s FOUNDERS"><Empty text="Загрузка…"/></Panel>;
- const access=(row:Row)=><Switch key={row.player} label={`${row.name} · ${row.telegram}`} hint={`Красных ${row.red} · предложение ${row.access?'открыто':'закрыто'}`} on={row.access}
-  onToggle={()=>run(`${row.access?'Закрыть':'Открыть'} предложение поддержки для ${row.name}?`,{kind:'access',player:row.player,enabled:!row.access})}/>;
+ const access=(row:Row)=><Switch key={row.player} label={`${row.name} · ${row.telegram}`} hint={`Красных ${row.red} · статус ${row.access?'показан':'скрыт'}`} on={row.access}
+  onToggle={()=>run(`${row.access?'Скрыть':'Показать'} статус S$s FOUNDERS игроку ${row.name}?`,{kind:'access',player:row.player,enabled:!row.access})}/>;
  return <Panel title="S$s FOUNDERS · красные алмазы">
   <div className="adm-grid">
    <Stat label="Красных алмазов у игроков" value={state.totalRed}/><Stat label="Подтверждённая поддержка" value={`${state.totalUsdt} USDT`}/>
    <Stat label="Основателей" value={state.founders}/>
   </div>
-  <Switch label="Предложение поддержки" hint="Общий выключатель · видят только игроки с личным доступом" on={state.enabled}
-   onToggle={()=>run(`${state.enabled?'Выключить':'Включить'} предложение поддержки S$s FOUNDERS?`,{kind:'global',enabled:!state.enabled})}/>
-  <p className="hint">1 красный = 1 USDT · цена в Stars: {state.starsPerUsdt} ⭐ за 1 USDT · уровни {state.tiers.join(' / ')} USDT. После оплаты личный доступ выключается сам. Выключение ничего не удаляет. Возврат Stars — в «Покупки и возвраты»: красные спишутся автоматически.</p>
+  <Switch label="Система S$s FOUNDERS" hint="Общий выключатель · статус видят только игроки с личным выключателем" on={state.enabled}
+   onToggle={()=>run(`${state.enabled?'Выключить':'Включить'} систему S$s FOUNDERS?`,{kind:'global',enabled:!state.enabled})}/>
+  <p className="hint">Учёт добровольной поддержки, не товар: 1 красный = эквивалент 1 USDT. Начисляет только владелец вручную по подтверждённой поддержке. Игрок видит статус и баланс, только когда включены общий и его личный выключатель. Выключение ничего не удаляет.</p>
   <form className="adm-row" onSubmit={e=>void search(e)}>
    <input aria-label="Игрок" placeholder="Telegram ID или имя" maxLength={64} value={query} onChange={e=>setQuery(e.target.value)}/>
    <button type="submit" className="adm-btn">Найти</button>
@@ -63,7 +63,7 @@ export function FoundersAdmin({confirm}:{confirm:Confirm}){
   {found&&(found.length?found.map(row=><div key={row.player} className="founders-found">
    {access(row)}<button type="button" className="adm-btn" aria-pressed={picked?.player===row.player} onClick={()=>setPicked(row)}>{picked?.player===row.player?'Выбран для начисления':'Выбрать для начисления'}</button>
   </div>):<Empty text="Никого не нашли."/>)}
-  {state.players.some(r=>r.access)&&<p className="hint">С открытым предложением:</p>}
+  {state.players.some(r=>r.access)&&<p className="hint">Личный выключатель включён:</p>}
   {state.players.filter(r=>r.access).map(access)}
   <details className="saga-disclosure"><summary>Ручное начисление{picked?` · ${picked.name}`:''}</summary>
    <form className="adm-form" onSubmit={credit}>

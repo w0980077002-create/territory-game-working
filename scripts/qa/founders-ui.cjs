@@ -1,7 +1,7 @@
 // S$s FOUNDERS in the game UI against a mocked vvr-community (server rules: tests/pg/w066-founders.sql).
-// Player: no request at launch; header line (from the shop's last answer) and shop card for a founder with the owner's permission (tiers, invoice, paid message),
-// a founder without permission (balance and status only), an ordinary player (nothing new on screen);
-// RU and EN at 320/360/390/430 px without horizontal overflow and with no Cyrillic left on the EN card.
+// A ledger of confirmed support, not a shop item. Player: no request at game start; a player the owner switched on sees
+// the card in the hero profile and then the header line; a hidden player sees nothing; the Stars shop shows nothing
+// of FOUNDERS. RU and EN at 320/360/390/430 px without horizontal overflow, Cyrillic or covered text.
 // Owner: the S$s FOUNDERS section of the admin panel (switches, search, manual credit with a reason, history).
 // Run after `npm run build` with the VITE_* URLs of window-ui.yml and `vite preview --port 18791`. QA_SHOTS=<dir> saves screenshots.
 const assert=require('node:assert/strict');
@@ -13,33 +13,19 @@ const endpoint=process.env.COMMUNITY_URL||'http://127.0.0.1:18792/functions/v1/v
 const shots=process.env.QA_SHOTS;
 if(shots)mkdirSync(shots,{recursive:true});
 const initData='user='+encodeURIComponent(JSON.stringify({id:92077,first_name:'Бьорн'}));
-const tiers=[5,10,25,50,100].map(usdt=>({usdt,stars:usdt*77}));
-const players={
- offer:{red:'125.5',founder:true,offer:true,tiers},
- founder:{red:'40',founder:true,offer:false,tiers:[]},
- plain:{red:'0',founder:false,offer:false,tiers:[]},
-};
-const adminState={status:'ok',enabled:true,starsPerUsdt:77,tiers:[5,10,25,50,100],totalRed:'165.5',totalUsdt:'165.5',founders:2,
+const players={shown:{visible:true,red:'125.5',founder:true},hidden:{visible:false}};
+const adminState={status:'ok',enabled:true,totalRed:'165.5',totalUsdt:'165.5',founders:2,
  players:[{player:'11111111-1111-4111-8111-111111111111',name:'Бьорн',telegram:'92077',red:'125.5',cents:12550,usdt:'125.5',access:true},
   {player:'22222222-2222-4222-8222-222222222222',name:'Хельга',telegram:'92078',red:'40',cents:4000,usdt:'40',access:false}],
- journal:[{id:3,kind:'stars',red:'25',debit:false,usdt:'25',currency:'XTR',amount:'1925',ref:'stxCharge…',reverses:null,reason:'Telegram Stars · 25 USDT',at:'2026-12-10T08:00:00Z',name:'Бьорн',telegram:'92077',reversed:false},
+ journal:[{id:3,kind:'manual',red:'25',debit:false,usdt:'25',currency:'XTR',amount:'1925',ref:'stxCharge…',reverses:null,reason:'Поддержка Stars в ноябре',at:'2026-12-10T08:00:00Z',name:'Бьорн',telegram:'92077',reversed:false},
   {id:2,kind:'manual',red:'40',debit:false,usdt:'40',currency:'TON',amount:'12.5',ref:'EQ…tx',reverses:null,reason:'Поддержка в октябре',at:'2026-12-01T10:00:00Z',name:'Хельга',telegram:'92078',reversed:false},
   {id:1,kind:'manual',red:'100.5',debit:false,usdt:'100.5',currency:'USDT',amount:'100.5',ref:'0xabc…',reverses:null,reason:'Ранняя поддержка',at:'2026-11-20T10:00:00Z',name:'Бьорн',telegram:'92077',reversed:false}]};
-
-async function fits(page,label){
- const r=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth-innerWidth,
-  wide:[...document.querySelectorAll('.founders-card, .founders-card *')].filter(n=>n.getBoundingClientRect().right>innerWidth+1).map(n=>n.className||n.tagName),
-  spill:[...document.querySelectorAll('.founders-tiers button')].flatMap(b=>{const o=b.getBoundingClientRect();
-   return [...b.children].filter(c=>{const r=c.getBoundingClientRect();return r.left<o.left-1||r.right>o.right+1||r.top<o.top-1||r.bottom>o.bottom+1}).map(c=>c.textContent)})}));
- assert.ok(r.scroll<=0,label+' horizontal scroll '+JSON.stringify(r));
- assert.deepEqual(r.wide,[],label+' overflow');
-}
 
 async function openGame(browser,{width,height,lang,who,calls}){
  const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:2});
  await context.route('https://telegram.org/**',route=>route.abort());
  await context.addInitScript(({initData,lang})=>{
-  window.Telegram={WebApp:{initData,ready(){},expand(){},openInvoice(link,cb){window.__invoice=link;setTimeout(()=>cb('paid'),50)}}};
+  window.Telegram={WebApp:{initData,ready(){},expand(){},openInvoice(){window.__invoice=true}}};
   localStorage.setItem('vvr-lang',lang);
  },{initData,lang});
  await context.route(endpoint+'**',async route=>{
@@ -51,12 +37,11 @@ async function openGame(browser,{width,height,lang,who,calls}){
   let data={};
   if(action==='login')data={token:'founders-session'};
   else if(action==='founders')data=players[who];
-  else if(action==='founders_invoice')data={status:'ok',link:'https://t.me/$founders-'+body.usdt,order:'33333333-3333-4333-8333-333333333333'};
   else if(action==='stars_offers')data={open:false,admin:false,balance:0,offers:[]};
   else if(action==='assortment')data={open:false,adsReady:false,adTokens:0,owned:[],vipUntil:null,season:null,offers:[],stage:1,funds:[],caps:{seals:40,shards:60,maxSeals:200,maxShards:800},bundles:[]};
   else if(action==='admin_unlock')data={status:'ok'};
   else if(action==='admin_status')data={role:'owner',flags:{stars_shop:false},history:[]};
-  else if(action==='admin_founders')data=body.kind==='find'?{status:'ok',players:adminState.players}:body.kind==='state'?adminState:{status:'ok'};
+  else if(action==='admin_founders')data=body.kind==='find'?{status:'ok',players:adminState.players}:body.kind==='state'?adminState:{status:'ok',entry:4,red:'165.5'};
   else return route.fulfill({status:503,headers,json:{error:'unavailable'}});
   await route.fulfill({json:data,headers});
  });
@@ -67,33 +52,52 @@ async function openGame(browser,{width,height,lang,who,calls}){
  return {context,page,errors};
 }
 
+const open=(page,panel)=>page.evaluate(p=>window.__lootborn.useGame.getState().open(p),panel);
+
+async function checkCard(page,label,lang){
+ const r=await page.evaluate(()=>{const card=document.querySelector('.founders-card');const box=card.closest('.modal')?.getBoundingClientRect()??{left:0,right:innerWidth};
+  return {scroll:document.documentElement.scrollWidth-innerWidth,
+   wide:[card,...card.querySelectorAll('*')].filter(n=>{const b=n.getBoundingClientRect();return b.right>box.right+1||b.left<box.left-1}).map(n=>n.className||n.tagName),
+   text:card.innerText,
+   clash:(()=>{const badge=card.querySelector('.founders-badge')?.getBoundingClientRect();if(!badge)return [];
+    return [...card.querySelectorAll('header strong, header small')].filter(n=>{const r=n.getBoundingClientRect();
+     return r.left<badge.right&&r.right>badge.left&&r.top<badge.bottom&&r.bottom>badge.top}).map(n=>n.textContent)})()}});
+ assert.ok(r.scroll<=0,label+' horizontal scroll');
+ assert.deepEqual(r.wide,[],label+' card overflow');
+ assert.deepEqual(r.clash,[],label+' badge covers the title');
+ assert.match(r.text,/S\$s FOUNDERS/);
+ assert.match(r.text,/125\.5/);
+ assert.doesNotMatch(r.text,/Stars|⭐|купить|buy/i,label+' no purchase on the card');
+ if(lang==='en')assert.doesNotMatch(r.text,/[А-Яа-яЁё]/,label+' Cyrillic left on the EN card');
+}
+
 (async()=>{
  const browser=await chromium.launch({args:['--no-sandbox'],executablePath:process.env.CHROMIUM_PATH||undefined});
  try{
   for(const lang of ['ru','en'])for(const [width,height] of [[320,568],[360,780],[390,844],[430,932]]){
    const label=`${lang} ${width}`;
-   // A founder with the owner's permission.
    const calls=[];
-   const {context,page,errors}=await openGame(browser,{width,height,lang,who:'offer',calls});
-   // Starting the game sends no FOUNDERS request: the header is drawn from what the shop card last loaded.
+   const {context,page,errors}=await openGame(browser,{width,height,lang,who:'shown',calls});
+   // Starting the game sends no FOUNDERS request.
    await page.waitForTimeout(1500);
    assert.ok(!calls.some(c=>c.action==='founders'),label+' no request at launch');
-   assert.equal(await page.locator('.founders-line').count(),0,label+' no header line before the shop loaded it');
-   await page.evaluate(()=>window.__lootborn.useGame.getState().open('shop'));
+   assert.equal(await page.locator('.founders-line').count(),0,label+' no header line before the hero card loaded it');
+   // The Stars shop has nothing of FOUNDERS.
+   await open(page,'shop');
    await page.getByRole('button',{name:lang==='en'?'Donate':'Донат',exact:true}).tap();
+   await page.waitForTimeout(500);
+   assert.equal(await page.locator('.founders-card').count(),0,label+' nothing in the shop');
+   assert.ok(!calls.some(c=>c.action==='founders'),label+' the shop does not ask for FOUNDERS');
+   // Hero profile: the card with status and red diamonds.
+   await open(page,'hero');
    const card=page.locator('.founders-card');
    await card.waitFor();
-   assert.equal(await card.locator('.founders-tiers button').count(),5,label+' five tiers');
-   assert.match(await card.innerText(),/S\$s FOUNDERS/);
-   if(lang==='en')assert.doesNotMatch(await card.innerText(),/[А-Яа-яЁё]/,label+' Cyrillic left on the EN card');
-   await fits(page,label);
-   if(shots)await card.screenshot({path:`${shots}/card-offer-${lang}-${width}.png`});
-   await card.locator('.founders-tiers button').nth(1).tap();
-   await card.getByRole('status').waitFor();
-   assert.deepEqual(calls.find(c=>c.action==='founders_invoice')?.body,{usdt:10},label+' invoice for the chosen tier');
-   assert.equal(await page.evaluate(()=>window.__invoice),'https://t.me/$founders-10');
-   if(shots&&width===390)await page.screenshot({path:`${shots}/shop-paid-${lang}-${width}.png`});
-   await page.evaluate(()=>window.__lootborn.useGame.getState().open(null));
+   await card.scrollIntoViewIfNeeded();
+   await checkCard(page,label,lang);
+   if(shots)await card.screenshot({path:`${shots}/hero-card-${lang}-${width}.png`});
+   if(shots&&width===390)await page.screenshot({path:`${shots}/hero-${lang}-${width}.png`});
+   // Back in the game: the header line.
+   await open(page,null);
    const line=page.locator('.founders-line');
    await line.waitFor();
    assert.match(await line.innerText(),/125\.5\s*S\$s FOUNDERS/,label+' header line');
@@ -104,59 +108,68 @@ async function openGame(browser,{width,height,lang,who,calls}){
      return r.width&&r.left<l.right&&r.right>l.left&&r.top<l.bottom&&r.bottom>l.top})).map(b=>b.getAttribute('aria-label')||b.className)});
    assert.deepEqual(covered,[],label+' header line under a button');
    if(shots)await page.screenshot({path:`${shots}/header-${lang}-${width}.png`,clip:{x:0,y:0,width,height:Math.min(140,height)}});
+   assert.ok(!calls.some(c=>/invoice/.test(c.action)),label+' no invoice');
+   assert.equal(await page.evaluate(()=>window.__invoice??false),false,label+' no payment window');
    assert.deepEqual(errors,[],label+' page errors');
    await context.close();
 
-   // A founder without permission sees balance and status only; an ordinary player sees nothing new.
-   for(const who of ['founder','plain']){
-    const c2=[];
-    const g=await openGame(browser,{width,height,lang,who,calls:c2});
-    await g.page.waitForFunction(()=>window.__lootborn.useGame.getState());
-    await g.page.waitForTimeout(800);
-    await g.page.evaluate(()=>window.__lootborn.useGame.getState().open('shop'));
-    await g.page.getByRole('button',{name:lang==='en'?'Donate':'Донат',exact:true}).tap();
-    await g.page.waitForTimeout(800);
-    const n=await g.page.locator('.founders-card').count();
-    if(who==='founder'){
-     assert.equal(n,1,label+' founder card');
-     assert.equal(await g.page.locator('.founders-tiers button').count(),0,label+' no offer without permission');
-     assert.equal(await g.page.locator('.founders-line').count(),1,label+' founder header line');
-     if(shots)await g.page.locator('.founders-card').screenshot({path:`${shots}/card-founder-${lang}-${width}.png`});
-    }else{
-     assert.equal(n,0,label+' nothing for an ordinary player');
-     assert.equal(await g.page.locator('.founders-line').count(),0,label+' title unchanged');
-    }
-    assert.ok(!c2.some(c=>c.action==='founders_invoice'),label+' no invoice');
-    await g.context.close();
-   }
+   // Switched off for this player (or globally): nothing shows anywhere.
+   const c2=[];
+   const g=await openGame(browser,{width,height,lang,who:'hidden',calls:c2});
+   await open(g.page,'hero');
+   await g.page.waitForTimeout(1000);
+   assert.ok(c2.some(c=>c.action==='founders'),label+' hero card asked the server');
+   assert.equal(await g.page.locator('.founders-card').count(),0,label+' hidden card');
+   await open(g.page,null);
+   assert.equal(await g.page.locator('.founders-line').count(),0,label+' title unchanged');
+   assert.deepEqual(g.errors,[],label+' page errors (hidden)');
+   await g.context.close();
    console.log('ok',label);
   }
 
   // Owner: admin panel → Финансы → S$s FOUNDERS.
   for(const [width,height] of [[360,780],[430,932]]){
    const calls=[];
-   const {context,page,errors}=await openGame(browser,{width,height,lang:'ru',who:'plain',calls});
-   await page.evaluate(()=>window.__lootborn.useGame.getState().open('menu'));
+   const {context,page,errors}=await openGame(browser,{width,height,lang:'ru',who:'hidden',calls});
+   await open(page,'menu');
    const menu=page.getByRole('dialog',{name:'Меню',exact:true});
    for(let i=0;i<5;i++)await menu.getByRole('heading',{name:'Меню'}).click();
    await menu.getByLabel('Логин').fill('owner');await menu.getByLabel('Пароль').fill('secret-pass');
    await menu.getByRole('button',{name:'Войти'}).tap();
    await page.getByRole('button',{name:/Финансы/}).first().tap();
-   await page.getByText('S$s FOUNDERS · красные алмазы').waitFor();
+   const title=page.getByText('S$s FOUNDERS · красные алмазы');
+   await title.waitFor();
    await page.getByText('165.5 USDT').waitFor();
-   await page.getByText('S$s FOUNDERS · красные алмазы').scrollIntoViewIfNeeded();
-   await page.getByText('S$s FOUNDERS · красные алмазы').evaluate(n=>n.scrollIntoView({block:'start'}));
+   await page.getByText('Система S$s FOUNDERS').waitFor();
+   assert.equal(await page.getByText(/курс|цена в Stars|уровни/).count(),0,'no Stars prices in the section');
+   await title.evaluate(n=>n.scrollIntoView({block:'start'}));
    if(shots)await page.screenshot({path:`${shots}/admin-top-${width}.png`});
    await page.getByPlaceholder('Telegram ID или имя').fill('92077');
    await page.getByRole('button',{name:'Найти',exact:true}).tap();
    await page.getByRole('button',{name:'Выбрать для начисления'}).first().tap();
    await page.getByText(/Ручное начисление · Бьорн/).tap();
+   assert.ok(calls.some(c=>c.action==='admin_founders'&&c.body.kind==='find'&&c.body.query==='92077'));
+   // Manual credit: currency, amount, USDT equivalent, payment id and reason go to the server as one confirmed command.
+   const form=page.locator('form.adm-form').filter({hasText:'Валюта'});
+   await form.getByLabel('Валюта').selectOption('TON');
+   await form.getByLabel('Сумма').fill('12.5');
+   await form.getByLabel(/Эквивалент USDT/).fill('40');
+   await form.getByLabel(/ID платежа/).fill('EQ-test-tx');
+   await form.getByLabel('Основание').fill('Поддержка в октябре');
    if(shots){await page.getByPlaceholder('Telegram ID или имя').evaluate(n=>n.scrollIntoView({block:'start'}));
     await page.screenshot({path:`${shots}/admin-credit-${width}.png`});}
-   await page.getByText('История начислений').first().tap();
-   if(shots){await page.getByText('История начислений').first().evaluate(n=>n.scrollIntoView({block:'start'}));
+   await form.getByRole('button',{name:'Начислить'}).tap();
+   const dialog=page.getByRole('alertdialog',{name:'Подтверждение'});
+   await dialog.getByText(/Начислить Бьорн \(92077\) 40 красных алмазов за 12\.5 TON/).waitFor();
+   assert.ok(!calls.some(c=>c.body?.kind==='credit'),'nothing sent before confirmation');
+   await dialog.getByRole('button',{name:'Подтвердить'}).tap();
+   await page.waitForFunction(()=>!document.querySelector('[role=alertdialog]'));
+   const credit=calls.find(c=>c.action==='admin_founders'&&c.body.kind==='credit');
+   assert.ok(credit,'credit sent');
+   assert.deepEqual({...credit.body,operation:'-'},{kind:'credit',operation:'-',player:'11111111-1111-4111-8111-111111111111',currency:'TON',amount:12.5,usdt:40,paymentRef:'EQ-test-tx',reason:'Поддержка в октябре'});
+   await page.getByText(/История начислений/).first().tap();
+   if(shots){await page.getByText(/История начислений/).first().evaluate(n=>n.scrollIntoView({block:'start'}));
     await page.screenshot({path:`${shots}/admin-history-${width}.png`});}
-   assert.ok(calls.some(c=>c.action==='admin_founders'&&c.body.kind==='find'&&c.body.query==='92077'));
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'admin fits '+width);
    assert.deepEqual(errors,[],'admin page errors');
    await context.close();

@@ -34,7 +34,7 @@ import {MailPanel} from './MailPanel';
 import {SaveTools} from './SaveTools';
 import {ReferralPanel} from './ReferralPanel';
 import {AdminGate} from './NetworkAdmin';
-import {FoundersLine} from './Founders';
+import {FoundersCard,FoundersLine} from './Founders';
 import {AdDragon} from './AdDragon';
 import {TonWallet} from './TonWallet';
 import {unreadMail} from '../saga/mail';
@@ -379,6 +379,7 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
    <HeroPortrait p={p} compact/>
    <div className="hero-id"><h3>{classNames[p.heroClass]}</h3><b className="gold-text">Сила {fmt(s.cp)}</b><span>Уровень {p.level}</span><span className="hero-xp" role="progressbar" aria-label={`Опыт до уровня ${p.level+1}`} aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(goal,p.xp)}><i style={{width:`${Math.min(100,p.xp/goal*100)}%`}}/></span><small>{fmt(p.xp)} / {fmt(goal)} XP</small></div>
   </section>
+  <FoundersCard/>
   <button type="button" className="class-toggle" aria-expanded={classOpen} aria-controls="class-picker" onClick={()=>setClassOpen(v=>!v)}><Icon name="helmet"/><span><strong>{classOpen?'Скрыть выбор':'Сменить персонажа'}</strong></span><b aria-hidden="true">{classOpen?'▴':'▾'}</b></button>
   {classOpen&&<ClassPicker p={p}/>}
   <div className="hero-stats">{[['stat-health','Здоровье',fmt(s.hp)],['stat-attack','Атака',fmt(s.attack)],['stat-defense','Защита',fmt(s.defense)]].map(([icon,label,value])=><div key={label}><Icon name={icon}/><small>{label}</small><strong>{value}</strong></div>)}</div>

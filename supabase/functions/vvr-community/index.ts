@@ -17,10 +17,10 @@ actions.add('shipyard_paid');
 actions.add('game_red');
 actions.add('admin_ads');
 actions.add('rewarded_outcome');
-for(const action of ['founders','founders_invoice','admin_founders'])actions.add(action);
+for(const action of ['founders','admin_founders'])actions.add(action);
 const sanctions=['chat_mute','trade_ban','network_ban'];
 const flagNames=['arena_ranked','arena_team','auction_trade','chat','world_boss','premium_shop','stars_shop'];
-const starsActions=new Set(['founders_invoice','stars_offers','stars_invoice','shipyard_invoice','shipyard_paid','premium_transfer','admin_finance','admin_bot','admin_stars_refund','ton_wallet','admin_treasury']);
+const starsActions=new Set(['stars_offers','stars_invoice','shipyard_invoice','shipyard_paid','premium_transfer','admin_finance','admin_bot','admin_stars_refund','ton_wallet','admin_treasury']);
 const networkActions:Partial<Record<string,string>>={
  auction:'auction_trade',trade:'auction_trade',market_workshop:'auction_trade',chat:'chat_view',post:'chat',hide:'chat',
  referrals:'brotherhood',brotherhood_claim:'brotherhood',
@@ -79,7 +79,6 @@ function validFounders(body:Record<string,unknown>){
   case 'state':return keys==='kind';
   case 'find':return keys==='kind,query'&&text(body.query,64)&&String(body.query).trim().length>0;
   case 'global':return keys==='enabled,kind'&&typeof body.enabled==='boolean';
-  case 'rate':return keys==='kind,starsPerUsdt'&&Number.isInteger(body.starsPerUsdt)&&decimal(body.starsPerUsdt,10,1000);
   case 'access':return keys==='enabled,kind,player'&&isUuid(body.player)&&typeof body.enabled==='boolean';
   case 'credit':return keys==='amount,currency,kind,operation,paymentRef,player,reason,usdt'&&isUuid(body.operation)&&isUuid(body.player)&&
    ['USDT','TON','XTR'].includes(String(body.currency))&&decimal(body.amount,1e-9,1e12)&&decimal(body.usdt,0.01,1_000_000)&&
@@ -152,7 +151,6 @@ function valid(action:string,body:Record<string,unknown>){
   case 'admin_bot':return keys===0||keys===1&&body.connect===true;
   case 'admin_stars_refund':return keys===1&&isUuid(body.order);
   case 'founders':return keys===0;
-  case 'founders_invoice':return keys===1&&Number.isInteger(body.usdt)&&Number(body.usdt)>=1&&Number(body.usdt)<=10000;
   case 'admin_founders':return validFounders(body);
   case 'ton_wallet':return keys===1&&(body.action==='get'||body.action==='unlink')||keys===3&&body.action==='link'&&typeof body.address==='string'&&/^-?[0-9]:[0-9a-f]{64}$/.test(body.address)&&isRecord(body.proof);
   case 'ton_proof_payload':case 'admin_crypto_sync':return keys===0;

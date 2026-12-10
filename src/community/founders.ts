@@ -1,10 +1,10 @@
-// S$s FOUNDERS: red diamonds that record confirmed support of the studio (1 red = 1 USDT). The server keeps the
-// balance; the device only caches what the server last said when the shop card loaded it, so the header line
-// costs no request at launch.
+// S$s FOUNDERS: red diamonds that record confirmed voluntary support of the studio (1 red = 1 USDT equivalent).
+// Not a shop item: the owner credits them by hand. The server keeps the balance and shows it only when the owner has
+// switched on both the global and the player's personal switch. The device caches the last answer (loaded by the
+// hero card), so the header line costs no request at game start.
 import {community} from './client';
 
-export type FoundersTier={usdt:number;stars:number};
-export type FoundersState={red:string;founder:boolean;offer:boolean;tiers:FoundersTier[]};
+export type FoundersState={visible:boolean;red?:string;founder?:boolean};
 type Cached={at:number;red:string;founder:boolean};
 const KEY='vvr-founders';
 
@@ -16,7 +16,10 @@ export function cachedFounders():Cached|null{
 }
 
 function remember(state:FoundersState){
- try{localStorage.setItem(KEY,JSON.stringify({at:Date.now(),red:state.red,founder:state.founder}))}catch{/* the header simply waits */}
+ try{
+  if(state.visible)localStorage.setItem(KEY,JSON.stringify({at:Date.now(),red:state.red??'0',founder:!!state.founder}));
+  else localStorage.removeItem(KEY);
+ }catch{/* the header simply waits */}
  window.dispatchEvent(new CustomEvent('vvr:founders',{detail:state}));
 }
 
@@ -25,6 +28,3 @@ export async function readFounders(){
  remember(state);
  return state;
 }
-
-export const foundersInvoice=(usdt:number)=>
- community<{status:string;link?:string;order?:string}>('founders_invoice',{usdt},AbortSignal.timeout?.(7500));

@@ -1,15 +1,16 @@
 import {useEffect,useState,type ReactNode} from 'react';
-import {cachedFounders,foundersInvoice,readFounders,type FoundersState} from '../community/founders';
+import {cachedFounders,readFounders,type FoundersState} from '../community/founders';
+import {communityEnabled} from '../community/client';
 import {tg} from '../core/telegram';
 import {Icon} from './Icon';
 import './founders.css';
 
-/** Header line for players who supported the studio: red diamonds and the S$s FOUNDERS status; others keep the game title.
- * Drawn from what the shop card last loaded, so starting the game sends no extra request. */
+/** Header line for players the owner marked as S$s FOUNDERS: red diamonds and the status; others keep the game title.
+ * Drawn from what the hero card last loaded, so starting the game sends no extra request. */
 export function FoundersLine({fallback}:{fallback:ReactNode}){
  const [line,setLine]=useState(()=>cachedFounders());
  useEffect(()=>{
-  const update=(e:Event)=>{const s=(e as CustomEvent<FoundersState>).detail;setLine({at:Date.now(),red:s.red,founder:s.founder})};
+  const update=(e:Event)=>{const s=(e as CustomEvent<FoundersState>).detail;setLine(s.visible?{at:Date.now(),red:s.red??'0',founder:!!s.founder}:null)};
   window.addEventListener('vvr:founders',update);
   return ()=>window.removeEventListener('vvr:founders',update);
  },[]);
@@ -19,42 +20,17 @@ export function FoundersLine({fallback}:{fallback:ReactNode}){
  </span>;
 }
 
-/** Shop card: own red diamonds and status, and — only with the owner's permission — the support offer. */
+/** Hero card: own red diamonds and status. Shown only when the owner has switched it on for this player. No purchases. */
 export function FoundersCard(){
- const [state,setState]=useState<FoundersState>(),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
- const load=()=>readFounders().then(setState,()=>undefined);
- useEffect(()=>{void load()},[]);
- if(!state||(!state.founder&&!state.offer))return null;
- async function support(usdt:number){
-  const open=tg()?.openInvoice;
-  if(busy)return;
-  if(!open){setMessage('Оплата Stars доступна в приложении Telegram');return}
-  setBusy(true);setMessage('');
-  try{
-   const r=await foundersInvoice(usdt);
-   if(r.status!=='ok'||!r.link){setBusy(false);setMessage('Предложение сейчас недоступно');void load();return}
-   open(r.link,status=>{
-    setBusy(false);
-    if(status==='paid'){
-     setMessage('Спасибо за поддержку! Красные алмазы будут начислены после подтверждения Telegram.');
-     for(const delay of [1500,4000,9000])setTimeout(()=>void load(),delay);
-    }else if(status==='failed')setMessage('Оплата не прошла');
-   });
-  }catch{setBusy(false);setMessage('Не удалось создать счёт · попробуйте ещё раз')}
- }
+ const [state,setState]=useState<FoundersState>();
+ useEffect(()=>{if(communityEnabled&&tg()?.initData)void readFounders().then(setState,()=>undefined)},[]);
+ if(!state?.visible)return null;
  return <section className="founders-card" aria-label="S$s FOUNDERS">
   <header>
    <Icon name="red-diamond"/>
-   <div><strong>S$s FOUNDERS</strong><small>{`Красные алмазы · ${state.red}`}</small></div>
+   <div><strong>S$s FOUNDERS</strong><small>{`Красные алмазы · ${state.red??'0'}`}</small></div>
    {state.founder&&<em className="founders-badge">Основатель</em>}
   </header>
-  {state.offer&&<>
-   <p className="hint">Поддержите студию S$s Interactive. 1 красный алмаз = 1 USDT поддержки.</p>
-   <div className="founders-tiers">{state.tiers.map(t=>
-    <button type="button" key={t.usdt} className="shop-buy" disabled={busy} onClick={()=>void support(t.usdt)}
-     aria-label={`Поддержать на ${t.usdt} USDT · ${t.stars} Stars`}><span>{t.usdt} USDT</span><b>⭐ {t.stars.toLocaleString('ru')}</b></button>)}</div>
-  </>}
-  <p className="hint founders-note">Красные алмазы не дают игровых преимуществ, не передаются, не обмениваются и не выводятся.</p>
-  {message&&<p role="status">{message}</p>}
+  <p className="founders-note">1 красный алмаз = 1 USDT подтверждённой поддержки студии S$s Interactive. Красные алмазы не дают игровых преимуществ, не передаются, не обмениваются и не выводятся.</p>
  </section>;
 }
