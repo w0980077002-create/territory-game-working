@@ -10,6 +10,10 @@
 -- Admins and accounts the owner marked as test ones (vvr.is_test_player) never count. One title per player id.
 -- Order: the time of the qualifying battle, ties broken by the player id; the first 1000 are Founders.
 --
+-- Permanence: once a player is placed, the title is written to vvr.founders_1000_titles (player, place, time) and
+-- never recalculated, so later test marks or late records cannot take it away. Places are handed out under a lock,
+-- in the computed order, only while the campaign is open, and never beyond 1000. The table holds nothing else.
+--
 -- Hidden until the owner opens the campaign (network_features 'founders_1000', off here): nothing is promised early.
 
 insert into vvr.network_features(name,enabled) values ('founders_1000',false) on conflict do nothing;
@@ -35,22 +39,50 @@ language sql stable security definer set search_path=pg_catalog as $$
  select f.player_id,f.at,row_number() over (order by f.at,f.player_id) from firsts f
 $$;
 
-/** The FOUNDERS 1000 part of the login reply: the public counter (verified players only, capped at the limit;
- * no names or ids) and whether this player holds the title. Null while the campaign is closed. */
+/** Granted titles: append-only, one row per player, places 1..1000. Only the functions below write it. */
+create table vvr.founders_1000_titles (
+ player_id uuid primary key references vvr.players(id),
+ place int not null unique check (place between 1 and 1000),
+ qualified_at timestamptz not null,
+ granted_at timestamptz not null default clock_timestamp()
+);
+alter table vvr.founders_1000_titles enable row level security;
+alter table vvr.founders_1000_titles force row level security;
+revoke all on vvr.founders_1000_titles from public,anon,authenticated,service_role;
+
+/** Hands out free places to qualified players not yet placed, earliest first. One caller at a time. */
+create function vvr.founders_1000_grant()
+returns void language plpgsql security definer set search_path=pg_catalog as $$
+declare v_taken int;
+begin
+ if (select count(*) from vvr.founders_1000_titles)>=1000 then return; end if;
+ perform pg_advisory_xact_lock(hashtext('vvr.founders_1000'));
+ v_taken:=(select count(*) from vvr.founders_1000_titles);
+ if v_taken>=1000 then return; end if;
+ insert into vvr.founders_1000_titles(player_id,place,qualified_at)
+  select o.player_id,v_taken+row_number() over (order by o.place),o.qualified_at
+   from vvr.founders_1000_order() o
+   where not exists(select from vvr.founders_1000_titles t where t.player_id=o.player_id)
+   order by o.place limit 1000-v_taken;
+end;
+$$;
+
+/** The FOUNDERS 1000 part of the login reply: the public counter (granted titles, at most 1000; no names or ids)
+ * and whether this player holds the title. Null while the campaign is closed. */
 create function vvr.founders_1000_state(p_player uuid)
-returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
-declare v_count bigint; v_place bigint;
+returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
 begin
  if not coalesce((select enabled from vvr.network_features where name='founders_1000'),false) then return null; end if;
- select count(*),max(o.place) filter (where o.player_id=p_player) into v_count,v_place from vvr.founders_1000_order() o;
- return jsonb_build_object('founder',coalesce(v_place<=1000,false),'count',least(v_count,1000),'limit',1000);
+ perform vvr.founders_1000_grant();
+ return jsonb_build_object('founder',exists(select from vvr.founders_1000_titles where player_id=p_player),
+  'count',(select count(*) from vvr.founders_1000_titles),'limit',1000);
 end;
 $$;
 
 /** Same S$s FOUNDERS state as before (red diamonds), plus `first1000` while that campaign is open.
  * Older games ignore the extra key; `visible` keeps its old meaning. */
 create or replace function public.vvr_founders_state(p_player uuid)
-returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
+returns jsonb language plpgsql volatile security definer set search_path=pg_catalog as $$
 declare v_cents bigint:=coalesce((select red_cents from vvr.founders_wallets where player_id=p_player),0);
  v_open boolean:=coalesce((select enabled from vvr.founders_controls where id),false)
   and coalesce((select enabled from vvr.founders_access where player_id=p_player),false);
@@ -63,6 +95,6 @@ begin
 end;
 $$;
 
-revoke all on function vvr.founders_1000_order(),vvr.founders_1000_state(uuid) from public,anon,authenticated,service_role;
+revoke all on function vvr.founders_1000_order(),vvr.founders_1000_grant(),vvr.founders_1000_state(uuid) from public,anon,authenticated,service_role;
 revoke all on function public.vvr_founders_state(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.vvr_founders_state(uuid) to service_role;

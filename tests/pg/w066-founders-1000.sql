@@ -35,6 +35,10 @@ begin
  assert not has_function_privilege('anon','public.vvr_founders_state(uuid)','EXECUTE');
  assert has_function_privilege('service_role','public.vvr_founders_state(uuid)','EXECUTE');
  assert (select provolatile='s' from pg_proc where oid='vvr.founders_1000_order()'::regprocedure),'reads only';
+ assert not has_function_privilege('service_role','vvr.founders_1000_grant()','EXECUTE');
+ assert not has_table_privilege('service_role','vvr.founders_1000_titles','SELECT');
+ assert not has_table_privilege('authenticated','vvr.founders_1000_titles','INSERT');
+ assert (select relrowsecurity and relforcerowsecurity from pg_class where oid='vvr.founders_1000_titles'::regclass);
 
  -- Qualifying battles: the campaign's first boss confirmed by the server; a finished world boss event with a hit.
  insert into vvr.campaign_boss_attempts(player_id,client_attempt,hero,seed,started_at,checked_at,verified_at) values
@@ -63,6 +67,7 @@ begin
  old_state:=public.vvr_founders_state(early);
  assert old_state='{"visible":false}'::jsonb,old_state::text;
  assert public.vvr_login_profile(early,null,null)='{"visible":false}'::jsonb;
+ assert not exists(select from vvr.founders_1000_titles),'nothing granted while closed';
 
  update vvr.network_features set enabled=true where name='founders_1000';
  -- Order: early (campaign 10:01), hunter and both_ways (event ended 10:03; both_ways' own campaign proof is later),
@@ -72,6 +77,10 @@ begin
  assert (select qualified_at from vvr.founders_1000_order() where player_id=both_ways)=base+interval '3 minutes';
  r:=public.vvr_founders_state(early);
  assert r='{"visible":false,"first1000":{"founder":true,"count":3,"limit":1000}}'::jsonb,r::text;
+ -- The titles are written once, in order: places 1..3.
+ assert (select jsonb_agg(player_id order by place) from vvr.founders_1000_titles)
+  =(select jsonb_agg(player_id order by place) from vvr.founders_1000_order()),'granted in order';
+ assert (select array_agg(place order by place) from vvr.founders_1000_titles)=array[1,2,3];
  -- The counter carries no names or ids.
  assert (select array_agg(k order by k) from jsonb_object_keys(r->'first1000') k)=array['count','founder','limit'];
  assert public.vvr_founders_state(hunter)#>>'{first1000,founder}'='true';
@@ -82,6 +91,9 @@ begin
  -- The login reply carries it too; an unknown player id simply holds no title.
  assert public.vvr_login_profile(hunter,null,null)#>>'{first1000,founder}'='true';
  assert public.vvr_founders_state(gen_random_uuid())#>>'{first1000,founder}'='false';
+ -- Repeated logins never grant twice.
+ for i in 1..5 loop perform public.vvr_founders_state(early); end loop;
+ assert (select count(*) from vvr.founders_1000_titles)=3;
 
  -- Leaving and coming back changes nothing; neither does clearing analytics.
  delete from vvr.analytics_events; delete from vvr.analytics_daily;
@@ -116,13 +128,27 @@ begin
  r:=public.vvr_founders_state(place_1001);
  assert r='{"visible":false,"first1000":{"founder":false,"count":1000,"limit":1000}}'::jsonb,r::text;
  assert public.vvr_founders_state(early)#>>'{first1000,count}'='1000';
+ assert (select count(*) from vvr.founders_1000_titles)=1000 and (select max(place) from vvr.founders_1000_titles)=1000;
+ assert not exists(select from vvr.founders_1000_titles t where vvr.is_test_player(t.player_id)),'no admin or test titles';
 
- -- Nothing in the economy moved: no wallets touched, no new rows for the title.
+ -- Permanent: a Founder later marked as a test account, or a late record with an earlier time, takes nothing away;
+ -- all places are taken, so nobody else is added.
+ insert into vvr.test_players(player_id,marked_by) values(hunter,'qa');
+ p:=vvr.resolve_player('7899999','Late record');
+ insert into vvr.campaign_boss_attempts(player_id,client_attempt,hero,seed,started_at,checked_at,verified_at)
+  values(p,gen_random_uuid(),'ranger',9,base-interval '2 days',base,base-interval '2 days');
+ assert public.vvr_founders_state(hunter)#>>'{first1000,founder}'='true';
+ assert public.vvr_founders_state(p)#>>'{first1000,founder}'='false';
+ assert public.vvr_founders_state(place_1000)#>>'{first1000,founder}'='true';
+ assert (select count(*) from vvr.founders_1000_titles)=1000;
+
+ -- Nothing in the economy moved: no wallets touched.
  assert (select coalesce(jsonb_agg(to_jsonb(w) order by w.player_id,w.resource),'[]') from vvr.wallets w)=wallets_before;
 
- -- Closing the campaign hides it again.
+ -- Closing the campaign hides it again; the granted titles stay stored.
  update vvr.network_features set enabled=false where name='founders_1000';
  assert public.vvr_founders_state(early)='{"visible":false}'::jsonb;
+ assert (select count(*) from vvr.founders_1000_titles)=1000;
  raise notice 'w066-founders-1000: ok';
 end;
 $$;

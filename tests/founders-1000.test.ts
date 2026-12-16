@@ -53,12 +53,16 @@ test('FOUNDERS 1000 texts have English translations',()=>{
  assert.doesNotMatch(ui,/founders-badge">Основатель</);
 });
 
-test('FOUNDERS 1000 is computed from kept server records: no writes, no economy, closed by default',()=>{
+test('FOUNDERS 1000 is computed from kept server records and kept once granted: no economy, closed by default',()=>{
  const sql=readFileSync(new URL('../supabase/migrations/20261216000000_vvr_founders_1000.sql',import.meta.url),'utf8');
  const code=sql.replace(/--.*$/gm,'').replace(/\/\*\*[\s\S]*?\*\//g,'');
  assert.match(code,/insert into vvr\.network_features\(name,enabled\) values \('founders_1000',false\) on conflict do nothing;/);
- // The only write is that switch row; the title itself is never stored, credited or backfilled.
- assert.equal(code.match(/\b(insert|update|delete)\b/gi)?.length,1);
+ // Writes: the switch row and the append-only title table (no update or delete anywhere).
+ assert.equal(code.match(/\binsert\b/gi)?.length,2);
+ assert.doesNotMatch(code,/\b(update|delete|truncate)\b/i);
+ assert.match(code,/insert into vvr\.founders_1000_titles\(player_id,place,qualified_at\)/);
+ assert.match(code,/pg_advisory_xact_lock\(hashtext\('vvr\.founders_1000'\)\)/);
+ assert.match(code,/place int not null unique check \(place between 1 and 1000\)/);
  assert.doesNotMatch(code,/vvr\.(wallets|resource_receipts)\b|issue_resource|\b(gems|gold|chaosite|cp)\b|paid_|stars_|power/i,'no currency, rewards or power');
  assert.doesNotMatch(code,/analytics_/,'independent of analytics');
  // Sources: the server-replayed first campaign boss and finished world boss events with a server-computed hit.
@@ -66,9 +70,8 @@ test('FOUNDERS 1000 is computed from kept server records: no writes, no economy,
  assert.match(code,/e\.finished_at is not null/);
  assert.match(code,/not vvr\.is_test_player\(f\.player_id\)/);
  assert.match(code,/row_number\(\) over \(order by f\.at,f\.player_id\)/);
- assert.match(code,/'count',least\(v_count,1000\)/);
- assert.match(code,/stable security definer/);
- assert.match(code,/revoke all on function vvr\.founders_1000_order\(\),vvr\.founders_1000_state\(uuid\) from public,anon,authenticated,service_role;/);
+ assert.match(code,/'count',\(select count\(\*\) from vvr\.founders_1000_titles\)/);
+ assert.match(code,/revoke all on function vvr\.founders_1000_order\(\),vvr\.founders_1000_grant\(\),vvr\.founders_1000_state\(uuid\) from public,anon,authenticated,service_role;/);
  // The honor ranks give stats; the Founder title stays out of them.
  assert.doesNotMatch(readFileSync(new URL('../src/saga/honor.ts',import.meta.url),'utf8'),/Основатель|founder/i);
 });
