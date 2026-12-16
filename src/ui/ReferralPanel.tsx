@@ -7,6 +7,7 @@ import {lang} from '../i18n';
 import {BrotherAward,BrotherResources,BrotherhoodMilestones,BrotherhoodOath,BrotherhoodLevels} from './Brotherhood';
 import {Icon} from './Icon';
 import {GiftSolo} from './GiftSolo';
+import {First1000Invite} from './Founders';
 
 const gameUrl='https://t.me/VikingRomeGame';
 const referralsAvailable=communityEnabled&&!!telegramProfile;
@@ -106,6 +107,7 @@ export function ReferralPanel({mode}:{mode:'invite'|'friends'}){
    <h4>Награда пригласившему</h4>
    <BrotherResources resources={brotherhood.rewards.welcome.inviter}/>
   </section>}
+  {mode==='invite'&&<First1000Invite/>}
   {mode==='invite'&&brotherhood&&personalUrl&&<button type="button" className="action" onClick={share}>Пригласить друга</button>}
   {(mode==='invite'||!referralsAvailable)&&shareUrl&&<button type="button" className="action secondary" onClick={()=>void copyLink()}>
    {personalUrl?'Скопировать личную ссылку':'Скопировать ссылку на игру'}

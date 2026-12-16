@@ -37,6 +37,36 @@ pg < tests/pg/w066-admin-mail.sql
 pg < tests/pg/w066-promo-codes.sql
 pg < tests/pg/w066-founders.sql
 pg < tests/pg/w066-founders-simple.sql
+pg < tests/pg/w066-founders-1000.sql
+# FOUNDERS 1000 at the edge: 999 Founders, then two players finish the first boss at the same moment.
+# Exactly one more title (place 1000), the other is place 1001; the counter stops at 1000.
+pg <<'SQL'
+insert into vvr.test_players(player_id,marked_by) select id,'qa' from vvr.players on conflict do nothing;
+update vvr.network_features set enabled=true where name='founders_1000';
+do $$declare i int; p uuid;begin
+ for i in 1..1001 loop
+  p:=vvr.resolve_player((7900000+i)::text,'Edge '||i);
+  insert into vvr.campaign_boss_attempts(player_id,client_attempt,hero,seed,started_at,checked_at,verified_at)
+   values(p,gen_random_uuid(),'ranger',i,now(),now(),case when i<=999 then now()-interval '1 day'+make_interval(secs=>i) end);
+ end loop;end$$;
+SQL
+finish_edge() {
+  pg -At -v telegram="$1" <<'SQL'
+select id from vvr.players where telegram_id=:'telegram' \gset
+begin;
+update vvr.campaign_boss_attempts set verified_at=clock_timestamp() where player_id=:'id' and verified_at is null;
+select pg_sleep(0.2);
+commit;
+set role service_role;
+select public.vvr_founders_state(:'id')#>>'{first1000,count}';
+SQL
+}
+finish_edge 7901000 > "$results/edge-a" & first=$!
+finish_edge 7901001 > "$results/edge-b" & second=$!
+wait "$first"; wait "$second"
+test "$(pg -At -c "select string_agg(public.vvr_founders_state(id)#>>'{first1000,founder}',',' order by telegram_id) from vvr.players where telegram_id in ('7901000','7901001')" | tr ',' '\n' | sort | tr '\n' ' ')" = "false true "
+test "$(pg -At -c "select public.vvr_founders_state(id)#>>'{first1000,count}' from vvr.players where telegram_id='7900001'")" = 1000
+pg -c "update vvr.network_features set enabled=false where name='founders_1000'; insert into vvr.test_players(player_id,marked_by) select id,'qa' from vvr.players on conflict do nothing;"
 # Two players redeem a single-use promo code at the same moment: exactly one gets the letter.
 pg <<'SQL'
 do $$declare o uuid:=vvr.resolve_player('31101','Race lead');begin
