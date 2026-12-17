@@ -45,7 +45,9 @@ const initData='user='+encodeURIComponent(JSON.stringify({id:92077,first_name:'�
   await second.goto(site);
   // The first tap starts the march (nothing runs before it), at double speed.
   await second.getByRole('button',{name:'Скорость боя',exact:true}).first().tap();
-  await second.locator('button.central').tap();
+  await second.getByRole('button',{name:'Начать первый бой',exact:true}).tap();
+  await second.locator('button.central[aria-pressed=true]').waitFor();
+  assert.equal(await second.locator('.battle-status.first-start').count(),0,'first action disappears when battle starts');
   const deadline=Date.now()+120_000;
   while(Date.now()<deadline&&!received.some(e=>e.kind==='battle'))await second.waitForTimeout(2000);
   await second.waitForTimeout(500);
