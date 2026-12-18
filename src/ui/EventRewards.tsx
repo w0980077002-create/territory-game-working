@@ -1,9 +1,11 @@
 import {useState} from 'react';
 import type {Player} from '../core/types';
 import {useGame} from '../core/store';
-import {actualReward, dailyCalendar, dailyGift, SEASON_STEPS, seasonGoals, seasonTierReward, seasonReceivedHorn} from '../saga/events';
+import {actualReward, dailyCalendar, dailyGift, dailyReceipts, SEASON_STEPS, seasonGoals, seasonTierReward, seasonReceivedHorn} from '../saga/events';
 import {Icon} from './Icon';
 import {useUtcDay} from './useUtcDay';
+import {dailyGiftClockSource,dailyGiftNow} from '../core/dailyGiftClock';
+import {tg} from '../core/telegram';
 import {RewardArt, rewardParts} from './RewardArt';
 import './eventRewards.css';
 
@@ -13,7 +15,8 @@ const dayLabel = (day: string) => day.slice(8) + '.' + day.slice(5,7);
 export function DailyRewards({p}: {p: Player}) {
   const claim = useGame(state => state.claim);
   const open = useGame(state => state.open);
-  const day = useUtcDay();
+  const {day,checking} = useUtcDay();
+  const bridge = tg();
   const start = Date.parse(day);
   const calendar = dailyCalendar(p,start);
   const today = calendar.find(gift => gift.current)!;
@@ -40,14 +43,15 @@ export function DailyRewards({p}: {p: Player}) {
     <article className="reward-plaque daily-preview">
       <div className="reward-plaque-head">
         <strong>{selected.current ? 'Сегодняшний подарок' : selected.day === next.day ? 'Следующий подарок' : 'Подарок · ' + dayLabel(selected.day)}</strong>
-        {selected.claimed && <small>✓ Получено</small>}
+        {selected.claimed && (!selected.current || !checking) && <small>✓ Получено · {dayLabel(selected.day)}</small>}
       </div>
       <div className="daily-contents">
         <RewardArt reward={base} names/>
         <div className="daily-bonus"><span>Бонус дня</span><RewardArt reward={selected.extra} names/></div>
       </div>
       {selected.current && !selected.claimed && !base.horn && <p>Рог заполнен. Остальные ресурсы можно забрать.</p>}
-      {selected.current && <button className="action claim-reward" disabled={selected.claimed}
+      {selected.current && checking && <p role="status">Проверяем дату UTC…</p>}
+      {selected.current && !checking && <button className="action claim-reward" disabled={selected.claimed}
         onClick={() => claim('daily', start)}>{selected.claimed ? 'Сегодня уже получено' : 'Забрать подарок'}</button>}
       {selected.day < today.day && !selected.claimed && <p>Для этой даты в сохранении нет отметки.</p>}
       {selected.day > today.day && <p>Будет доступен с 00:00 UTC в этот день.</p>}
@@ -56,6 +60,14 @@ export function DailyRewards({p}: {p: Player}) {
       <div><strong>Завтра · {dayLabel(next.day)}</strong><small>С 00:00 UTC</small></div>
       <div className="next-gift-contents"><RewardArt reward={next.base}/><RewardArt reward={next.extra}/></div>
     </div>
+    {bridge?.initData && <details>
+      <summary>Диагностика подарка</summary>
+      <small>UTC: {new Date(dailyGiftNow()).toISOString()} ({dailyGiftClockSource()==='device' ? 'часы устройства' : 'HTTP Date'})<br/>
+        Устройство: {new Date().toISOString()} ({Intl.DateTimeFormat().resolvedOptions().timeZone})<br/>
+        Telegram: {bridge.platform ?? '—'} / {bridge.version ?? '—'}<br/>
+        Сборка: {new URL(import.meta.url).pathname.split('/').at(-1)}<br/>
+        daily: {/^\d{4}-\d{2}-\d{2}$/.test(p.daily) ? p.daily : '—'} · daily-gifts: {dailyReceipts(p).slice(-7).join(', ') || '—'}</small>
+    </details>}
     <button className="action secondary" onClick={() => open('wings')}>Крылья начинающего героя</button>
   </section>;
 }

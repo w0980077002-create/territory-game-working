@@ -30,9 +30,10 @@ interface DailyReceipts { days?: string[]; horn?: Record<string,number> }
 type SeasonReceipts = Record<number,number>;
 const receivedHorn=(value:unknown)=>typeof value==='number'&&Number.isInteger(value)&&value>=0&&value<=maxHorn?value:undefined;
 export const seasonReceivedHorn=(p:Player,tier:number)=>receivedHorn(peekBox<SeasonReceipts>(p,'season-horn')?.[tier]);
-const dailyReceipts = (p: Player) => {
+const dayKey = (day: unknown): day is string => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day);
+export const dailyReceipts = (p: Player) => {
   const days = peekBox<DailyReceipts>(p, 'daily-gifts')?.days;
-  return Array.isArray(days) ? days.filter(day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)) : [];
+  return Array.isArray(days) ? days.filter(dayKey) : [];
 };
 
 export const dailyGiftReceived = (p: Player, day: string) => p.daily === day || dailyReceipts(p).includes(day);
@@ -47,19 +48,20 @@ export function dailyCalendar(p: Player, now = Date.now()) {
   });
 }
 
-export function claimDailyGift(p: Player, now: number) {
+export function claimDailyGift(p: Player, now: number, rewardNow = now) {
   const {day, base, extra} = dailyGift(now);
   const receipts = dailyReceipts(p);
   if (p.daily === day || receipts.includes(day)) return null;
   const earliest = dayOf(now - (DAYS_PER_WEEK - 1) * DAY_MS);
   const log=boxOf<DailyReceipts>(p, 'daily-gifts', () => ({}));
+  // A receipt dated ahead of corrected UTC still proves that day's reward was paid.
   log.days =
-    [...new Set([...receipts, p.daily, day])].filter(date => date >= earliest && date <= day).sort();
+    [...new Set([...receipts, p.daily, day])].filter(date => dayKey(date) && date >= earliest).sort();
   p.daily = day;
-  const main = actualReward(p, base, now);
-  grant(p, main, now);
-  const paidExtra=actualReward(p,extra,now);
-  grant(p, paidExtra, now);
+  const main = actualReward(p, base, rewardNow);
+  grant(p, main, rewardNow);
+  const paidExtra=actualReward(p,extra,rewardNow);
+  grant(p, paidExtra, rewardNow);
   const horn=Object.fromEntries(Object.entries(log.horn??{}).filter(([key,value])=>log.days!.includes(key)&&receivedHorn(value)!==undefined));
   log.horn={...horn,[day]:main.horn??0};
   return {main, extra:paidExtra};

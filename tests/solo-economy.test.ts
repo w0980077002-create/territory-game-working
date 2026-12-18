@@ -77,6 +77,17 @@ test('the calendar remembers legacy and new receipts without granting an old gif
   assert.equal(claimDailyGift(restored,tuesday),null);
 });
 
+test('correcting a fast clock preserves its receipt and prevents a later repeat', () => {
+  const now = Date.UTC(2026,11,6), ahead = Date.UTC(2026,11,8);
+  const p = freshPlayer();
+  assert.ok(claimDailyGift(p,ahead,now));
+  assert.ok(claimDailyGift(p,now,now));
+  const restored = parseSave(JSON.stringify(p))!;
+  const before = JSON.stringify(restored);
+  assert.equal(claimDailyGift(restored,ahead),null);
+  assert.equal(JSON.stringify(restored),before);
+});
+
 test('season respects old receipts and rewards only completed goals', () => {
   const p = freshPlayer(), now = Date.now();
   p.bosses = 1;

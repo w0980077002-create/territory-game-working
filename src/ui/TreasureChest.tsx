@@ -1,12 +1,13 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useGame} from '../core/store';
-import {actualReward,dailyCalendar} from '../saga/events';
+import {actualReward,dailyCalendar,dailyGiftReceived} from '../saga/events';
 import {combineRewards,type Reward} from '../saga/rewards';
 import {giftReward} from '../saga/gift';
 import {art} from '../data/catalog';
 import {Icon} from './Icon';
 import {useUtcDay} from './useUtcDay';
+import {dailyGiftNow} from '../core/dailyGiftClock';
 import {rewardParts} from './RewardArt';
 import {bundleArt,bundleFmt,bundleItems,bundleStatus,useBundleShop,type BundleItem,type BundleOffer} from './ShopBundles';
 import {openShopOn} from './TreasureShop';
@@ -21,8 +22,8 @@ export function clock(ms:number,seconds=true){
  return seconds?`${p(h)}:${p(m)}:${p(sec)}`:`${p(h)}:${p(m)}`;
 }
 function useCountdown(){
- const [left,setLeft]=useState(()=>untilUtcMidnight());
- useEffect(()=>{const id=setInterval(()=>setLeft(untilUtcMidnight()),1000);return ()=>clearInterval(id)},[]);
+ const [left,setLeft]=useState(()=>untilUtcMidnight(dailyGiftNow()));
+ useEffect(()=>{const id=setInterval(()=>setLeft(untilUtcMidnight(dailyGiftNow())),1000);return ()=>clearInterval(id)},[]);
  return left;
 }
 
@@ -30,7 +31,8 @@ function useCountdown(){
 export function TreasureChestButton(){
  // Narrow selections: the button redraws on these two flags and the one-second timer, not on every battle tick.
  const open=useGame(s=>s.open),reduced=useGame(s=>!!s.p.reducedMotion);
- const giftReady=useGame(s=>!dailyCalendar(s.p).find(d=>d.current)?.claimed);
+ const {day,checking}=useUtcDay();
+ const giftReady=useGame(s=>!checking&&!dailyGiftReceived(s.p,day));
  const left=useCountdown();
  return <button type="button" className={'treasure-chest'+(reduced?' is-static':'')} onClick={()=>open('treasure')}
   aria-label={`Сундук сокровищ · обновление через ${clock(left)}${giftReady?' · подарок дня ждёт':''}`} aria-haspopup="dialog">
@@ -69,7 +71,8 @@ function pick(offers:Map<string,BundleOffer>,used:Set<string>,list:string[]){
 
 function GiftCard(){
  const p=useGame(s=>s.p),claim=useGame(s=>s.claim);
- const start=Date.parse(useUtcDay());
+ const {day,checking}=useUtcDay();
+ const start=Date.parse(day);
  const today=dailyCalendar(p,start).find(d=>d.current)!;
  const reward=combineRewards([today.claimed?today.base:actualReward(p,today.base),today.extra]);
  return <section className="chest-gift" aria-label="Подарок дня">
@@ -77,7 +80,7 @@ function GiftCard(){
   <div className="chest-gift-text"><h3>Подарок дня</h3><p>Бесплатная награда каждый день</p></div>
   <div className="chest-gift-side">
    <Parts reward={reward} n={4}/>
-   {today.claimed
+   {checking ? <span role="status">Проверяем дату UTC…</span> : today.claimed
     ?<span className="chest-gift-done" role="status">✓ Получено</span>
     :<button type="button" className="chest-claim" onClick={()=>claim('daily',start)}><Icon name="gift"/>Забрать</button>}
   </div>

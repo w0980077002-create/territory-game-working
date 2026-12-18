@@ -11,6 +11,7 @@ const key='lootborn-codex-v1:telegram:900000066';
  });
  try{
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  await page.route('**/index.html?gift-clock=*',route=>route.fulfill({status:503}));
   await page.route('https://telegram.org/**',route=>route.fulfill({body:'',contentType:'application/javascript'}));
   await page.addInitScript(()=>{
    const events=new EventTarget();
@@ -102,6 +103,91 @@ const key='lootborn-codex-v1:telegram:900000066';
   await page.clock.setSystemTime(new Date('2026-12-08T00:00:01Z'));
   await chestClaim.evaluate(button=>button.click());
   assert.deepEqual(await save(),sunday,'a click on a stale preview cannot claim the new day');
-  console.log('Daily gifts roll over at UTC midnight and on Telegram resume, with one saved award per day.');
+  await verifyReturningPlayer(browser,friday,false);
+  await verifyReturningPlayer(browser,friday,true);
+  await verifyReturningPlayer(browser,friday,false,{horn:50});
+  await verifyReturningPlayer(browser,friday,false,{receipt:'legacy'});
+  await verifyReturningPlayer(browser,friday,false,{receipt:'journal'});
+  console.log('Daily gifts survive rollover, Telegram resume, and three missed days with either a correct or stale device clock.');
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
+
+
+async function verifyReturningPlayer(browser,previous,skewed,{horn=40,receipt}={}){
+ const page=await browser.newPage({
+  viewport:{width:390,height:844},isMobile:true,hasTouch:true,timezoneId:'Pacific/Honolulu',
+ });
+ try{
+  const last='2026-12-02',today='2026-12-06';
+  const profile=structuredClone(previous);
+  profile.daily=receipt==='legacy'?today:last;
+  profile.saga.box['daily-gifts']={days:[last],horn:{[last]:0}};
+  if(receipt==='journal')profile.saga.box['daily-gifts'].days.push(today);
+  profile.savedAt=Date.parse(last+'T02:10:29Z');
+  profile.horn=horn;
+  profile.hornAt=Date.parse((skewed?last:today)+'T02:10:29Z');
+  const raw=JSON.stringify(profile);
+  const values=Object.fromEntries((raw.match(/[\s\S]{1,3000}/g)??[]).map((chunk,i)=>['save_0_'+i,chunk]));
+  values.save_meta=JSON.stringify({generation:'0',count:Object.keys(values).length});
+  const serverDate=new Date(today+'T02:10:29Z');
+  const deviceDate=new Date((skewed?last:today)+'T02:10:29Z');
+  await page.route('**/index.html?gift-clock=*',route=>route.fulfill({
+   status:200,headers:{date:serverDate.toUTCString(),age:'0'},
+  }));
+  await page.route('https://telegram.org/**',route=>route.fulfill({body:'',contentType:'application/javascript'}));
+  await page.addInitScript(values=>{
+   window.Telegram={WebApp:{ready(){},expand(){},initData:new URLSearchParams({
+    user:JSON.stringify({id:900000066}),
+   }).toString(),CloudStorage:{
+    getItem:(name,done)=>done(null,values[name]??''),
+    getItems:(names,done)=>done(null,Object.fromEntries(names.map(name=>[name,values[name]??'']))),
+    setItem:(name,value,done)=>{values[name]=value;done(null,true)},
+   }}};
+  },values);
+  await page.clock.install({time:deviceDate});
+  await page.goto(base);
+  const save=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
+  await page.waitForFunction(key=>!!localStorage.getItem(key),key);
+  assert.deepEqual(await save(),profile);
+  const openChest=()=>page.getByRole('button',{name:/^Сундук сокровищ/}).tap();
+  const gift=page.getByRole('region',{name:'Подарок дня'});
+  const claim=gift.getByRole('button',{name:'Забрать',exact:true});
+  const claimed=gift.getByText('Получено',{exact:false});
+  const balances=p=>[p.gold,p.gems,p.horn,p.saga.n['res:ess']??0];
+  await openChest();
+  if(receipt){
+   await claimed.waitFor({timeout:4000});
+   assert.equal(await claim.count(),0,receipt+' receipt blocks repeat even with space in the Horn');
+   const loaded=await save();
+   assert.deepEqual(balances(loaded),balances(profile));
+   assert.equal(loaded.daily,profile.daily);
+   assert.deepEqual(loaded.saga.box['daily-gifts'],profile.saga.box['daily-gifts']);
+   return;
+  }
+
+  await claim.waitFor({timeout:4000});
+  const before=await save();
+  assert.equal(before.daily,last);
+  assert.deepEqual(before.saga.box['daily-gifts'],profile.saga.box['daily-gifts']);
+  assert.deepEqual(balances(before),balances(profile));
+  await claim.evaluate(button=>{button.click();button.click()});
+  await claimed.waitFor();
+  const after=await save();
+  assert.equal(after.daily,today);
+  const expected=[200,5,Math.min(5,50-horn),3];
+  assert.deepEqual(balances(after).map((value,i)=>value-balances(before)[i]),expected);
+  assert.deepEqual(after.equipment,profile.equipment);
+  assert.deepEqual(after.saga.box['daily-gifts'].days,[last,today]);
+
+  // The cloud copy remains older. Reload must keep the newer local claim.
+  await page.reload();
+  await openChest();
+  await claimed.waitFor();
+  assert.deepEqual(balances(await save()),balances(after));
+  await page.getByRole('button',{name:'Закрыть',exact:true}).tap();
+  await page.getByRole('button',{name:'Награды',exact:true}).tap();
+  const calendar=page.getByRole('group',{name:'Календарь подарков'});
+  await calendar.getByRole('button',{name:/02.12 · Получено/}).waitFor();
+  assert.equal(await calendar.getByRole('button',{name:/0[345].12 · Нет отметки/}).count(),3);
+ }finally{await page.close()}
+}
