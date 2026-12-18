@@ -38,6 +38,7 @@ pg < tests/pg/w066-promo-codes.sql
 pg < tests/pg/w066-founders.sql
 pg < tests/pg/w066-founders-simple.sql
 pg < tests/pg/w066-founders-1000.sql
+pg < tests/pg/w066-faction-week.sql
 # FOUNDERS 1000 at the edge: 999 Founders, then two players finish the first boss at the same moment.
 # Exactly one more title (place 1000), the other is place 1001; the counter stops at 1000.
 pg <<'SQL'
