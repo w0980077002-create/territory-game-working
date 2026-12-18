@@ -18,8 +18,9 @@ actions.add('game_red');
 actions.add('admin_ads');
 actions.add('rewarded_outcome');
 actions.add('admin_founders');
+actions.add('faction_week');
 const sanctions=['chat_mute','trade_ban','network_ban'];
-const flagNames=['arena_ranked','arena_team','auction_trade','chat','world_boss','premium_shop','stars_shop'];
+const flagNames=['arena_ranked','arena_team','auction_trade','chat','world_boss','premium_shop','stars_shop','faction_week'];
 const starsActions=new Set(['stars_offers','stars_invoice','shipyard_invoice','shipyard_paid','premium_transfer','admin_finance','admin_bot','admin_stars_refund','ton_wallet','admin_treasury']);
 const networkActions:Partial<Record<string,string>>={
  auction:'auction_trade',trade:'auction_trade',market_workshop:'auction_trade',chat:'chat_view',post:'chat',hide:'chat',
@@ -96,6 +97,7 @@ function valid(action:string,body:Record<string,unknown>){
  switch(action){
   case 'login':return keys===1&&typeof body.initData==='string';
   case 'auction':case 'chat':case 'guild':return keys===0;
+  case 'faction_week':return keys===0||(keys===2&&(body.faction==='viking'||body.faction==='rome')&&typeof body.weekStart==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(body.weekStart));
   case 'referrals':return keys===0||(keys===1&&isUuid(body.before));
   case 'brotherhood_claim':return keys===1&&isUuid(body.award);
   case 'premium_wallet':return keys===0||(keys===2&&isUuid(body.operationId)&&typeof body.sku==='string'&&/^[a-z0-9-]{1,48}$/.test(body.sku));
@@ -423,6 +425,10 @@ Deno.serve(async request=>{
    const result=value.action==='reminders'?await rpc('vvr_reminder_opt',{p_player:player,p_enabled:value.body.enabled})
     :await rpc('vvr_reminder_schedule',{p_player:player,p_kind:value.body.kind,p_at:value.body.at});
    return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'reminder_rejected'});
+  }
+  if(value.action==='faction_week'){
+   const result=await rpc('vvr_faction_week',{p_player:player,p_choice:value.body.faction??null,p_week:value.body.weekStart??null});
+   return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'faction_week_rejected'});
   }
   if(value.action==='admin_founders'){
    const result=await rpc('vvr_founders_admin',{p_actor:player,p_command:value.body});

@@ -10,7 +10,7 @@ import {FoundersAdmin} from './admin/FoundersAdmin';
 
 const flags={
  stars_shop:'Покупки за Telegram Stars',arena_ranked:'Рейтинговая Арена',arena_team:'Командная Арена',auction_trade:'Аукцион и обмен',
- chat:'Чат',world_boss:'Мировой босс',premium_shop:'Покупки за платные самоцветы',
+ chat:'Чат',world_boss:'Мировой босс',faction_week:'Еженедельная битва сторон',premium_shop:'Покупки за платные самоцветы',
 };
 const sanctions={chat_mute:'Запрет чата',trade_ban:'Запрет торговли',network_ban:'Запрет сетевых функций'};
 const resultText:Record<string,string>={
@@ -629,7 +629,7 @@ function AdminMain({status,confirm,onStatus,go}:{status:Status;confirm:Confirm;o
    </div>
   </Panel>
   <Panel title="Игровые функции">
-   {(Object.keys(flags) as Feature[]).map(name=><Switch key={name} label={flags[name]} on={!!status.flags[name]}
+   {(Object.keys(flags) as Feature[]).filter(name=>name!=='faction_week'||Object.hasOwn(status.flags,name)).map(name=><Switch key={name} label={flags[name]} on={!!status.flags[name]}
     disabled={name==='premium_shop'&&!status.flags[name]} onToggle={()=>toggle(name)}/>)}
    <p className="hint">Продажи за Stars и платные самоцветы открываются только с решения владельца.</p>
   </Panel>
