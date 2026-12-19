@@ -76,6 +76,22 @@ async function fits(page,selector,label,lang,money=/Stars|⭐|купить|\bbuy
     const {context,page,errors}=await openGame(browser,{width,height,lang,who,calls});
     await loggedIn(page,calls);
     const state=players[who]?.first1000;
+    // First objective is readable, tappable and only promises a chance when the server says places remain.
+    const start=page.locator('.battle-status.first-start');
+    await start.waitFor();
+    assert.equal(await start.getAttribute('aria-label'),lang==='en'?'Start your first battle':'Начать первый бой');
+    assert.equal(await start.locator('#first-boss-goal').count(),who==='waiting'?1:0,label+' '+who+' goal visibility');
+    const startBox=await start.evaluate(el=>{
+     const b=el.getBoundingClientRect(),combat=document.querySelector('.combat-controls').getBoundingClientRect();
+     return {height:b.height,width:b.width,below:b.bottom>combat.top,overflow:el.scrollHeight>el.clientHeight+1,
+      hit:document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===el};
+    });
+    assert.ok(startBox.height>=44&&startBox.width>=44&&!startBox.below&&!startBox.overflow&&startBox.hit,label+' first action '+JSON.stringify(startBox));
+    if(who==='waiting'){
+     const goal=await start.locator('#first-boss-goal').innerText();
+     assert.equal(goal,lang==='en'?'First boss — a chance to become a Founder':'Первый босс — шанс стать Основателем');
+     if(shots)await start.screenshot({path:`${shots}/new-player-${lang}-${width}.png`});
+    }
     // Header: the gold title for a Founder (the red-diamond line keeps priority for a studio patron).
     const title=page.locator('.founder-title');
     if(who==='founder'){
@@ -98,7 +114,7 @@ async function fits(page,selector,label,lang,money=/Stars|⭐|купить|\bbuy
      assert.equal(await card.getAttribute('class'),state.founder?'first1000-card is-founder':'first1000-card');
      assert.equal(await card.locator('[role=progressbar]').getAttribute('aria-valuenow'),String(state.count));
      if(who==='full')assert.match(text,lang==='en'?/All 1000 Founder places are taken/:/Все 1000 мест Основателей заняты/);
-     if(who==='waiting')assert.match(text,lang==='en'?/next time you enter/:/при следующем входе/);
+     if(who==='waiting')assert.match(text,lang==='en'?/without another login/:/без нового входа/);
      if(shots)await card.screenshot({path:`${shots}/hero-card-${who}-${lang}-${width}.png`});
      if(who==='patron'){
       // Both cards; the donor badge is no longer called «Основатель».

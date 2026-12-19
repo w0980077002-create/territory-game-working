@@ -7,7 +7,7 @@ const store=new Map<string,string>();
 Object.assign(globalThis,{window:new EventTarget(),localStorage:{
  getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>void store.set(k,v),removeItem:(k:string)=>void store.delete(k),
 }});
-const {cachedFirst1000,cachedFounders,onFirst1000,rememberFounders}=await import('../src/community/founders');
+const {cachedFirst1000,cachedFounders,onFirst1000,rememberFounders,rememberFirst1000}=await import('../src/community/founders');
 
 test('FOUNDERS 1000 rides on the login reply, apart from red diamonds; anything malformed is dropped',()=>{
  const seen:unknown[]=[];const stop=onFirst1000(v=>seen.push(v));
@@ -34,15 +34,33 @@ test('FOUNDERS 1000 rides on the login reply, apart from red diamonds; anything 
  assert.deepEqual(seen.at(-1),{founder:true,count:3,limit:1000});
 });
 
+test('confirmed campaign refresh updates the title only, ignores missing/malformed replies and clears on closed campaign',()=>{
+ rememberFounders({visible:true,red:'5',founder:true,open:false,first1000:{founder:false,count:10,limit:1000}});
+ const seen:unknown[]=[];const stop=onFirst1000(v=>seen.push(v));
+ const awarded={founder:true,count:11,limit:1000};
+ assert.deepEqual(rememberFirst1000(awarded),awarded);
+ assert.deepEqual(cachedFirst1000(),awarded);
+ assert.equal(rememberFirst1000(undefined),undefined);
+ assert.equal(rememberFirst1000({founder:'true',count:11,limit:1000}),undefined);
+ assert.deepEqual(cachedFirst1000(),awarded);
+ assert.deepEqual(cachedFounders(),{red:'5',founder:true,open:false});
+ assert.equal(rememberFirst1000(null),null);
+ assert.equal(cachedFirst1000(),null);
+ stop();assert.deepEqual(seen,[awarded,null]);
+});
+
 test('FOUNDERS 1000 texts have English translations',()=>{
  loadDictionary(JSON.parse(readFileSync(new URL('../src/i18n/en.json',import.meta.url),'utf8')) as Record<string,string>);
  assert.equal(translate('Основатель'),'Founder');
  assert.equal(translate('Основателей · 12 / 1000'),'Founders · 12 / 1000');
  assert.equal(translate('Покровитель студии'),'Studio patron');
+ assert.equal(translate('Начать первый бой'),'Start your first battle');
+ assert.equal(translate('Первый босс — шанс стать Основателем'),'First boss — a chance to become a Founder');
+ assert.equal(translate('Звание «Основатель» получено!'),'Founder title earned!');
  const ui=readFileSync(new URL('../src/ui/Founders.tsx',import.meta.url),'utf8');
  const texts=['Звание: Основатель','Основателей','Все 1000 мест Основателей заняты.',
   'Вы среди первых 1000 подтверждённых игроков. Звание навсегда закреплено за вашим аккаунтом.',
-  'Звание получают первые 1000 игроков, чьё первое PvE-сражение подтвердил сервер: первый босс кампании или мировой босс. Звание появится при следующем входе в игру.',
+  'Победите первого босса кампании или участвуйте в завершённом бою с мировым боссом. Первые 1000 игроков, подтвердивших условие на сервере, получают звание. После первого босса кампании оно обновится без нового входа, если сервер доступен.',
   'Только звание: без ресурсов, усилений и влияния на силу героя.',
   'Основателей 7 / 1000. Друзья, которые придут сейчас, тоже могут успеть войти в первую тысячу.'];
  for(const ru of texts){

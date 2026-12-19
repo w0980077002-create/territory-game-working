@@ -1,4 +1,5 @@
 import './community.css';
+import {FactionWeekCard} from './FactionWeek';
 import {useEffect,useRef,useState} from 'react';
 import {community,CommunityError,connectCommunity,type Chat,type GuildChange,type GuildState,type Market,type Metric,type Ranking,type Trade} from '../community/client';
 import {tg} from '../core/telegram';
@@ -224,6 +225,7 @@ export function CommunityPanel({section}:{section:Section}){
    </li>)}</ul>
   </section>}
   {tab==='ranking'&&<>
+   <FactionWeekCard version={version}/>
    <label>{l('Категория','Category')} <select value={metric} onChange={event=>setMetric(event.target.value as Metric)}>
     <option value="world_boss_damage">{l('Урон мировому боссу','World boss damage')}</option><option value="arena_wins">{l('Победы на Арене','Arena wins')}</option>
    </select></label>

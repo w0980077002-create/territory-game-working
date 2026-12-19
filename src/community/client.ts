@@ -126,8 +126,8 @@ export function storeW066Snapshot(expected:number,requestId:string,raw:string){
  return authenticated<number>('',{expected,requestId,raw},undefined,'/backup');
 }
 
-export function requestCampaignProof<T>(body:object){
- return requestW066Function<T>('vvr-campaign',body,10000);
+export function requestCampaignProof<T>(body:object,timeout=10000){
+ return requestW066Function<T>('vvr-campaign',body,timeout);
 }
 
 /** Backed red ledger (vvr-red-ledger): balance, fleet share, spends and withdrawal requests. */
