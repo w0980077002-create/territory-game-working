@@ -1,4 +1,5 @@
 import {requestCampaignProof} from './client';
+import {cachedFirst1000,rememberFirst1000} from './founders';
 import {observeCampaignProof,parseProofCommands,proofTickSeconds,maxProofCommands,maxProofTicks,type ProofCommand,type ProofMove} from '../game/campaignProof';
 import type {HeroClass} from '../core/types';
 
@@ -6,10 +7,10 @@ type Attempt={
  encounter:string;client:string;hero:HeroClass;seconds:number;auto:boolean;commands:ProofCommand[];won:boolean;storedAt:number;
 };
 type Status={status:'started';ticket:string}|{status:'retry';afterMs:number}|
- {status:'verified'|'ineligible'|'expired'|'unverified'};
+ {status:'verified';first1000?:unknown}|{status:'ineligible'|'expired'|'unverified'};
 const heroes=new Set(['berserker','ranger','runologist']);
 
-export function startCampaignProof(account:string,verified:()=>void){
+export function startCampaignProof(account:string,verified:(newFounder:boolean)=>void){
  if(!crypto.randomUUID)return;
  const key='vvr-first-boss-proof:'+account;
  let attempt:Attempt|undefined;
@@ -31,7 +32,7 @@ export function startCampaignProof(account:string,verified:()=>void){
  };
  let began:Promise<Status>|undefined;
  function begin(record:Attempt){
-  began??=requestCampaignProof<Status>({action:'begin',client:record.client,hero:record.hero})
+  began??=requestCampaignProof<Status>({action:'begin',client:record.client,hero:record.hero},16000)
    .catch(error=>{if(attempt===record)began=undefined;throw error;});
   return began;
  }
@@ -48,12 +49,16 @@ export function startCampaignProof(account:string,verified:()=>void){
    if(attempt!==record)return;
    if(result.status==='retry'){began=undefined;checkLater(result.afterMs);return;}
    if(result.status==='started'){
-    result=await requestCampaignProof<Status>({action:'replay',ticket:result.ticket,commands:record.commands});
+    result=await requestCampaignProof<Status>({action:'replay',ticket:result.ticket,commands:record.commands},16000);
    }
    if(attempt!==record)return;
    if(result.status==='retry'){checkLater(result.afterMs);return;}
    attempt=undefined;began=undefined;save();
-   if(result.status==='verified')verified();
+   if(result.status==='verified'){
+    const alreadyFounder=cachedFirst1000()?.founder;
+    const first=rememberFirst1000(result.first1000);
+    verified(!!first?.founder&&!alreadyFounder);
+   }
   }catch{
    if(attempt===record&&failures++<2)checkLater(2000);
   }finally{busy=false;}

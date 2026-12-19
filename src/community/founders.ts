@@ -27,6 +27,15 @@ export function cachedFounders():FoundersView|null{
  }catch{return null}
 }
 
+/** Apply only a server-supplied title/counter; undefined (old server or failed refresh) leaves the cache intact. */
+export function rememberFirst1000(state:unknown):First1000|null|undefined{
+ const first=first1000(state);
+ if(state!==null&&!first)return undefined;
+ try{first?localStorage.setItem(FIRST_KEY,JSON.stringify(first)):localStorage.removeItem(FIRST_KEY)}catch{/* shown next time */}
+ window.dispatchEvent(new CustomEvent<First1000|null>(FIRST_EVENT,{detail:first}));
+ return first;
+}
+
 /** Called with the `founders` field of the login reply. Anything malformed is ignored (an older server sends none). */
 export function rememberFounders(state:unknown){
  if(!state||typeof state!=='object'||typeof (state as FoundersState).visible!=='boolean')return;
@@ -34,9 +43,7 @@ export function rememberFounders(state:unknown){
  const view:FoundersView|null=s.visible&&typeof s.red==='string'?{red:s.red,founder:!!s.founder,open:!!s.open}:null;
  try{view?localStorage.setItem(KEY,JSON.stringify(view)):localStorage.removeItem(KEY)}catch{/* shown next time */}
  window.dispatchEvent(new CustomEvent<FoundersView|null>(EVENT,{detail:view}));
- const first=first1000(s.first1000);
- try{first?localStorage.setItem(FIRST_KEY,JSON.stringify(first)):localStorage.removeItem(FIRST_KEY)}catch{/* shown next time */}
- window.dispatchEvent(new CustomEvent<First1000|null>(FIRST_EVENT,{detail:first}));
+ rememberFirst1000(first1000(s.first1000));
 }
 
 /** The last FOUNDERS 1000 answer; null while the campaign is closed (or before the first login). */
