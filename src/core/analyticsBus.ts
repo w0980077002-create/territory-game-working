@@ -29,3 +29,23 @@ export function acquisitionSource(startParam?:string|null){
  if(channel)return channel[1];
  return /^ref_/.test(startParam??'')?'referral':'direct';
 }
+
+/** First-party promotional links; identifiers fit the existing acquisitionSource contract. */
+export const acquisitionChannels=[
+ {id:'threads',label:'Threads'},
+ {id:'tiktok',label:'TikTok'},
+ {id:'youtube',label:'YouTube'},
+ {id:'instagram',label:'Instagram'},
+ {id:'facebook',label:'Facebook'},
+ {id:'pinterest',label:'Pinterest'},
+ {id:'telegram',label:'Telegram'},
+ {id:'reddit',label:'Reddit'},
+ {id:'discord',label:'Discord'},
+ {id:'x',label:'X'},
+ {id:'bluesky',label:'Bluesky'},
+ {id:'linkedin',label:'LinkedIn'},
+] as const;
+export function acquisitionLink(channel:string):string{
+ if(!/^[a-z0-9_]{1,20}$/.test(channel))throw new Error('invalid acquisition channel');
+ return 'https://t.me/VikingRomeGame?startapp=src_'+channel;
+}

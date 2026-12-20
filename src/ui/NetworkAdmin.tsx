@@ -6,6 +6,7 @@ import {BossAdmin} from './WorldBossPanel';
 import {BrotherhoodAdmin} from './Brotherhood';
 import {community,CommunityError,requestRedLedger} from '../community/client';
 import {redText} from '../core/redLedger';
+import {acquisitionChannels,acquisitionLink} from '../core/analyticsBus';
 import {FoundersAdmin} from './admin/FoundersAdmin';
 
 const flags={
@@ -305,6 +306,26 @@ function AdRevenue({scope}:{scope:'real'|'test'|'all'}){
  </div>;
 }
 
+function AcquisitionLinks(){
+ const [channel,setChannel]=useState<string>('threads');
+ const [copyStatus,setCopyStatus]=useState('');
+ const link=acquisitionLink(channel);
+ async function copy(){
+  try{await navigator.clipboard.writeText(link);setCopyStatus('Ссылка скопирована.');}
+  catch{setCopyStatus('Выделите и скопируйте ссылку вручную.');}
+ }
+ return <details>
+  <summary>Ссылки для продвижения</summary>
+  <p><small>Учитывается источник первого входа в игру, а не все клики по ссылке.</small></p>
+  <label>Площадка <select value={channel} onChange={event=>{setChannel(event.target.value);setCopyStatus('');}}>
+   {acquisitionChannels.map(item=><option value={item.id} key={item.id}>{item.label}</option>)}
+  </select></label>
+  <label>Ссылка <input readOnly value={link} onFocus={event=>event.currentTarget.select()}/></label>
+  <button type="button" className="action secondary" onClick={()=>void copy()}>Копировать ссылку</button>
+  {copyStatus&&<p role="status">{copyStatus}</p>}
+ </details>;
+}
+
 function AdminAnalytics(){
  const [days,setDays]=useState(14);
  const [scope,setScope]=useState<'real'|'test'|'all'>('real');
@@ -337,7 +358,7 @@ function AdminAnalytics(){
     <p>Вернулись на 7-й день · {share(report.d7.returned,report.d7.eligible)}</p>
     <h3>Откуда пришли</h3>
     {report.sources?.length?report.sources.map(x=><p key={x.source}>{x.source==='direct'?'напрямую':x.source==='referral'?'приглашение Братства':x.source} · {x.players} · ≥5 мин {share(x.m5,x.players)} · 1-й день {share(x.d1,x.d1Eligible)}</p>):<p>Новых игроков пока нет.</p>}
-    <p><small>Ссылка для канала: ?startapp=src_название (латиница, цифры и _ до 20 знаков)</small></p>
+    <AcquisitionLinks/>
     <h3>Бои</h3>
     {Object.keys(report.battles).length?Object.entries(report.battles).map(([mode,b])=><p key={mode}>{mode} · {b.count} · побед {share(b.wins,b.count)}</p>):<p>Боёв пока нет.</p>}
     <h3>Покупки</h3>
