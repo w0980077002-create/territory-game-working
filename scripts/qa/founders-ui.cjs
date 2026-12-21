@@ -179,7 +179,9 @@ async function checkCard(page,label,lang){
    const box=page.getByPlaceholder('Имя, @username или ID');
    await box.fill('@bjorn');
    await page.getByRole('button',{name:'Найти',exact:true}).tap();
-   assert.ok(calls.some(c=>c.action==='admin_founders'&&c.body.kind==='find'&&c.body.query==='@bjorn'));
+   const sent=()=>calls.some(c=>c.action==='admin_founders'&&c.body.kind==='find'&&c.body.query==='@bjorn');
+   for(let t=0;t<50&&!sent();t++)await page.waitForTimeout(100);
+   assert.ok(sent(),'search request sent');
    const results=page.getByLabel('Найденные игроки');
    await results.waitFor();
    // Each result: avatar (Telegram picture or the first letter), name, @username · ID, red balance.
