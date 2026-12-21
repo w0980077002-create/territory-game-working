@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {community,CommunityError} from '../community/client';
 import {SAVE_KEY,useGame} from '../core/store';
-import {tg} from '../core/telegram';
+import {platform} from '../platform';
 import {checkoutOutcome,invoiceGate,offerSeen} from './shopMeasure';
 import {Icon} from './Icon';
 import {AssortmentPanel} from './AssortmentPanel';
@@ -50,7 +50,7 @@ export function StarsStore(){
   finally{setBusy(false)}
  }
  async function buy(offer:Offer){
-  const open=tg()?.openInvoice;
+  const open=platform().payments.openInvoice;
   if(busy||!open){if(!open)setMessage('Оплата Stars доступна в приложении Telegram');return}
   if(!gate.current.enter())return;
   setBusy(true);setMessage('');

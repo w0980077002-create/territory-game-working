@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {tg} from '../core/telegram';
+import {platform} from '../platform';
 import {useGame} from '../core/store';
 import {art,heroArt} from '../data/catalog';
 import {CardDialog} from './SagaUI';
@@ -31,7 +31,7 @@ export function ArenaHub({player,onMode,pending,pendingMode,notice,onResume,rece
  const open=useGame(state=>state.open);
  const [rulesOpen,setRulesOpen]=useState(false),[podium,setPodium]=useState<Podium>();
  const [card,setCard]=useState<'ranking'|'rewards'>(),[time,setTime]=useState(Date.now),[unavailable,setUnavailable]=useState(false);
- const signed=communityEnabled&&!!tg()?.initData;
+ const signed=communityEnabled&&platform().auth.signed();
  useEffect(()=>{
   if(!signed)return;
   let active=true,offset=0;

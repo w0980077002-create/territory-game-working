@@ -12,7 +12,8 @@ import {stats,damage,skillPowerMultiplier,odinCallSeconds} from '../core/formula
 import type {EncounterSnapshot,Fighter,Projectile,BattleView,Player,Stats,FollowerEncounter,FollowerImpact} from '../core/types';
 import balance from '../../config/test-balance.v1.json';
 import {characters,heroArt,skillData} from '../data/catalog';
-import {haptic} from '../core/telegram';
+import {platform} from '../platform';
+const haptic=(success?:boolean)=>platform().lifecycle.haptic(success);
 import {validEncounter,encounterData} from './snapshot';
 import {sound,unlockAudio} from './Sound';
 import {drawActor,drawFallback,warmRun} from './animation';

@@ -1,4 +1,5 @@
-import {telegramAccountId,tg} from '../core/telegram';
+import {telegramAccountId} from '../core/telegram';
+import {platform} from '../platform';
 import type {ConsumableId,ConsumablesQuote} from './potion';
 import {arenaApiOrigin,onlineArenaEnabled} from './staging';
 
@@ -33,7 +34,7 @@ export async function request<T>(path:string,token='',data?:Record<string,unknow
 }
 async function authenticate(){
  const fixture=localFixture();
- const initData=tg()?.initData||(fixture? (await request<{initData:string}>('local?user='+fixture)).initData:'');
+ const initData=platform().auth.credential()?.initData||(fixture? (await request<{initData:string}>('local?user='+fixture)).initData:'');
  if(!initData)throw new Error('Войдите через Telegram');
  const session=await request<{token:string}>('auth','',{initData});
  saveSession(session.token);
@@ -47,7 +48,7 @@ export function login(){
  pendingLogin={key,promise};
  return promise;
 }
-export const signedArena=()=>onlineArenaEnabled&&(!!tg()?.initData||!!localFixture());
+export const signedArena=()=>onlineArenaEnabled&&(platform().auth.signed()||!!localFixture());
 
 export async function sessionRequest<T>(path:string,data?:Record<string,unknown>){
  const token=tokenFromSession()||await login();

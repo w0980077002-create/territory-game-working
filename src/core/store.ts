@@ -13,7 +13,8 @@ import {previewMine} from './mine';
 import {gainExperience} from './experience';
 import {slots,slotNames,rarityNames} from '../data/catalog';
 import {itemPower,stats,odinCallMaxLevel,stageLabel} from './formulas';
-import {cloudSave,haptic,readCloud} from './telegram';
+import {platform} from '../platform';
+const haptic=(success?:boolean)=>platform().lifecycle.haptic(success);
 import {lootStorageNotice,observeLootSave} from './lootStorage';
 import {SAVE_KEY,telegramProfile,carnivalNow,mailAcceptanceProfile} from './profile';
 import {acceptedMailCarnival} from '../qa/mailAcceptance';
@@ -636,7 +637,7 @@ export async function backupCloud(){
  try{
   const current=localStorage.getItem(SAVE_KEY);
   if(!current||isKnownCloud(current))return;
-  const latest=await readCloud();
+  const latest=await platform().storage.read();
   if(latest.status==='unavailable'||useGame.getState().recoveryRequired)return;
   const raw=localStorage.getItem(SAVE_KEY);
   if(!raw||!parseSave(raw,true))return;
@@ -646,7 +647,7 @@ export async function backupCloud(){
    acknowledgeCloud(raw);
    if(cloudWarned){cloudWarned=false;useGame.getState().notice('Копия Telegram снова обновлена')}
   };
-  await new Promise<void>(resolve=>void cloudSave(raw,(ok,reason)=>{
+  await new Promise<void>(resolve=>void platform().storage.save(raw,(ok,reason)=>{
    if(ok)confirmed();
    else if(reason!=='superseded'&&!cloudWarned){cloudWarned=true;useGame.getState().notice(reason==='too-large'?'Копия Telegram не обновлена: сохранение слишком большое · прогресс сохранён на устройстве, прежняя копия цела':'Копия Telegram не обновлена · прогресс сохранён на устройстве, прежняя копия цела · повторим автоматически')}
    resolve();

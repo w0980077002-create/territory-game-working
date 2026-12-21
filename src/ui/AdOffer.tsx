@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {useGame} from '../core/store';
-import {tg} from '../core/telegram';
+import {platform} from '../platform';
 import {communityEnabled} from '../community/client';
 import {adOutcomeText,adsAvailable,adsLeft,claimAdRewards,forgetAdsAvailability,onAdsLeft,watchRewardedAd} from '../community/ads';
 import {AD_LIMITS,adReward,type AdPlace} from '../core/adReward';
@@ -17,7 +17,7 @@ export function AdOffer({place,label}:{place:AdPlace;label?:string}){
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState('');
  useEffect(()=>{
-  if(!communityEnabled||!tg()?.initData)return;
+  if(!communityEnabled||!platform().auth.signed())return;
   let live=true;
   const off=onAdsLeft(()=>{if(live)setLeft(adsLeft()?.[place])});
   void adsAvailable().then(r=>{

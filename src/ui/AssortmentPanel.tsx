@@ -6,7 +6,7 @@ import {claimVipGift,vipGiftReady,VIP_GIFT} from '../core/vip';
 import {claimPass,passClaims,PASS_TIERS} from '../core/seasonPass';
 import {rewardText} from '../saga/rewards';
 import {useGame} from '../core/store';
-import {tg} from '../core/telegram';
+import {platform} from '../platform';
 import {Icon} from './Icon';
 import {checkoutOutcome,invoiceGate,offerSeen} from './shopMeasure';
 import './assortment.css';
@@ -42,7 +42,7 @@ export function AssortmentPanel() {
     if(next.adTokens>0)void claimAdRewards().then(given=>{if(given.length)setMessage('Получено за просмотр: '+given.join(' · '))}).catch(()=>undefined);
   },[]);
   useEffect(()=>{
-    if(!tg()?.initData)return;
+    if(!platform().auth.signed())return;
     const controller=new AbortController();
     void load(controller.signal).catch(()=>undefined);
     const refresh=()=>{if(!document.hidden)void load(controller.signal).catch(()=>undefined)};
@@ -66,13 +66,13 @@ export function AssortmentPanel() {
   if (!state || !(state.open||shipOpen||state.adsReady||state.vipUntil||state.season||choices.size)) return null;
 
   async function buy(offer:Offer) {
-    const app=tg();
-    if(busy||!app?.openInvoice||!gate.current.enter())return;
+    const openInvoice=platform().payments.openInvoice;
+    if(busy||!openInvoice||!gate.current.enter())return;
     setBusy(true);setMessage('');
     try{
       const invoice=await community<{status:string;link?:string;order?:string}>('assortment_invoice',{sku:offer.sku},AbortSignal.timeout(8000));
       if(invoice.status!=='ok'||!invoice.link){gate.current.leave();setMessage('Предложение недоступно');setBusy(false);return}
-      app.openInvoice(invoice.link,status=>{
+      openInvoice(invoice.link,status=>{
         gate.current.leave();setBusy(false);
         checkoutOutcome(offer.sku,invoice.order,status);
         setMessage(status==='paid'||status==='pending'?'Ожидается подтверждение Telegram. Можно обновить витрину.':'Оплата не завершена');

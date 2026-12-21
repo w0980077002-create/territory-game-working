@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {tg} from '../core/telegram';
+import {platform} from '../platform';
 import {dayOf} from '../saga/quests';
 
 export function useUtcDay() {
@@ -14,19 +14,12 @@ export function useUtcDay() {
       setDay(current);
       timer=setTimeout(refresh,Date.parse(current)+86_400_000-now);
     };
-    const bridge=tg();
-    document.addEventListener('visibilitychange',refresh);
-    window.addEventListener('focus',refresh);
-    window.addEventListener('pageshow',refresh);
-    if(bridge?.offEvent)bridge.onEvent?.('activated',refresh);
+    const stop=platform().lifecycle.onResume(refresh);
     refresh();
 
     return ()=>{
       clearTimeout(timer);
-      document.removeEventListener('visibilitychange',refresh);
-      window.removeEventListener('focus',refresh);
-      window.removeEventListener('pageshow',refresh);
-      bridge?.offEvent?.('activated',refresh);
+      stop();
     };
   },[]);
 
