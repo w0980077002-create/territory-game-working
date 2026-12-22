@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {installHeadless,seedRandom,restoreRandom} from '../scripts/sim/bot';
 installHeadless();
-import {answerAt,mastery,autoAnswers,bossPatterns,currentPattern,earlyStart,landed,nextPattern,ordinary,pauseShift,telegraphOf} from '../src/game/BossPatterns';
+import {answerAt,mastery,pace,autoAnswers,bossPatterns,currentPattern,earlyStart,landed,nextPattern,ordinary,pauseShift,telegraphOf} from '../src/game/BossPatterns';
 import {layoutLabels} from '../src/game/CombatLabels';
 import {CombatVfx} from '../src/game/CombatVfx';
 import {Battle} from '../src/game/Battle';
@@ -228,4 +228,25 @@ test('a key word shrinks instead of vanishing when the scene is crowded',()=>{
  const [placed]=layoutLabels([{...label,keep:true}],walls,measure);
  assert.ok(placed&&placed.size<28&&placed.size>=18);
  assert.equal(layoutLabels([{...label,keep:true}],[],measure)[0].size,28,'full size when there is room');
+});
+
+test('a boss far weaker than the hero still shows one attack of every phase when the player fights by hand',()=>{
+ for(const id of miniIds){
+  const b=duel(lair(id)),u=b.units[0],seen=new Set<number>();let dead=-1;
+  for(let i=0;i<900&&b.phase==='fight';i++){
+   if(u.hp>0)b.hit(u,1e9);
+   if(u.windup>0)seen.add(u.bossPhase);
+   b.update(1/30,1/30);if(u.hp<=0&&dead<0)dead=b.combatTime;
+  }
+  assert.deepEqual([...seen],[1,2,3],id);assert.ok(dead>4&&dead<14,`${id}: ${dead}`);close(b);
+ }
+});
+test('auto-battle, dangerous bosses and a wounded hero are never held',()=>{
+ const oneHit=(change:(b:Battle)=>void)=>{const b=duel(lair());change(b);const u=b.units[0];b.hit(u,1e9);const hp=u.hp;close(b);return hp};
+ assert.ok(oneHit(()=>{})>0);
+ assert.equal(oneHit(()=>useGame.setState({auto:true})),0);
+ assert.equal(oneHit(b=>{b.units[0].atk=1e9}),0);
+ assert.equal(oneHit(b=>{b.hp=b.maxHp*.4}),0);
+ for(const mode of ['campaign','arena','farm'])assert.equal(oneHit(b=>{b.mode=mode}),0,mode);
+ const saved=duel(lair()),u=saved.units[0];saved.hit(u,1e9);assert.ok(Math.abs(u.hp/u.max-pace.before[0])<1e-9);assert.ok(validEncounter(saved.snapshot()));close(saved);
 });
