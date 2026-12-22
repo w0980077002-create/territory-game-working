@@ -1,0 +1,84 @@
+/* A1: the scripted Lair boss on phones. Real entry by touch, then the fight is stepped to every announced attack.
+ * Checks ground telegraphs on the canvas, feedback words, phases, reload in the middle of a series, victory once.
+ * Generate fixtures first: node --import tsx scripts/qa/fixtures.ts
+ */
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const base=process.env.BASE_URL||'http://127.0.0.1:5173/',output=process.env.OUT||'.tmp/window-qa/boss-patterns';
+const fixture={...JSON.parse(fs.readFileSync('.tmp/qa/fixtures.json','utf8')).find(p=>p.stage===13),stage:3,wave:1,chaosite:45,
+ sound:false,preferences:{auto:false,speed:1,continueOnVictory:false,stopOnDeath:true}};
+const attacks=[['smash','Удар булавой',1,0],['flurry','Дробь булавой',1,2],['wave','Двойной раскол',2,0],['crush','Сокрушительный замах',3,0]];
+fs.mkdirSync(output,{recursive:true});
+
+async function scenario(browser,width,height,lang){
+ const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:process.env.SHOTS?2:1});
+ const id='boss-patterns',key='lootborn-codex-v1:test:'+id,errors=[];
+ await context.route('https://telegram.org/**',route=>route.abort());
+ await context.addInitScript(({key,fixture,lang})=>{localStorage.setItem('vvr-lang',lang);if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(fixture))},{key,fixture,lang});
+ // Phones differ in fonts: WIDE_FONT=1.2 lays words out as if every letter were 20 % wider.
+ if(process.env.WIDE_FONT)await context.addInitScript(k=>{const m=CanvasRenderingContext2D.prototype.measureText;CanvasRenderingContext2D.prototype.measureText=function(t){return {width:m.call(this,t).width*k}}},Number(process.env.WIDE_FONT));
+ const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+ const boot=()=>page.waitForFunction(()=>window.__lootborn?.battle);
+ const state=()=>page.evaluate(()=>window.__lootborn.useGame.getState().p);
+ const tap=async name=>{await page.getByRole('button',{name,exact:typeof name==='string'}).first().tap();await page.waitForTimeout(350)};
+ const shot=async name=>{if(process.env.SHOTS)await page.screenshot({path:`${output}/${lang}-${width}-${name}.png`})};
+ const ru=lang==='ru';
+ try{
+  await page.goto(base+'?testProfile='+id);await boot();
+  await tap(ru?'Приключения':'Adventures');await tap(ru?/^Логово мини-босса/:/lair/i);
+  await tap(ru?/^Капибара-Громила/:/capybara/i);await tap(ru?'Выбрать бой':/choose (the )?(fight|battle)|select (the )?(fight|battle)/i);
+  await page.locator('button.central').tap();
+  await page.waitForFunction(()=>window.__lootborn.battle.running&&window.__lootborn.battle.mode==='dungeon');
+  assert.equal((await state()).chaosite,40,'one entry fee');
+  // Freeze the frame loop: every state below is stepped and painted explicitly.
+  const freeze=()=>page.evaluate(()=>{const b=window.__lootborn.battle;cancelAnimationFrame(b.raf);b.frame=()=>{};for(let i=0;i<4000&&b.phase!=='fight';i++)b.update(.05);b.intro=0;b.hp=b.maxHp;b.brain.guard=99});
+  await freeze();
+  for(const [kind,ability,phase,strikes] of attacks){
+   const r=await page.evaluate(({phase,strikes})=>{
+    const b=window.__lootborn.battle,u=b.units[0];
+    Object.assign(u,{bossPhase:phase,hp:u.max*[1,.6,.3][phase-1],strikes,windup:0,actionTime:0,cd:.01,ability:'',exposed:0});
+    b.hp=b.maxHp;b.autoCd=9;b.heroPending=0;b.compCd=[9,9];b.stun=0;b.fx=[];b.update(.02);
+    const named=u.ability,total=u.castTotal;while(u.windup>total*.45)b.update(.02);
+    b.fx=[];b.vfx.reset();b.projectiles=[];b.shake=0;b.rasterDirty=true;
+    // Ground strip around the hero with and without the mark: only the telegraph differs.
+    const c=b.canvas,k=()=>c.width/864,strip=()=>c.getContext('2d').getImageData(Math.round((b.heroX-110)*k()),Math.round(775*k()),Math.round(330*k()),Math.round(42*k())).data;
+    const random=Math.random;Math.random=()=>.5;
+    try{b.draw();const on=strip();const mode=b.mode;b.mode='arena';b.draw();const off=strip();b.mode=mode;b.draw();
+     let changed=0;for(let i=0;i<on.length;i+=4)if(Math.abs(on[i]-off[i])+Math.abs(on[i+1]-off[i+1])+Math.abs(on[i+2]-off[i+2])>24)changed++;
+     return {named,changed:changed/(on.length/4),labels:b.lastLabels.map(l=>l.text)};
+    }finally{Math.random=random}
+   },{phase,strikes});
+   assert.equal(r.named,ability,kind);
+   assert.ok(r.changed>.03,`${kind}: telegraph is visible, ${r.changed}`);
+   assert.ok(ru?r.labels.includes(ability):r.labels.length&&r.labels.every(l=>!/[А-Яа-я]/.test(l)),`${kind}: the name is on screen, ${r.labels}`);
+   await shot(kind);
+  }
+  // A precise answer, by the same skill call as the sword button.
+  const word=await page.evaluate(()=>{const b=window.__lootborn.battle,u=b.units[0];u.max=u.hp=1e9;Object.assign(u,{bossPhase:1,windup:.2,castTotal:1.15,actionTime:0,ability:'Удар булавой'});
+   b.fx=[];b.cooldowns=[0,0,0];b.skill(0);b.projectiles.forEach(p=>{p.launchDelay=0;p.t=p.duration});if(u.windup>0)b.stepProjectiles(.01);b.vfx.step(.12);b.draw();return {fx:b.fx.map(f=>f.text).filter(Boolean),drawn:b.lastLabels.map(l=>l.text)}});
+  assert.ok(word.fx.includes('КОНТРУДАР!'),String(word.fx));
+  assert.ok(word.drawn.includes(ru?'КОНТРУДАР!':'COUNTER!'),String(word.drawn));await shot('counter');
+  // Reload between two blows of the series: the rest lands once.
+  const before=await page.evaluate(()=>{const b=window.__lootborn.battle,u=b.units[0];Object.assign(u,{bossPhase:1,strikes:2,windup:0,actionTime:.5,ability:'Дробь булавой',exposed:0});b.projectiles=[];b.checkpoint();return {id:b.id,action:u.actionTime}});
+  // Leaving the page saves once more; the stored series must be the same one.
+  await page.reload();await boot();
+  const after=await page.evaluate(()=>{const b=window.__lootborn.battle,u=b.units[0];return {id:b.id,action:u.actionTime,ability:u.ability,running:b.running}});
+  assert.equal(after.id,before.id);assert.equal(after.ability,'Дробь булавой');assert.ok(after.action>0&&after.action<=before.action);
+  if(!after.running)await page.locator('button.central').tap();
+  await freeze();
+  // Victory by ordinary updates: one reward, the paid attempt is closed.
+  await page.evaluate(()=>{const b=window.__lootborn.battle,u=b.units[0];u.max=1000;u.hp=1;b.autoCd=0;b.cooldowns=[0,0,0];for(let i=0;i<400&&b.phase==='fight';i++){b.hp=b.maxHp;b.update(.05)}});
+  const won=await state();
+  assert.equal(won.lastBattleReward,before.id);assert.equal(won.lairAttempt,undefined);assert.equal(won.chaosite>=40,true);
+  await page.reload();await boot();
+  const again=await state();assert.equal(again.gold,won.gold);assert.equal(again.lastBattleReward,won.lastBattleReward);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal scroll');
+  assert.deepEqual(errors,[]);
+  console.log(`${lang} ${width} px: 4 attacks marked, precise counter, reload inside a series, one reward`);
+ }finally{await context.close()}
+}
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
+ try{for(const lang of ['ru','en'])await Promise.all([[320,568],[360,780],[390,844],[430,932]].map(([w,h])=>scenario(browser,w,h,lang)))}finally{await browser.close()}
+})().catch(error=>{console.error(error);process.exitCode=1});

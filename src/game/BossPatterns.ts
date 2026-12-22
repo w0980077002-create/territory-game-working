@@ -1,0 +1,117 @@
+/**
+ * BossPatterns — attack scripts and ground telegraphs for boss fights.
+ * Rules of the house (same as EnemyTactics): no hidden damage, no random choice, every blow is announced.
+ *  - A script only redistributes the boss's ordinary attack: beat shares add up to 1 and a longer wind-up
+ *    starts earlier and a series is paid back from the pause after it, so damage per cycle and cycle length stay as they were.
+ *  - The next attack depends only on the phase and the number of finished attacks, and the running one is
+ *    identified by its name. Both are already saved, so a reload continues the same series and saves need no new field.
+ *  - Campaign bosses are NOT here: the server replays those fights with its own build of Battle.ts. Add them
+ *    only together with a deploy of the vvr-campaign Edge Function.
+ */
+import type {Fighter} from '../core/types';
+import type {Sfx} from './AudioDirector';
+export type PatternKind='smash'|'flurry'|'wave'|'crush';
+/** `left` — seconds of the action still to run when the blow lands; `share` — part of the ordinary damage. */
+export interface Beat {left:number;share:number}
+export interface BossPattern {kind:PatternKind;ability:string;windup:number;action:number;beats:readonly Beat[];cue?:Sfx}
+/** Timing of an ordinary boss attack in Battle.enemyStep. */
+export const ordinary={windup:1.15,action:.28} as const;
+/** Sword answers pressed this late are named as precise. Feedback only: the reward is the same as for any interrupt. */
+export const PRECISE_WINDOW=.3;
+/** The interrupt window that Battle.counterSkill has always used. */
+export const COUNTER_WINDOW=.85;
+const single:readonly Beat[]=[{left:0,share:1}];
+const capybara={
+ smash:{kind:'smash',ability:'Удар булавой',windup:1.15,action:.28,beats:single},
+ flurry:{kind:'flurry',ability:'Дробь булавой',windup:1.15,action:.92,beats:[{left:.64,share:.4},{left:.32,share:.3},{left:0,share:.3}],cue:'whoosh'},
+ wave:{kind:'wave',ability:'Двойной раскол',windup:1.15,action:.28,beats:single,cue:'whoosh'},
+ crush:{kind:'crush',ability:'Сокрушительный замах',windup:1.6,action:.28,beats:single,cue:'growl'},
+} as const satisfies Record<string,BossPattern>;
+/** Boss → attack order for phases I, II and III. */
+export const bossPatterns:Record<string,readonly (readonly BossPattern[])[]>={
+ capybara_bruiser:[
+  [capybara.smash,capybara.smash,capybara.flurry],
+  [capybara.wave,capybara.flurry,capybara.wave,capybara.crush],
+  [capybara.crush,capybara.flurry,capybara.wave],
+ ],
+};
+const scripts=(id:string)=>Object.hasOwn(bossPatterns,id)?bossPatterns[id]:undefined;
+export function nextPattern(u:Fighter):BossPattern|undefined{
+ const order=scripts(u.id)?.[Math.max(0,Math.min(2,u.bossPhase-1))];
+ return order?.[(u.strikes??0)%order.length];
+}
+/** The script being performed now; undefined for a boss without scripts or an attack from an older save. */
+export function currentPattern(u:Fighter):BossPattern|undefined{
+ if(!u.ability)return;
+ for(const order of scripts(u.id)??[])for(const p of order)if(p.ability===u.ability)return p;
+}
+/** A longer wind-up starts this much earlier, so its blow lands exactly when an ordinary one would. */
+export const earlyStart=(p:BossPattern|undefined)=>p?Math.max(0,p.windup-ordinary.windup):0;
+/** The pause after a series is shorter by the time the series took beyond an ordinary blow. */
+export const pauseShift=(p:BossPattern)=>ordinary.action-p.action;
+/** Auto-battle answers a series only before its first blow, in the same window as an ordinary attack.
+ * Breaking it between blows is left to the player's own sword: otherwise long series make auto-battle easier. */
+export const autoAnswers=(u:Fighter,p:BossPattern|undefined)=>u.actionTime-(p?p.action-ordinary.action:0)>.12;
+/** Time a running series still takes beyond an ordinary blow. A phase change in the middle must not wait for it. */
+export const seriesRest=(u:Fighter,p:BossPattern|undefined)=>p&&u.actionTime>0?Math.min(u.actionTime,Math.max(0,p.action-ordinary.action)):0;
+/** Blows that land while the action clock runs from `before` down to `after`: independent of the frame rate. */
+export const landed=(p:BossPattern,before:number,after:number)=>p.beats.filter(b=>b.left<before&&b.left>=after);
+
+export interface Telegraph {pattern:BossPattern;/** 0…1 */progress:number;/** The sword can break the attack now. */open:boolean;/** Beats already landed. */done:number}
+export function telegraphOf(u:Fighter):Telegraph|undefined{
+ const pattern=u.hp>0?currentPattern(u):undefined;if(!pattern)return;
+ if(u.windup>0)return {pattern,progress:1-Math.min(1,u.windup/(u.castTotal||pattern.windup)),open:u.windup<=COUNTER_WINDOW,done:0};
+ if(u.actionTime>0)return {pattern,progress:1,open:u.actionTime>.08,done:pattern.beats.filter(b=>b.left>=u.actionTime).length};
+}
+/** Body language of the announced attack, in screen pixels. Cosmetic. */
+export function bossMotion(t:Telegraph|undefined,clock:number){
+ if(!t)return {dx:0,dy:0};
+ const p=t.progress;
+ if(t.pattern.kind==='crush')return p<1?{dx:14*p,dy:-10*Math.sin(p*Math.PI/2)}:{dx:-10,dy:0};
+ if(t.pattern.kind==='flurry')return p<1?{dx:4*p,dy:-Math.abs(Math.sin(clock*11))*5*p}:{dx:-6-4*t.done,dy:0};
+ if(t.pattern.kind==='wave')return {dx:p<1?8*p:-8,dy:0};
+ return {dx:0,dy:0};
+}
+const ink='#241726',tone:Record<PatternKind,string>={smash:'#ff9a2e',flurry:'#ffc814',wave:'#a45cff',crush:'#ff3d28'};
+/** Danger marks on the ground. Shape names the attack, filling shows the time left, a cyan rim means «strike now». */
+export function paintTelegraph(c:CanvasRenderingContext2D,t:Telegraph,heroX:number,bossX:number,ground:number,quality:number,reduced:boolean,clock:number){
+ const color=tone[t.pattern.kind],rim=t.open?'#c2faff':color,p=t.progress,pulse=reduced?0:Math.sin(clock*14)*.08;
+ const disc=(x:number,radius:number,fill:number,on:boolean)=>{
+  c.save();c.translate(x,ground);c.scale(1,.24);
+  c.globalAlpha=on?.42+pulse*fill:.2;c.fillStyle=color;c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.fill();
+  if(fill>0){c.globalAlpha=on?.7:.2;c.beginPath();c.arc(0,0,radius*fill,0,Math.PI*2);c.fill()}
+  // A dark contour keeps the mark readable on snow, sand and lava alike.
+  c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.globalAlpha=on?.85:.4;c.strokeStyle=ink;c.lineWidth=t.open?15:12;c.stroke();
+  c.globalAlpha=on?1:.45;c.strokeStyle=rim;c.lineWidth=t.open?8:6;c.stroke();c.restore();
+ };
+ c.save();
+ if(t.pattern.kind==='flurry'){
+  // One mark per blow, from the boss towards the hero; they light up in turn and go out when the blow lands.
+  const n=t.pattern.beats.length;
+  for(let i=0;i<n;i++)if(i>=t.done)disc(heroX+(n-1-i)*62,i===n-1?52:38,Math.max(0,Math.min(1,p*n-i)),p*n>i);
+ }else if(t.pattern.kind==='wave'){
+  // A crack runs along the ground from the boss to the hero.
+  const x=bossX+(heroX-bossX)*p,steps=quality>.6?9:6;
+  const crack=(to:number)=>{c.beginPath();c.moveTo(bossX,ground);for(let i=1;i<=steps;i++)c.lineTo(bossX+(to-bossX)*i/steps,ground+(i===steps?0:i%2?-7:6));c.stroke()};
+  c.lineJoin='round';c.globalAlpha=.45;c.strokeStyle=ink;c.lineWidth=4;crack(heroX);
+  c.globalAlpha=.85;c.lineWidth=12;crack(x);c.globalAlpha=1;c.strokeStyle=rim;c.lineWidth=6;crack(x);
+  disc(heroX,58,p,true);
+ }else if(t.pattern.kind==='crush'){
+  // The widest mark, with a ring closing in: the longest wind-up of all.
+  disc(heroX,96,p,true);
+  if(p<1){c.save();c.translate(heroX,ground);c.scale(1,.24);c.beginPath();c.arc(0,0,96+(1-p)*80,0,Math.PI*2);c.globalAlpha=.7;c.strokeStyle=ink;c.lineWidth=12;c.stroke();c.globalAlpha=1;c.strokeStyle=rim;c.lineWidth=6;c.stroke();c.restore()}
+ }else disc(heroX,62,p,true);
+ c.restore();
+}
+/** Heat around the feet of a wounded boss: orange in phase II, red in phase III. */
+export function paintPhaseAura(c:CanvasRenderingContext2D,phase:number,x:number,y:number,quality:number,reduced:boolean,clock:number){
+ if(phase<2)return;
+ const color=phase>2?'#ff4a35':'#ff9d45',r=(phase>2?112:96)*(reduced?1:1+Math.sin(clock*(phase>2?7:4))*.05);
+ c.save();c.translate(x,y);c.scale(1,.24);
+ const g=c.createRadialGradient(0,0,r*.25,0,0,r);g.addColorStop(0,color+'ee');g.addColorStop(.6,color+'99');g.addColorStop(1,color+'00');
+ c.fillStyle=g;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fill();c.restore();
+ if(reduced||quality<=.6)return;
+ c.save();c.fillStyle=color;
+ for(let i=0;i<phase*3;i++){const k=(clock*.7+i*.37)%1;c.globalAlpha=(1-k)*.7;c.beginPath();c.arc(x+Math.sin(i*2.4+clock)*70,y-k*110,3.2*(1-k)+1,0,Math.PI*2);c.fill()}
+ c.restore();
+}
