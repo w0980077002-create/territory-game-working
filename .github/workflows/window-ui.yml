@@ -43,6 +43,7 @@ jobs:
           done
           node scripts/qa/arena-mythic-regression.cjs
           node scripts/qa/w066-ui.cjs
+          node scripts/qa/faction-week-ui.cjs
           node scripts/qa/shop2-ui.cjs
           node scripts/qa/ad-places-ui.cjs
           node scripts/qa/treasure-chest-ui.cjs
