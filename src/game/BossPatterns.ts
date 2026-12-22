@@ -1,8 +1,8 @@
 /**
  * BossPatterns — attack scripts and ground telegraphs for boss fights.
  * Rules of the house (same as EnemyTactics): no hidden damage, no random choice, every blow is announced.
- *  - A script only redistributes the boss's ordinary attack: beat shares add up to 1 and a longer wind-up or
- *    series is paid back from the pause after it, so damage per cycle and cycle length stay as they were.
+ *  - A script only redistributes the boss's ordinary attack: beat shares add up to 1 and a longer wind-up
+ *    starts earlier and a series is paid back from the pause after it, so damage per cycle and cycle length stay as they were.
  *  - The next attack depends only on the phase and the number of finished attacks, and the running one is
  *    identified by its name. Both are already saved, so a reload continues the same series and saves need no new field.
  *  - Campaign bosses are NOT here: the server replays those fights with its own build of Battle.ts. Add them
@@ -45,8 +45,10 @@ export function currentPattern(u:Fighter):BossPattern|undefined{
  if(!u.ability)return;
  for(const order of scripts(u.id)??[])for(const p of order)if(p.ability===u.ability)return p;
 }
-/** Pause correction that keeps «pause + wind-up + action» equal to an ordinary attack. */
-export const pauseShift=(p:BossPattern)=>ordinary.windup+ordinary.action-p.windup-p.action;
+/** A longer wind-up starts this much earlier, so its blow lands exactly when an ordinary one would. */
+export const earlyStart=(p:BossPattern|undefined)=>p?Math.max(0,p.windup-ordinary.windup):0;
+/** The pause after a series is shorter by the time the series took beyond an ordinary blow. */
+export const pauseShift=(p:BossPattern)=>ordinary.action-p.action;
 /** Auto-battle answers a series only before its first blow, in the same window as an ordinary attack.
  * Breaking it between blows is left to the player's own sword: otherwise long series make auto-battle easier. */
 export const autoAnswers=(u:Fighter,p:BossPattern|undefined)=>u.actionTime-(p?p.action-ordinary.action:0)>.12;

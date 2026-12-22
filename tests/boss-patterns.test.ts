@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {installHeadless,seedRandom,restoreRandom} from '../scripts/sim/bot';
 installHeadless();
-import {autoAnswers,bossPatterns,currentPattern,landed,nextPattern,ordinary,pauseShift,telegraphOf} from '../src/game/BossPatterns';
+import {autoAnswers,bossPatterns,currentPattern,earlyStart,landed,nextPattern,ordinary,pauseShift,telegraphOf} from '../src/game/BossPatterns';
 import {CombatVfx} from '../src/game/CombatVfx';
 import {Battle} from '../src/game/Battle';
 import {validEncounter} from '../src/game/snapshot';
@@ -34,8 +34,8 @@ const close=(b:Battle)=>{b.stopped=true;b.unbind();restoreRandom()};
 test('every script keeps the ordinary damage and cycle length',()=>{
  for(const order of Object.values(bossPatterns)){assert.equal(order.length,3);for(const p of order.flat()){
   assert.ok(Math.abs(p.beats.reduce((n,b)=>n+b.share,0)-1)<1e-9,p.ability);
-  assert.ok(Math.abs(p.windup+p.action+pauseShift(p)-ordinary.windup-ordinary.action)<1e-9);
-  assert.ok(2.1/1.3+pauseShift(p)>.3,'a pause always remains');
+  assert.ok(Math.abs(p.windup-earlyStart(p)+p.action+pauseShift(p)-ordinary.windup-ordinary.action)<1e-9);
+  assert.ok(2.1/1.3+pauseShift(p)-.45>.3,'a pause always remains');
   assert.ok(p.windup>=ordinary.windup,'the warning is never shorter than before');
   assert.equal(p.beats.at(-1)!.left,0);
  }}
