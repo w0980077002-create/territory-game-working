@@ -1,0 +1,8 @@
+.faction-week{display:grid;gap:8px;min-width:0;padding:10px;border:1px solid #756647;border-radius:8px;background:#18232c;color:#f5ead2;overflow-wrap:anywhere}
+.faction-week header{display:grid;gap:3px}.faction-week h3,.faction-week p{margin:0}.faction-week small{color:#d6cbb5;font-size:12px}
+.faction-score,.faction-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.faction-score>div{display:grid;gap:4px;text-align:center;padding:8px 4px;border-radius:6px;min-width:0}
+.faction-score strong{font-size:clamp(19px,5vw,26px);font-variant-numeric:tabular-nums}
+.faction-viking{background:#263e50;border:1px solid #78a7c2}.faction-rome{background:#502b28;border:1px solid #c89170}
+.faction-choices button{min-width:0;width:100%;white-space:normal}.faction-choices button[aria-pressed=true]{outline:2px solid #e6c581;outline-offset:-2px}
+.saga-modal .modal-body .faction-week h3,.saga-modal .modal-body .faction-week p{margin:0}.saga-modal .modal-body .faction-week p{font-size:13px;line-height:1.35}

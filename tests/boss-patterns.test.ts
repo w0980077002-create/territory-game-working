@@ -182,9 +182,9 @@ test('a fatal blow ends the series: a revived hero is not hit by its remainder',
  assert.equal(u.actionTime,0);assert.equal(b.phase,'fight');close(b);
 });
 
-test('scripts run in the Lair and the Dark Realm only: the server replays campaign fights',()=>{
+test('scripts run in the Lair, the Dark Realm and the campaign, but not in the proof of the server',()=>{
  assert.deepEqual(Object.keys(bossPatterns).sort(),[...miniIds,...bossIds].sort(),'every boss has a script');
- for(const mode of ['campaign','arena','farm']){const b=lair();b.mode=mode;b.boss=true;assert.equal(b.scripted,false,mode);close(b)}
+ for(const mode of ['arena','farm']){const b=lair();b.mode=mode;b.boss=true;assert.equal(b.scripted,false,mode);close(b)}
  for(const id of bossIds){const b=lord(id);assert.equal(b.units[0].id,id);assert.equal(b.scripted,true);close(b)}
 });
 /** The final room of the first floor whose lord is `id`, or of his named floor with ultimates. */
@@ -247,6 +247,22 @@ test('auto-battle, dangerous bosses and a wounded hero are never held',()=>{
  assert.equal(oneHit(()=>useGame.setState({auto:true})),0);
  assert.equal(oneHit(b=>{b.units[0].atk=1e9}),0);
  assert.equal(oneHit(b=>{b.hp=b.maxHp*.4}),0);
- for(const mode of ['campaign','arena','farm'])assert.equal(oneHit(b=>{b.mode=mode}),0,mode);
+ for(const mode of ['arena','farm'])assert.equal(oneHit(b=>{b.mode=mode}),0,mode);
+ assert.equal(oneHit(b=>{b.plainBosses=true}),0,'the proof of the server');
  const saved=duel(lair()),u=saved.units[0];saved.hit(u,1e9);assert.ok(Math.abs(u.hp/u.max-pace.before[0])<1e-9);assert.ok(validEncounter(saved.snapshot()));close(saved);
+});
+
+test('campaign bosses use scripts; the first boss is only marked; the proof of the server stays plain',()=>{
+ const fight=(stage:number,plain=false)=>{const b=duel(lair());b.plainBosses=plain;b.mode='campaign';useGame.getState().mutate(p=>{p.stage=stage;p.wave=5});b.spawn();b.running=true;b.phase='fight';b.intro=0;return b};
+ for(let stage=2;stage<=60;stage++){
+  const b=fight(stage),id=b.units[0].id;assert.equal(b.scripted,Object.hasOwn(bossPatterns,id),`${stage} ${id}`);close(b);
+  const proof=fight(stage,true);assert.equal(proof.scripted,false);close(proof);
+ }
+ const first=fight(1);assert.equal(first.scripted,false);assert.ok(first.chapterBoss());close(first);
+});
+test('in the campaign only a precise answer earns a mark, three of them stagger',()=>{
+ const b=duel(lair());b.mode='campaign';b.units[0].max=b.units[0].hp=1e9;assert.ok(b.scripted);
+ assert.ok(!swing(b,.8).includes('КОНТРУДАР!'));assert.equal(b.perk.stagger??0,0,'an early answer only breaks the attack');assert.equal(b.cooldowns[0],6);
+ for(const marks of [1,2]){assert.ok(swing(b,.2).includes('КОНТРУДАР!'));assert.equal(b.perk.stagger,marks);assert.equal(b.cooldowns[0],6,'the sword is not returned earlier')}
+ assert.ok(swing(b,.2).includes('ОШЕЛОМЛЁН!'));assert.equal(b.perk.stagger,0);assert.equal(b.stun,mastery.stagger);close(b);
 });

@@ -33,11 +33,17 @@ test('replaying the first campaign boss uses actual combat for each class and re
 
 test('the campaign Edge API accepts a typed replay, never a client outcome or a foreign ticket',async()=>{
  const finished:{name:string;args:Record<string,unknown>}[]=[];
+ const titleReads:unknown[]=[];let mode:'open'|'closed'|'full'|'failed'='open';
+ const first1000={founder:true,count:11,limit:1000};
  const rpc=async(name:string,args:Record<string,unknown>)=>{
   if(name==='vvr_campaign_boss_begin')return {status:'started',ticket};
   if(name==='vvr_campaign_boss_check'){
    return args.p_player===hero&&args.p_ticket===ticket
     ?{status:'check',hero:'ranger',seed:17,startedAt:start}:{status:'ineligible'};
+  }
+  if(name==='vvr_founders_state'){
+   titleReads.push(args);if(mode==='failed')throw Error('unavailable');
+   return {visible:false,...(mode==='open'?{first1000}:mode==='full'?{first1000:{founder:false,count:1000,limit:1000}}:{})};
   }
   finished.push({name,args});
   return {status:'verified'};
@@ -59,10 +65,14 @@ test('the campaign Edge API accepts a typed replay, never a client outcome or a 
  assert.equal(parseProofCommands([[0,'sword'],[500,'hammer']])?.length,2);
  assert.deepEqual(await (await post({action:'replay',ticket,commands:[]},otherSession)).json(),{status:'ineligible'});
  assert.deepEqual(await (await post({action:'replay',ticket,commands:[[0,'auto_off']]},session)).json(),{status:'unverified'});
- assert.equal(finished.length,0);
- assert.deepEqual(await (await post({action:'replay',ticket,commands:[]},session)).json(),{status:'verified'});
+ assert.equal(finished.length,0);assert.deepEqual(titleReads,[],'no title read before server verification');
+ assert.deepEqual(await (await post({action:'replay',ticket,commands:[]},session)).json(),{status:'verified',first1000});
+ assert.deepEqual(titleReads,[{p_player:hero}]);
  assert.deepEqual(finished,[{name:'vvr_campaign_boss_finish',
   args:{p_player:hero,p_ticket:ticket,p_victory_ticks:firstBossVictory('ranger',17,[],start)}}]);
+ mode='closed';assert.deepEqual(await (await post({action:'replay',ticket,commands:[]},session)).json(),{status:'verified',first1000:null});
+ mode='full';assert.deepEqual(await (await post({action:'replay',ticket,commands:[]},session)).json(),{status:'verified',first1000:{founder:false,count:1000,limit:1000}});
+ mode='failed';assert.deepEqual(await (await post({action:'replay',ticket,commands:[]},session)).json(),{status:'verified'},'title lookup failure never undoes victory');
 });
 
 test('server campaign checkpoints advance by one wave and reach the first level award with real fight XP',()=>{
