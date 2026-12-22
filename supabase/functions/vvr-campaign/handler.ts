@@ -28,6 +28,17 @@ async function jsonInput(request:Request){
  finally{reader.releaseLock();}
 }
 
+// The existing DB function assigns titles from verified records. This is best-effort: an unavailable
+// counter must never turn a confirmed victory into a failure or change its rewards.
+async function withFirst1000(rpc:Rpc,player:string,result:unknown):Promise<unknown>{
+ if(!record(result)||result.status!=='verified')return result;
+ try{
+  const founders=await rpc('vvr_founders_state',{p_player:player});
+  if(record(founders)&&typeof founders.visible==='boolean')return {...result,first1000:founders.first1000??null};
+ }catch{/* A later login or retry can refresh the title. */}
+ return result;
+}
+
 type Replay=(hero:HeroClass,seed:number,commands:NonNullable<ReturnType<typeof parseProofCommands>>,startedAt:number,checkpoint?:Player)
  =>{ticks:number;player:Player}|null;
 type GiftItem=(operation:string,context:unknown)=>unknown;
@@ -98,20 +109,20 @@ export function makeCampaignHandler(rpc:Rpc,readPlayer:ReadPlayer,verify:Verify,
    }
    if(keys!==3)return reply(400,{error:'invalid_request'});
    if(input.action==='begin'&&isUuid(input.client)&&isHero(input.hero)){
-    return reply(200,await rpc('vvr_campaign_boss_begin',{p_player:player,p_client:input.client,p_hero:input.hero}));
+    return reply(200,await withFirst1000(rpc,player,await rpc('vvr_campaign_boss_begin',{p_player:player,p_client:input.client,p_hero:input.hero})));
    }
    const commands=parseProofCommands(input.commands);
    if(input.action!=='replay'||!isUuid(input.ticket)||!commands)return reply(400,{error:'invalid_request'});
    const args={p_player:player,p_ticket:input.ticket};
    const checked=await rpc('vvr_campaign_boss_check',args);
    if(!record(checked))return reply(503,{error:'campaign_proof_unavailable'});
-   if(checked.status!=='check')return reply(200,checked);
+   if(checked.status!=='check')return reply(200,await withFirst1000(rpc,player,checked));
    const {hero,seed,startedAt}=checked;
    if(!isHero(hero)||typeof seed!=='number'||!Number.isSafeInteger(seed)||typeof startedAt!=='number'||!Number.isSafeInteger(startedAt))
     return reply(503,{error:'campaign_proof_unavailable'});
    const ticks=verify(hero,seed,commands,startedAt);
    if(ticks===null)return reply(200,{status:'unverified'});
-   return reply(200,await rpc('vvr_campaign_boss_finish',{...args,p_victory_ticks:ticks}));
+   return reply(200,await withFirst1000(rpc,player,await rpc('vvr_campaign_boss_finish',{...args,p_victory_ticks:ticks})));
   }catch{return reply(503,{error:'campaign_proof_unavailable'});}
  };
 }

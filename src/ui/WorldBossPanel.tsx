@@ -1,5 +1,6 @@
 import {communityEnabled} from '../community/client';
 import {BrotherhoodAdmin} from './Brotherhood';
+import {FactionWeekCard} from './FactionWeek';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {Player} from '../core/types';
 import {useGame} from '../core/store';
@@ -151,6 +152,7 @@ export function WorldBossPanel({p}:{p:Player}){
    <small>{h.top.map((t,i)=>`${i+1}. ${t.name} ${num(t.damage)}`).join(' · ')}</small>
    {h.myDamage>0&&<small className="mine">Ваш урон · {num(h.myDamage)}</small>}
   </li>)}</ul>:<p className="wb-status">Завершённых битв пока нет.</p>)}
+  {communityEnabled&&(tab==='fight'||tab==='top')&&<FactionWeekCard version={e?.active?1:0}/>}
   {tab==='rewards'&&<BossLetters p={p} letters={data.mail} onClaim={l=>void claim(l)}/>}
   {tab==='admin'&&data.isAdmin&&<BossAdmin state={data} onState={accept}/>}
  </section>;

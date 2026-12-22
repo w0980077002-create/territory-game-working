@@ -20,7 +20,11 @@ begin
  assert (select valued from vvr.rewarded_impressions where id=a), 'a later paid event marks the view paid';
  assert not public.vvr_rewarded_ad_finish(a,'monetag:other',true,null), 'another receipt for the same attempt';
  assert jsonb_array_length(public.vvr_rewarded_ad_receipts(p))=1;
+ -- The daily limit of a place (forge: three) refuses the next start; the two extra views leave the statistics below alone.
+ insert into vvr.rewarded_impressions(player_id,place,completed_on,provider_receipt)
+  select p,'forge',(clock_timestamp() at time zone 'UTC')::date,'qa-limit-'||n from generate_series(1,2) n;
  assert public.vvr_rewarded_ad_start(p,'forge')->>'status'='limit';
+ delete from vvr.rewarded_impressions where provider_receipt like 'qa-limit-%';
  -- SDK report first, then the postback: completes on the postback.
  s:=public.vvr_rewarded_ad_start(p,'pve'); a:=(s->>'attempt')::uuid;
  assert public.vvr_rewarded_ad_done(p,a)='waiting', 'the SDK report alone gives nothing';

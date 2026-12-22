@@ -2,7 +2,7 @@ name: World boss · SQL on PostgreSQL
 on:
   pull_request:
     branches: [codex-build]
-    paths: ['supabase/**', 'tests/pg/worldBoss.test.ts', 'scripts/qa/world-boss-*', 'src/worldBoss/**', 'src/ui/WorldBossPanel.tsx', 'src/ui/worldBoss.css', 'src/ui/MailPanel.tsx', '.github/workflows/world-boss.yml']
+    paths: ['supabase/**', 'tests/pg/worldBoss.test.ts', 'scripts/qa/world-boss-*', 'scripts/qa/founder-faction-*', 'scripts/qa/edge-local.mjs', 'server/campaign/**', 'src/worldBoss/**', 'src/ui/WorldBossPanel.tsx', 'src/ui/worldBoss.css', 'src/ui/MailPanel.tsx', '.github/workflows/world-boss.yml']
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -27,6 +27,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: World boss in the game UI (scratch database, local server, 320–430 px)
         run: bash scripts/qa/world-boss-e2e.sh
+      - name: First victory → Founder title at once, Battle of factions (scratch database, real Edge functions)
+        run: bash scripts/qa/founder-faction-e2e.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -10,7 +10,10 @@ import './adOffer.css';
 
 /** A voluntary rewarded view in one place of the game. Nothing plays until the player taps «Смотреть»; the bonus is shown
  * beforehand and is given only after Monetag's server-confirmed postback. Hidden when ads are off or today's views are used. */
-export function AdOffer({place,label}:{place:AdPlace;label?:string}){
+export function AdOffer({place,label,leave}:{place:AdPlace;label?:string;
+ /** Closes a modal <dialog> around the card before the show: under its top layer the ad could be neither watched nor
+  * closed. The result then comes as a notice, the reward in its own window. */
+ leave?:()=>void}){
  const p=useGame(s=>s.p);
  const [ready,setReady]=useState(false);
  const [left,setLeft]=useState(()=>adsLeft()?.[place]);
@@ -33,8 +36,10 @@ export function AdOffer({place,label}:{place:AdPlace;label?:string}){
  async function watch(){
   if(busy)return;
   setBusy(true);setMessage('Проверяем просмотр…');
+  leave?.();
   const r=await watchRewardedAd(place);
   forgetAdsAvailability();
+  if(leave){if(r.status!=='given')useGame.getState().notice(adOutcomeText(r));return}
   setMessage(adOutcomeText(r));
   setBusy(false);
  }

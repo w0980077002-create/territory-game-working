@@ -8,6 +8,7 @@ import {BrotherAward,BrotherResources,BrotherhoodMilestones,BrotherhoodOath,Brot
 import {Icon} from './Icon';
 import {GiftSolo} from './GiftSolo';
 import {First1000Invite} from './Founders';
+import {arenaInviteUrl,personalInviteUrl,storyInvite,openInviteStory} from '../community/growthShare';
 
 const gameUrl='https://t.me/VikingRomeGame';
 const referralsAvailable=communityEnabled&&!!telegramProfile;
@@ -49,8 +50,9 @@ export function ReferralPanel({mode}:{mode:'invite'|'friends'}){
  const {data,failed}=view??{};
  const brotherhood=data?.brotherhood;
  const busy=referralsAvailable&&view?.query!==query;
- const personalUrl=data?gameUrl+'?startapp='+encodeURIComponent(data.startParam):null;
+ const personalUrl=data?personalInviteUrl(data.startParam):null;
  const shareUrl=referralsAvailable?personalUrl:gameUrl;
+ const storyReady=mode==='invite'&&!!brotherhood&&!!storyInvite(tg(),window.location.href,personalUrl,lang);
 
  function share(){
   if(!personalUrl)return;
@@ -61,6 +63,19 @@ export function ReferralPanel({mode}:{mode:'invite'|'friends'}){
   const webApp=tg();
   if(webApp?.openTelegramLink)webApp.openTelegramLink(url);
   else window.open(url,'_blank','noopener,noreferrer');
+ }
+
+ function shareArena(){
+  if(!personalUrl)return;
+  const url=arenaInviteUrl(personalUrl,lang);
+  const webApp=tg();
+  if(webApp?.openTelegramLink)webApp.openTelegramLink(url);
+  else window.open(url,'_blank','noopener,noreferrer');
+ }
+ function shareStory(){
+  if(!openInviteStory(tg(),window.location.href,personalUrl,lang)){
+   notice(lang==='en'?'Stories unavailable. You can still invite a friend in chat.':'Истории недоступны. Пригласите друга в чат.');
+  }
  }
 
  async function copyLink(){
@@ -109,6 +124,12 @@ export function ReferralPanel({mode}:{mode:'invite'|'friends'}){
   </section>}
   {mode==='invite'&&<First1000Invite/>}
   {mode==='invite'&&brotherhood&&personalUrl&&<button type="button" className="action" onClick={share}>Пригласить друга</button>}
+  {mode==='invite'&&brotherhood&&personalUrl&&<button type="button" className="action secondary" onClick={shareArena}>
+   {lang==='en'?'Invite to the Arena':'Позвать на Арену'}
+  </button>}
+  {storyReady&&<button type="button" className="action secondary" onClick={shareStory}>
+   {lang==='en'?'Share in Telegram Stories':'Поделиться в Stories'}
+  </button>}
   {(mode==='invite'||!referralsAvailable)&&shareUrl&&<button type="button" className="action secondary" onClick={()=>void copyLink()}>
    {personalUrl?'Скопировать личную ссылку':'Скопировать ссылку на игру'}
   </button>}
