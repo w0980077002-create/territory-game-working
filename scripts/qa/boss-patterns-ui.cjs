@@ -21,6 +21,8 @@ async function scenario(browser,width,height,lang,keeper){
  const id='boss-patterns-'+keeper.id,key='lootborn-codex-v1:test:'+id,errors=[];
  await context.route('https://telegram.org/**',route=>route.abort());
  await context.addInitScript(({key,fixture,lang})=>{localStorage.setItem('vvr-lang',lang);if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(fixture))},{key,fixture,lang});
+ // Phones differ in fonts: WIDE_FONT=1.2 lays words out as if every letter were 20 % wider.
+ if(process.env.WIDE_FONT)await context.addInitScript(k=>{const m=CanvasRenderingContext2D.prototype.measureText;CanvasRenderingContext2D.prototype.measureText=function(t){return {width:m.call(this,t).width*k}}},Number(process.env.WIDE_FONT));
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  const boot=()=>page.waitForFunction(()=>window.__lootborn?.battle);
  const state=()=>page.evaluate(()=>window.__lootborn.useGame.getState().p);

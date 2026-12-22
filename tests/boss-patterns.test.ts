@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {installHeadless,seedRandom,restoreRandom} from '../scripts/sim/bot';
 installHeadless();
 import {autoAnswers,bossPatterns,currentPattern,earlyStart,landed,nextPattern,ordinary,pauseShift,telegraphOf} from '../src/game/BossPatterns';
+import {layoutLabels} from '../src/game/CombatLabels';
 import {CombatVfx} from '../src/game/CombatVfx';
 import {Battle} from '../src/game/Battle';
 import {validEncounter} from '../src/game/snapshot';
@@ -159,4 +160,14 @@ test('new accents are bounded and short-lived; new words have English text',()=>
  assert.ok(v.list.length<=24);v.step(2);assert.equal(v.list.length,0);
  loadDictionary({...en,...polish} as Record<string,string>);
  for(const text of [...Object.values(bossPatterns).flat(2).map(p=>p.ability),'КОНТРУДАР!','СЕРИЯ СБИТА!','СЕРИЯ ×10'])assert.doesNotMatch(translate(text),/[А-Яа-я]/,text);
+});
+
+test('a key word shrinks instead of vanishing when the scene is crowded',()=>{
+ const measure=(text:string,size:number)=>text.length*size*.7,label={key:'k',text:'ОШЕЛОМЛЁН!',x:600,y:700,size:28,color:'#fff',alpha:1,priority:2};
+ // Only a 150×40 gap is free.
+ const walls:[number,number,number,number][]=[[0,0,864,600],[0,650,864,940],[0,600,500,650],[670,600,864,650]];
+ assert.equal(layoutLabels([label],walls,measure).length,0);
+ const [placed]=layoutLabels([{...label,keep:true}],walls,measure);
+ assert.ok(placed&&placed.size<28&&placed.size>=18);
+ assert.equal(layoutLabels([{...label,keep:true}],[],measure)[0].size,28,'full size when there is room');
 });
