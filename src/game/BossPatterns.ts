@@ -5,9 +5,10 @@
  *    starts earlier and a series is paid back from the pause after it, so damage per cycle and cycle length stay as they were.
  *  - The next attack depends only on the phase and the number of finished attacks, and the running one is
  *    identified by its name. Both are already saved, so a reload continues the same series and saves need no new field.
- *  - Scripts work in the Lair and in the Dark Realm, where the fight is local.
- *  - Campaign fights are NOT scripted: the server replays those fights with its own build of Battle.ts. Add them
- *    only together with a deploy of the vvr-campaign Edge Function.
+ *  - Scripts run for the player in the Lair, the Dark Realm and the campaign from stage 2. The first campaign boss is
+ *    only marked on the ground: his fight is confirmed by the server from the recorded taps and has no second chance.
+ *  - The server confirms campaign waves by its own fight of a proof hero, not by the player's one. That fight keeps the
+ *    ordinary rhythm (Battle.plainBosses), so scripts need no Edge deploy and cannot change what the server confirms.
  */
 import type {Fighter} from '../core/types';
 import type {Sfx} from './AudioDirector';
@@ -22,7 +23,7 @@ export const ordinary={windup:1.15,action:.28} as const;
  * A break adds one mark, a precise one (in the last `window` real seconds before the blow) two; three marks stagger
  * the boss: he stands open and cannot attack. Mutable only so that the simulation can compare «with» and «without».
  */
-export const mastery={window:.5,marks:3,precise:2,refund:1.5,/** Named blows of a realm lord come about 5 s apart, the sword recharges in 6: breaking one leaves time for the other. */named:3,stagger:2.5};
+export const mastery={window:.5,marks:3,precise:2,refund:1.5,/** Named blows of a realm lord come about 5 s apart, the sword recharges in 6: breaking one leaves time for the other. */named:3,stagger:2.5,/** Campaign: marks for precise answers only, so that ordinary taps do not speed up the road through the stages. */campaign:1};
 /** The action clock value below which Battle.counterSkill no longer breaks a blow. */
 const TOO_LATE=.08;
 export type Answer='none'|'break'|'precise';
@@ -119,7 +120,10 @@ export const bossPatterns:Record<string,readonly (readonly BossPattern[])[]>={
  ],
 };
 const scripts=(id:string)=>Object.hasOwn(bossPatterns,id)?bossPatterns[id]:undefined;
-export function nextPattern(u:Fighter):BossPattern|undefined{
+/** `named`: in some regions an ordinary blow of the boss is also one of his named ones, and then he uses it at every
+ * attack of phases II and III. The script keeps that. */
+export function nextPattern(u:Fighter,named?:readonly string[]):BossPattern|undefined{
+ if(named&&u.bossPhase>1)for(const o of scripts(u.id)??[])for(const p of o)if(named.includes(p.ability))return p;
  const order=scripts(u.id)?.[Math.max(0,Math.min(2,u.bossPhase-1))];
  return order?.[(u.strikes??0)%order.length];
 }
@@ -130,8 +134,10 @@ export function currentPattern(u:Fighter):BossPattern|undefined{
 }
 /** The named blow of a realm lord at a new phase. Battle keeps its own rules for it; this only shows it on the ground. */
 export const ultimatePattern=(u:Fighter):BossPattern=>({kind:'crush',ability:u.ability,windup:u.castTotal||ordinary.windup,action:ordinary.action,beats:single,tone:'#b06bff'});
+/** What to show for the first boss of the campaign: the marks alone, every number stays with Battle. */
+export const chapterPattern=(u:Fighter):BossPattern=>({...(u.bossPhase===3?spider.venom:u.bossPhase===2?spider.cocoon:spider.net),ability:u.ability,windup:u.castTotal||1.25});
 /** A longer wind-up starts this much earlier, so its blow lands exactly when an ordinary one would. */
-export const earlyStart=(p:BossPattern|undefined)=>p?Math.max(0,p.windup-ordinary.windup):0;
+export const earlyStart=(p:BossPattern|undefined,haste=1)=>p?Math.max(0,p.windup-ordinary.windup)*haste:0;
 /** The pause after a series is shorter by the time the series took beyond an ordinary blow. */
 export const pauseShift=(p:BossPattern)=>ordinary.action-p.action;
 /** Auto-battle answers a series only before its first blow, in the same window as an ordinary attack.
