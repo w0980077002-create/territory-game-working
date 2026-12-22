@@ -41,6 +41,7 @@ declare
  selection text:='ok';
  excluded boolean;
  result jsonb;
+ past jsonb;
 begin
  if not exists(select 1 from vvr.players where id=p_player) then
   raise exception 'session_required' using errcode='42501';
@@ -72,7 +73,10 @@ begin
   'qualified',coalesce(bool_or(q.player_id=p_player),false),
   'viking',count(*) filter(where q.faction='viking'),'rome',count(*) filter(where q.faction='rome'),
   'selection',selection) into result from vvr.faction_week_qualified(w) q;
- return result;
+ -- The final score of the previous week, only when somebody scored in it.
+ select jsonb_build_object('viking',count(*) filter(where q.faction='viking'),'rome',count(*) filter(where q.faction='rome'))
+  into past from vvr.faction_week_qualified(w-7) q having count(*)>0;
+ return result||jsonb_build_object('last',past);
 end;
 $$;
 revoke all on function public.vvr_faction_week(uuid,text,text) from public,anon,authenticated,service_role;

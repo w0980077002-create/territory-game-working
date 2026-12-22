@@ -5,3 +5,4 @@
 .faction-score strong{font-size:clamp(19px,5vw,26px);font-variant-numeric:tabular-nums}
 .faction-viking{background:#263e50;border:1px solid #78a7c2}.faction-rome{background:#502b28;border:1px solid #c89170}
 .faction-choices button{min-width:0;width:100%;white-space:normal}.faction-choices button[aria-pressed=true]{outline:2px solid #e6c581;outline-offset:-2px}
+.saga-modal .modal-body .faction-week h3,.saga-modal .modal-body .faction-week p{margin:0}.saga-modal .modal-body .faction-week p{font-size:13px;line-height:1.35}

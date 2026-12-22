@@ -61,6 +61,10 @@ begin
  r:=public.vvr_faction_week(a);
  assert r->>'viking'='1' and r->>'rome'='1' and r->>'qualified'='true',r::text;
  assert public.vvr_faction_week(idle)->>'qualified'='false';
+ -- Last week's score: null until somebody scored in it; an unverified choice adds nothing.
+ assert r ? 'last' and jsonb_typeof(r->'last')='null',r::text;
+ insert into vvr.faction_week_choices(week_start,player_id,faction) values(w-7,prior,'rome'),(w-7,idle,'viking');
+ assert public.vvr_faction_week(a)->'last'='{"viking":0,"rome":1}'::jsonb;
  assert (select count(*) from vvr.faction_week_choices where player_id=a)=1;
  -- A new week has independent membership; boundary is start inclusive, end exclusive.
  insert into vvr.faction_week_choices(week_start,player_id,faction) values(w+7,a,'rome');

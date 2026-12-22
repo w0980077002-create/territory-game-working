@@ -7,7 +7,7 @@ const names={viking:l('Викинги','Vikings'),rome:l('Рим','Rome')};
 
 export function FactionWeekCard({version}:{version:number}){
  const [state,setState]=useState<FactionWeek|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);
- const [choice,setChoice]=useState<Faction|null>(null);
+ const [choice,setChoice]=useState<Faction|null>(null),[retry,setRetry]=useState(0);
  const running=useRef(false),alive=useRef(false),seq=useRef(0);
  useEffect(()=>{
   alive.current=true;
@@ -22,7 +22,7 @@ export function FactionWeekCard({version}:{version:number}){
   void load();
   document.addEventListener('visibilitychange',load);
   return()=>{alive.current=false;controller.abort();document.removeEventListener('visibilitychange',load);};
- },[version]);
+ },[version,retry]);
 
  const join=async()=>{
   if(!state?.enabled||!state.eligible||state.faction||!choice||running.current)return;
@@ -40,9 +40,10 @@ export function FactionWeekCard({version}:{version:number}){
    <div className="faction-viking"><span>{names.viking}</span><strong>{state.viking.toLocaleString(lang)}</strong></div>
    <div className="faction-rome"><span>{names.rome}</span><strong>{state.rome.toLocaleString(lang)}</strong></div>
   </div>
+  {state.last&&<p className="faction-last">{l('Прошлая неделя:','Last week:')} <b>{state.last.viking===state.last.rome?l('ничья','a draw'):state.last.viking>state.last.rome?l('победили Викинги','Vikings won'):l('победил Рим','Rome won')}</b> · <span style={{whiteSpace:'nowrap'}}>{state.last.viking.toLocaleString(lang)} : {state.last.rome.toLocaleString(lang)}</span></p>}
   <p>{l('Один подтверждённый игрок — одно очко за неделю.','One verified player = one point per week.')}</p>
   {state.faction?<p><b>{l('Твоя сторона:','Your side:')} {names[state.faction]}</b><br/>
-   {state.qualified?l('Твой вклад засчитан.','Your point is counted.'):l('Победи первого босса кампании или нанеси удар по мировому боссу, когда сражение завершится.','Defeat the first campaign boss or hit a world boss whose event finishes this week.')}</p>:
+   {state.qualified?l('Твой вклад засчитан.','Your point is counted.'):l('Ударь мирового босса: очко придёт, когда битва с ним закончится. Новичку засчитается и первый босс кампании.','Hit the world boss: your point comes when its battle ends. For a newcomer, the first campaign boss counts too.')}</p>:
    state.eligible?<><p>{l('Выбери сторону до конца недели. Поменять её нельзя.','Choose a side for this week. Your choice is final.')}</p>
     <div className="faction-choices" role="group" aria-label={l('Выбор стороны','Choose your side')}>
      {(['viking','rome'] as const).map(f=><button key={f} type="button" className="action secondary" aria-pressed={choice===f} disabled={busy||error} onClick={()=>setChoice(f)}>{names[f]}</button>)}
@@ -51,7 +52,7 @@ export function FactionWeekCard({version}:{version:number}){
    </>:<p>{l('Тестовые и административные аккаунты не участвуют.','Test and admin accounts do not participate.')}</p>}
   {state.selection==='week_changed'&&<p role="status">{l('Началась новая неделя. Выбери сторону заново.','A new week started. Choose again.')}</p>}
   {state.selection==='locked'&&<p role="status">{l('Сторона уже закреплена на эту неделю.','Your side is already locked for this week.')}</p>}
-  {error&&<p role="alert">{l('Не удалось обновить. Нажми «Обновить» для проверки.','Could not update. Tap Refresh to check.')}</p>}
+  {error&&<p role="alert">{l('Не удалось обновить.','Could not update.')} <button type="button" className="action secondary" onClick={()=>setRetry(n=>n+1)}>{l('Повторить','Try again')}</button></p>}
   <small>{l('Только соревнование: без наград и изменений силы героя.','Competition only: no rewards or power changes.')}</small>
  </section>;
 }

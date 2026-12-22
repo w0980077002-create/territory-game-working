@@ -51,6 +51,11 @@ async function factions(browser,[id,hero,lang,width,height],side,score){
   await page.reload();await page.locator('.hud').waitFor();await rankings(page,lang);await card.waitFor();assert.deepEqual(await numbers(),score);assert.equal(await card.getByRole('button').count(),0,'the choice is final');
   const other=side==='viking'?'rome':'viking';
   assert.equal(sql(`select public.vvr_faction_week(${player(id)},'${other}',to_char(date_trunc('week',now() at time zone 'UTC'),'YYYY-MM-DD'))->>'selection'`),'locked');
+  // The result of last week, once somebody has scored in it.
+  sql(`insert into vvr.faction_week_choices(week_start,player_id,faction) values(date_trunc('week',now() at time zone 'UTC')::date-7,${player(7100003)},'rome') on conflict do nothing;update vvr.campaign_boss_attempts set verified_at=now()-interval '7 days' where player_id=${player(7100003)}`);
+  await refresh();await card.locator('.faction-last').waitFor();assert.match(await card.locator('.faction-last').innerText(),lang==='en'?/Rome won · 0 : 1/:/победил Рим · 0 : 1/);
+  if(lang==='en')assert.doesNotMatch(await card.innerText(),/[А-Яа-яЁё]/);
+  if(out)await card.screenshot({path:`${out}/faction-last-${lang}-${width}.png`});
   assert.deepEqual(errors,[]);console.log(`${side} ${lang} ${width} px: hidden while closed, ${score.join(':')}, final after reload`);
  }finally{await context.close()}
 }
