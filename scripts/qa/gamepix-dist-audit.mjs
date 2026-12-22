@@ -1,0 +1,112 @@
+// VVR #81 GP1: conservative static preflight. Does NOT replace the portal toolkit
+// or runtime/network inspection; only scans an exported, uncompressed build.
+import { readdir, readFile, lstat } from 'node:fs/promises';
+import { join, relative, resolve, extname } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const TEXT_EXTENSIONS = new Set(['.html','.htm','.js','.mjs','.cjs','.css','.json','.map','.svg','.txt','.webmanifest']);
+const MAX_TEXT_BYTES = 64 * 1024 * 1024;
+const BLOCKED = [
+  ['telegram-sdk', /(?:telegram\.org\/js\/telegram-web-app|telegram-web-app\.js)/i],
+  ['ton-connect', /(?:tonconnect|ton-connect|ton\.org\/tonconnect|tonkeeper\.com)/i],
+  ['third-party-ads', /(?:monetag\.com|monetag\.js|libtl\.com|groleegni\.net|pagead2\.googlesyndication\.com|admob\.google\.com)/i],
+  ['telegram-payment', /(?:stars_invoice|stars_offers|stars_transfer|telegram_stars|t\.me\/\$)/i],
+  ['crypto-payment', /(?:usdt_(?:invoice|verify|deposit|withdraw|payment)|ton_(?:invoice|payment|proof)|red_diamonds_withdraw)/i],
+  ['third-party-analytics', /(?:googletagmanager\.com|google-analytics\.com|cdn\.segment\.com|browser\.sentry-cdn\.com)/i],
+];
+const NON_EXECUTABLE = new Set(['application/json','application/ld+json','importmap','speculationrules']);
+
+function scriptTags(html) {
+  const clean = html.replace(/<!--[^]*?-->/g, '');
+  return Array.from(clean.matchAll(/<script\b([^>]*)>[^]*?<\/script\s*>/gi), match => {
+    const attrs = Object.create(null);
+    // Match whole attributes, not data-src or words inside a quoted value.
+    for (const [, name, double, single, bare] of match[1].matchAll(/([^\s=\/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) {
+      const key = name.toLowerCase();
+      if (!(key in attrs)) attrs[key] = double ?? single ?? bare ?? '';
+    }
+    return attrs;
+  });
+}
+
+function canonicalSdk(raw) {
+  if (typeof raw !== 'string' || !raw) throw new Error('An explicitly verified SDK URL is required (--sdk-url).');
+  const url = new URL(raw);
+  if (url.protocol !== 'https:' || url.username || url.password || url.hash) throw new Error('SDK URL must be HTTPS without credentials or fragment.');
+  return url.href;
+}
+
+function isExternal(src) {
+  return /^(?:[a-z][a-z\d+.-]*:|\/\/|\\\\)/i.test(src.trim());
+}
+
+export async function auditGamePixDist(directory, { sdkUrl } = {}) {
+  const expectedSdk = canonicalSdk(sdkUrl);
+  const root = resolve(directory);
+  const errors = [];
+  let textFiles = 0;
+  const issue = (file, code, message) => errors.push({file, code, message});
+  const rootInfo = await lstat(root);
+  if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw new Error('Build path must be a real directory.');
+  try {
+    const index = await lstat(join(root, 'index.html'));
+    if (!index.isFile() || index.isSymbolicLink()) issue('index.html','missing-index','Root entry must be a regular file.');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    issue('index.html','missing-index','No index.html in build root.');
+  }
+
+  async function walk(dir) {
+    for (const entry of (await readdir(dir, {withFileTypes:true})).sort((a,b)=>a.name.localeCompare(b.name))) {
+      const path = join(dir, entry.name);
+      const file = relative(root, path).replaceAll('\\','/');
+      if (entry.isSymbolicLink()) { issue(file,'symlink','Symbolic links cannot be verified as self-contained build files.'); continue; }
+      if (entry.isDirectory()) { await walk(path); continue; }
+      if (!entry.isFile()) { issue(file,'unsupported-file','Unexpected non-regular file.'); continue; }
+      const extension = extname(file).toLowerCase();
+      if (!TEXT_EXTENSIONS.has(extension)) continue;
+      if ((await lstat(path)).size > MAX_TEXT_BYTES) { issue(file,'unscanned-file','Text asset exceeds scan limit; inspect manually.'); continue; }
+      const content = await readFile(path, 'utf8');
+      textFiles++;
+      // Normalize common JavaScript escaped slashes before checking URL markers.
+      const normalized = content.replace(/\\\//g,'/').replace(/\\u002f/gi,'/').replace(/\\x2f/gi,'/');
+      for (const [code, pattern] of BLOCKED) {
+        if (pattern.test(normalized)) issue(file,code,'Suspicious incompatible provider marker; remove it from the portal bundle or resolve explicitly before review.');
+      }
+      if (extension !== '.html' && extension !== '.htm') continue;
+      const scripts = scriptTags(content).filter(s=>!NON_EXECUTABLE.has((s.type??'').trim().toLowerCase()));
+      const matchesSdk = s => {
+        try { return isExternal(s.src??'') && new URL(s.src).href === expectedSdk; } catch { return false; }
+      };
+      if (file === 'index.html') {
+        if (!scripts.length || !matchesSdk(scripts[0])) issue(file,'sdk-order','First executable script must be the explicitly approved GamePix SDK.');
+        if (scripts.filter(matchesSdk).length !== 1) issue(file,'sdk-count','Exactly one approved SDK script is required in root index.html.');
+        if (scripts[0]?.async !== undefined || scripts[0]?.defer !== undefined || scripts[0]?.type?.trim().toLowerCase()==='module') issue(file,'sdk-async','SDK must load before the game; do not mark it async, defer, or module.');
+      }
+      for (const s of scripts) {
+        if (s.src && isExternal(s.src) && !matchesSdk(s)) issue(file,'external-script','Unapproved external script. Keep the portal build self-contained apart from the verified SDK.');
+      }
+    }
+  }
+  await walk(root);
+  return { ok:errors.length===0, textFiles, errors };
+}
+
+async function cli() {
+  const [directory, flag, sdkUrl, ...extra] = process.argv.slice(2);
+  if (!directory || flag !== '--sdk-url' || !sdkUrl || extra.length) {
+    console.error('Usage: node scripts/qa/gamepix-dist-audit.mjs <unpacked-build-dir> --sdk-url <verified-https-sdk-url>');
+    process.exitCode = 2;
+    return;
+  }
+  try {
+    const result = await auditGamePixDist(directory,{sdkUrl});
+    console.log(JSON.stringify(result,null,2));
+    if (!result.ok) process.exitCode=1;
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode=2;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await cli();
