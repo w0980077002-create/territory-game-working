@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {installHeadless,seedRandom,restoreRandom} from '../scripts/sim/bot';
 installHeadless();
-import {bossPatterns,currentPattern,landed,nextPattern,ordinary,pauseShift,telegraphOf} from '../src/game/BossPatterns';
+import {autoAnswers,bossPatterns,currentPattern,landed,nextPattern,ordinary,pauseShift,telegraphOf} from '../src/game/BossPatterns';
 import {CombatVfx} from '../src/game/CombatVfx';
 import {Battle} from '../src/game/Battle';
 import {validEncounter} from '../src/game/snapshot';
@@ -87,9 +87,17 @@ test('the sword breaks the rest of a series and names a precise answer',()=>{
  const words=(setup:(b:Battle)=>void)=>{const b=duel(lair());setup(b);b.fx=[];b.counterSkill(0);const u=b.units[0],out={word:b.fx.find(f=>f.text)?.text,exposed:u.exposed,cd:u.cd,action:u.actionTime,windup:u.windup};close(b);return out};
  const start=(p:typeof flurry,windup:number,action=0)=>(b:Battle)=>Object.assign(b.units[0],{ability:p.ability,windup,castTotal:p.windup,actionTime:action});
  const early=words(start(crush,.8)),precise=words(start(crush,.2)),series=words(start(flurry,0,.5));
- assert.deepEqual([early.word,precise.word,series.word],['СОРВАНО!','ТОЧНЫЙ КОНТРУДАР!','СЕРИЯ СБИТА!']);
+ assert.deepEqual([early.word,precise.word,series.word],['СОРВАНО!','КОНТРУДАР!','СЕРИЯ СБИТА!']);
  for(const r of [early,precise,series])assert.deepEqual([r.exposed,r.cd,r.action,r.windup],[early.exposed,2.5,0,0],'the reward is the same');
  assert.equal(words(start(crush,1.4)).word,undefined,'too early: nothing happens');
+});
+
+test('auto-battle gets no extra time to break a series; the player does',()=>{
+ const u={actionTime:flurry.action} as never as Parameters<typeof autoAnswers>[0];
+ assert.equal(autoAnswers(u,flurry),true);
+ assert.equal(autoAnswers({...u,actionTime:.7},flurry),false,'just before the first blow, as with an ordinary attack');
+ assert.equal(autoAnswers({...u,actionTime:.5},flurry),false,'between blows');
+ assert.equal(autoAnswers({...u,actionTime:.2},undefined),true);assert.equal(autoAnswers({...u,actionTime:.1},undefined),false);
 });
 
 test('one leap of the dog covers the whole series',()=>{
@@ -122,5 +130,5 @@ test('new accents are bounded and short-lived; new words have English text',()=>
  const v=new CombatVfx();for(let i=0;i<60;i++){v.phase(1,1,2);v.parry(1,1,true);v.evade(1,1)}
  assert.ok(v.list.length<=24);v.step(2);assert.equal(v.list.length,0);
  loadDictionary({...en,...polish} as Record<string,string>);
- for(const text of [...all.map(p=>p.ability),'ТОЧНЫЙ КОНТРУДАР!','СЕРИЯ СБИТА!','СЕРИЯ ×10'])assert.doesNotMatch(translate(text),/[А-Яа-я]/,text);
+ for(const text of [...all.map(p=>p.ability),'КОНТРУДАР!','СЕРИЯ СБИТА!','СЕРИЯ ×10'])assert.doesNotMatch(translate(text),/[А-Яа-я]/,text);
 });

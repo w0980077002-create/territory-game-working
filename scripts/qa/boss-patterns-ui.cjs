@@ -55,8 +55,8 @@ async function scenario(browser,width,height,lang){
   // A precise answer, by the same skill call as the sword button.
   const word=await page.evaluate(()=>{const b=window.__lootborn.battle,u=b.units[0];u.max=u.hp=1e9;Object.assign(u,{bossPhase:1,windup:.2,castTotal:1.15,actionTime:0,ability:'Удар булавой'});
    b.fx=[];b.cooldowns=[0,0,0];b.skill(0);b.projectiles.forEach(p=>{p.launchDelay=0;p.t=p.duration});if(u.windup>0)b.stepProjectiles(.01);b.vfx.step(.12);b.draw();return {fx:b.fx.map(f=>f.text).filter(Boolean),drawn:b.lastLabels.map(l=>l.text)}});
-  assert.ok(word.fx.includes('ТОЧНЫЙ КОНТРУДАР!'),String(word.fx));
-  assert.ok(word.drawn.includes(ru?'ТОЧНЫЙ КОНТРУДАР!':'PERFECT COUNTER!'),String(word.drawn));await shot('counter');
+  assert.ok(word.fx.includes('КОНТРУДАР!'),String(word.fx));
+  assert.ok(word.drawn.includes(ru?'КОНТРУДАР!':'COUNTER!'),String(word.drawn));await shot('counter');
   // Reload between two blows of the series: the rest lands once.
   const before=await page.evaluate(()=>{const b=window.__lootborn.battle,u=b.units[0];Object.assign(u,{bossPhase:1,strikes:2,windup:0,actionTime:.5,ability:'Дробь булавой',exposed:0});b.projectiles=[];b.checkpoint();return {id:b.id,action:u.actionTime}});
   // Leaving the page saves once more; the stored series must be the same one.

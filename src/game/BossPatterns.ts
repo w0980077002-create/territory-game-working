@@ -47,6 +47,9 @@ export function currentPattern(u:Fighter):BossPattern|undefined{
 }
 /** Pause correction that keeps «pause + wind-up + action» equal to an ordinary attack. */
 export const pauseShift=(p:BossPattern)=>ordinary.windup+ordinary.action-p.windup-p.action;
+/** Auto-battle answers a series only before its first blow, in the same window as an ordinary attack.
+ * Breaking it between blows is left to the player's own sword: otherwise long series make auto-battle easier. */
+export const autoAnswers=(u:Fighter,p:BossPattern|undefined)=>u.actionTime-(p?p.action-ordinary.action:0)>.12;
 /** Blows that land while the action clock runs from `before` down to `after`: independent of the frame rate. */
 export const landed=(p:BossPattern,before:number,after:number)=>p.beats.filter(b=>b.left<before&&b.left>=after);
 

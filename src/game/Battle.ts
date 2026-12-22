@@ -35,7 +35,7 @@ import {RealmWorld,realmSceneIdentity,realmEffectsQuality,type RealmView} from '
 import {WorldDirector} from './WorldDirector';
 import {CompanionBrain,type TeamHost} from './CompanionBrain';
 import {think,interrupted,onWindup,strikeMultiplier,absorb,breakCovers,died,type TacticEvent} from './EnemyTactics';
-import {bossMotion,bossPatterns,currentPattern,landed,nextPattern,paintPhaseAura,paintTelegraph,pauseShift,PRECISE_WINDOW,telegraphOf} from './BossPatterns';
+import {autoAnswers,bossMotion,bossPatterns,currentPattern,landed,nextPattern,paintPhaseAura,paintTelegraph,pauseShift,PRECISE_WINDOW,telegraphOf} from './BossPatterns';
 import {audio} from './AudioDirector';
 import {tr} from '../i18n';
 import type {WorldEventSnapshot,TeamSnapshot} from '../core/types';
@@ -372,7 +372,7 @@ export class Battle implements TeamHost {
  get bossRules(){return this.boss&&this.mode!=='arena'}
  autoSkills(dt:number){
   this.autoDecision=Math.max(0,this.autoDecision-dt);if(this.autoDecision>0)return;
-  const danger=this.units.some(u=>u.hp>0&&(u.windup>0&&u.windup<=.65||u.actionTime>.12)),soon=this.units.some(u=>u.hp>0&&(u.windup>0||u.cd<1)),exposed=this.units.some(u=>u.hp>0&&((u.exposed??0)>0||u.guard>0));
+  const danger=this.units.some(u=>u.hp>0&&(u.windup>0&&u.windup<=.65||autoAnswers(u,this.scripted?currentPattern(u):undefined))),soon=this.units.some(u=>u.hp>0&&(u.windup>0||u.cd<1)),exposed=this.units.some(u=>u.hp>0&&((u.exposed??0)>0||u.guard>0));
   let index=-1;if(danger&&this.cooldowns[0]<=0)index=0;else if((this.hazard.remaining>0||exposed)&&this.cooldowns[2]<=0)index=2;else if(this.buff<=0&&this.cooldowns[1]<=0)index=1;else if(!soon&&this.cooldowns[2]<=0&&this.combatTime>.7)index=2;else if(!this.bossRules&&!soon&&this.cooldowns[0]<=0&&this.combatTime>1)index=0;
   if(index>=0){this.skill(index,true);this.autoDecision=.65}
  }
@@ -437,7 +437,7 @@ export class Battle implements TeamHost {
   const script=this.scripted?currentPattern(u):undefined;if(!script)return 'СОРВАНО!';
   const v=this.visual(u),precise=u.windup>0&&u.windup<=PRECISE_WINDOW;
   this.vfx.parry(v.x-v.height*.2,v.bodyY,precise);
-  return precise?'ТОЧНЫЙ КОНТРУДАР!':u.windup<=0&&script.beats.length>1?'СЕРИЯ СБИТА!':'СОРВАНО!';
+  return precise?'КОНТРУДАР!':u.windup<=0&&script.beats.length>1?'СЕРИЯ СБИТА!':'СОРВАНО!';
  }
  private countStreak(){
   if(!this.scripted||++this.streak%10)return;
