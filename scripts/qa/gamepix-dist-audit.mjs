@@ -27,14 +27,14 @@ function decodeAttribute(value) {
 
 function scriptTags(html) {
   const clean = html.replace(/<!--[^]*?-->/g, '');
-  return Array.from(clean.matchAll(/<script\b([^>]*)>[^]*?<\/script\s*>/gi), match => {
+  return Array.from(clean.matchAll(/<script\b([^>]*)>([^]*?)<\/script\s*>/gi), match => {
     const attrs = Object.create(null);
     // Match whole attributes, not data-src or words inside a quoted value.
     for (const [, name, double, single, bare] of match[1].matchAll(/([^\s=\/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) {
       const key = name.toLowerCase();
       if (!(key in attrs)) attrs[key] = decodeAttribute(double ?? single ?? bare ?? '');
     }
-    return attrs;
+    return {...attrs, inline:match[2]};
   });
 }
 
@@ -51,6 +51,11 @@ function scriptUrl(src, file) {
 
 function isLocalScript(src,url) {
   return url.origin==='https://bundle.invalid'&&!/^[a-z][a-z\d+.-]*:|^[\/\\]{2}/i.test(src.trim());
+}
+
+function isManualConfig(script) {
+  // SDK v3 permits this exact, non-persistence configuration before the SDK.
+  return !script.src && !script.type && /^\s*window\.GamePixConfig\s*=\s*\{\s*(?:lifecycle|["']lifecycle["'])\s*:\s*(['"])manual\1\s*,?\s*\}\s*;?\s*$/.test(script.inline);
 }
 
 export async function auditGamePixDist(directory, { sdkUrl } = {}) {
@@ -97,9 +102,11 @@ export async function auditGamePixDist(directory, { sdkUrl } = {}) {
         try { return !!s.src && scriptUrl(s.src,file).href === expectedSdk; } catch { return false; }
       };
       if (file === 'index.html') {
-        if (!scripts.length || !matchesSdk(scripts[0])) issue(file,'sdk-order','First executable script must be the explicitly approved GamePix SDK.');
+        const sdkPosition=scripts[0]&&isManualConfig(scripts[0])?1:0;
+        const sdkScript=scripts[sdkPosition];
+        if (!sdkScript || !matchesSdk(sdkScript)) issue(file,'sdk-order','SDK must precede app scripts; only the exact manual lifecycle config may precede it.');
         if (scripts.filter(matchesSdk).length !== 1) issue(file,'sdk-count','Exactly one approved SDK script is required in root index.html.');
-        if (scripts[0]?.async !== undefined || scripts[0]?.defer !== undefined || scripts[0]?.type?.trim().toLowerCase()==='module') issue(file,'sdk-async','SDK must load before the game; do not mark it async, defer, or module.');
+        if (sdkScript && (sdkScript.async !== undefined || sdkScript.defer !== undefined || sdkScript.nomodule!==undefined || !['','text/javascript','application/javascript'].includes((sdkScript.type??'').trim().toLowerCase()))) issue(file,'sdk-async','SDK must load synchronously as a classic script.');
         if (!scripts.some(s=>s.src && !matchesSdk(s) && (()=>{try{return isLocalScript(s.src,scriptUrl(s.src,file))}catch{return false}})())) issue(file,'missing-app','No local application script in root entry.');
       }
       for (const s of scripts) {
