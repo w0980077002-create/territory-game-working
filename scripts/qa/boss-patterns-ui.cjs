@@ -1,4 +1,4 @@
-/* A1: the scripted Lair boss on phones. Real entry by touch, then the fight is stepped to every announced attack.
+/* A1: the scripted Lair keepers on phones. Real entry by touch, then the fight is stepped to every announced attack.
  * Checks ground telegraphs on the canvas, feedback words, phases, reload in the middle of a series, victory once.
  * Generate fixtures first: node --import tsx scripts/qa/fixtures.ts
  */
@@ -8,12 +8,17 @@ const fs=require('node:fs');
 const base=process.env.BASE_URL||'http://127.0.0.1:5173/',output=process.env.OUT||'.tmp/window-qa/boss-patterns';
 const fixture={...JSON.parse(fs.readFileSync('.tmp/qa/fixtures.json','utf8')).find(p=>p.stage===13),stage:3,wave:1,chaosite:45,
  sound:false,preferences:{auto:false,speed:1,continueOnVictory:false,stopOnDeath:true}};
-const attacks=[['smash','Удар булавой',1,0],['flurry','Дробь булавой',1,2],['wave','Двойной раскол',2,0],['crush','Сокрушительный замах',3,0]];
+// [mark, name, phase, finished attacks]; `series` is an attack of several blows used for the reload check.
+const keepers=[
+ {id:'capybara_bruiser',ru:/^Капибара-Громила/,en:/capybara/i,series:['Дробь булавой',2],attacks:[['smash','Удар булавой',1,0],['flurry','Дробь булавой',1,2],['wave','Двойной раскол',2,0],['crush','Сокрушительный замах',3,0]]},
+ {id:'senior_driller',ru:/^Старший бурильщик/i,en:/drill/i,series:['Дробящий бур',2],attacks:[['drill','Буровой прорыв',1,0],['grind','Дробящий бур',1,2],['overheat','Перегрев бура',2,0]]},
+ {id:'moss_eater',ru:/^Мохоед|^Пожиратель мха/i,en:/moss/i,series:['Жадные корни',2],attacks:[['drain','Поглощение мха',1,0],['greedy','Жадные корни',1,2],['spikes','Шипы корней',2,0],['lash','Хлёст корней',2,1],['wrath','Гнев чащи',3,1]]},
+];
 fs.mkdirSync(output,{recursive:true});
 
-async function scenario(browser,width,height,lang){
+async function scenario(browser,width,height,lang,keeper){
  const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:process.env.SHOTS?2:1});
- const id='boss-patterns',key='lootborn-codex-v1:test:'+id,errors=[];
+ const id='boss-patterns-'+keeper.id,key='lootborn-codex-v1:test:'+id,errors=[];
  await context.route('https://telegram.org/**',route=>route.abort());
  await context.addInitScript(({key,fixture,lang})=>{localStorage.setItem('vvr-lang',lang);if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(fixture))},{key,fixture,lang});
  // Phones differ in fonts: WIDE_FONT=1.2 lays words out as if every letter were 20 % wider.
@@ -22,19 +27,20 @@ async function scenario(browser,width,height,lang){
  const boot=()=>page.waitForFunction(()=>window.__lootborn?.battle);
  const state=()=>page.evaluate(()=>window.__lootborn.useGame.getState().p);
  const tap=async name=>{await page.getByRole('button',{name,exact:typeof name==='string'}).first().tap();await page.waitForTimeout(350)};
- const shot=async name=>{if(process.env.SHOTS)await page.screenshot({path:`${output}/${lang}-${width}-${name}.png`})};
+ const shot=async name=>{if(process.env.SHOTS)await page.screenshot({path:`${output}/${keeper.id}-${lang}-${width}-${name}.png`})};
  const ru=lang==='ru';
  try{
   await page.goto(base+'?testProfile='+id);await boot();
   await tap(ru?'Приключения':'Adventures');await tap(ru?/^Логово мини-босса/:/lair/i);
-  await tap(ru?/^Капибара-Громила/:/capybara/i);await tap(ru?'Выбрать бой':/choose (the )?(fight|battle)|select (the )?(fight|battle)/i);
+  await tap(keeper[lang]);await tap(ru?'Выбрать бой':/choose (the )?(fight|battle)|select (the )?(fight|battle)/i);
   await page.locator('button.central').tap();
   await page.waitForFunction(()=>window.__lootborn.battle.running&&window.__lootborn.battle.mode==='dungeon');
   assert.equal((await state()).chaosite,40,'one entry fee');
+  assert.equal((await state()).encounter.units[0].id,keeper.id);
   // Freeze the frame loop: every state below is stepped and painted explicitly.
   const freeze=()=>page.evaluate(()=>{const b=window.__lootborn.battle;cancelAnimationFrame(b.raf);b.frame=()=>{};for(let i=0;i<4000&&b.phase!=='fight';i++)b.update(.05);b.intro=0;b.hp=b.maxHp;b.brain.guard=99});
   await freeze();
-  for(const [kind,ability,phase,strikes] of attacks){
+  for(const [kind,ability,phase,strikes] of keeper.attacks){
    const r=await page.evaluate(({phase,strikes})=>{
     const b=window.__lootborn.battle,u=b.units[0];
     Object.assign(u,{bossPhase:phase,hp:u.max*[1,.6,.3][phase-1],strikes,windup:0,actionTime:0,cd:.01,ability:'',exposed:0});
@@ -55,16 +61,16 @@ async function scenario(browser,width,height,lang){
    await shot(kind);
   }
   // A precise answer, by the same skill call as the sword button.
-  const word=await page.evaluate(()=>{const b=window.__lootborn.battle,u=b.units[0];u.max=u.hp=1e9;Object.assign(u,{bossPhase:1,windup:.2,castTotal:1.15,actionTime:0,ability:'Удар булавой'});
-   b.fx=[];b.cooldowns=[0,0,0];b.skill(0);b.projectiles.forEach(p=>{p.launchDelay=0;p.t=p.duration});if(u.windup>0)b.stepProjectiles(.01);b.vfx.step(.12);b.draw();return {fx:b.fx.map(f=>f.text).filter(Boolean),drawn:b.lastLabels.map(l=>l.text)}});
+  const word=await page.evaluate(ability=>{const b=window.__lootborn.battle,u=b.units[0];u.max=u.hp=1e9;Object.assign(u,{bossPhase:1,windup:.2,castTotal:1.15,actionTime:0,ability});
+   b.fx=[];b.cooldowns=[0,0,0];b.skill(0);b.projectiles.forEach(p=>{p.launchDelay=0;p.t=p.duration});if(u.windup>0)b.stepProjectiles(.01);b.vfx.step(.12);b.draw();return {fx:b.fx.map(f=>f.text).filter(Boolean),drawn:b.lastLabels.map(l=>l.text)}},keeper.attacks[0][1]);
   assert.ok(word.fx.includes('КОНТРУДАР!'),String(word.fx));
   assert.ok(word.drawn.includes(ru?'КОНТРУДАР!':'COUNTER!'),String(word.drawn));await shot('counter');
   // Reload between two blows of the series: the rest lands once.
-  const before=await page.evaluate(()=>{const b=window.__lootborn.battle,u=b.units[0];Object.assign(u,{bossPhase:1,strikes:2,windup:0,actionTime:.5,ability:'Дробь булавой',exposed:0});b.projectiles=[];b.checkpoint();return {id:b.id,action:u.actionTime}});
+  const before=await page.evaluate(([ability,strikes])=>{const b=window.__lootborn.battle,u=b.units[0];Object.assign(u,{bossPhase:1,strikes,windup:0,actionTime:.5,ability,exposed:0});b.projectiles=[];b.checkpoint();return {id:b.id,action:u.actionTime}},keeper.series);
   // Leaving the page saves once more; the stored series must be the same one.
   await page.reload();await boot();
   const after=await page.evaluate(()=>{const b=window.__lootborn.battle,u=b.units[0];return {id:b.id,action:u.actionTime,ability:u.ability,running:b.running}});
-  assert.equal(after.id,before.id);assert.equal(after.ability,'Дробь булавой');assert.ok(after.action>0&&after.action<=before.action);
+  assert.equal(after.id,before.id);assert.equal(after.ability,keeper.series[0]);assert.ok(after.action>0&&after.action<=before.action);
   if(!after.running)await page.locator('button.central').tap();
   await freeze();
   // Victory by ordinary updates: one reward, the paid attempt is closed.
@@ -75,10 +81,10 @@ async function scenario(browser,width,height,lang){
   const again=await state();assert.equal(again.gold,won.gold);assert.equal(again.lastBattleReward,won.lastBattleReward);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal scroll');
   assert.deepEqual(errors,[]);
-  console.log(`${lang} ${width} px: 4 attacks marked, precise counter, reload inside a series, one reward`);
+  console.log(`${keeper.id} ${lang} ${width} px: ${keeper.attacks.length} attacks marked, precise counter, reload inside a series, one reward`);
  }finally{await context.close()}
 }
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
- try{for(const lang of ['ru','en'])await Promise.all([[320,568],[360,780],[390,844],[430,932]].map(([w,h])=>scenario(browser,w,h,lang)))}finally{await browser.close()}
+ try{for(const keeper of keepers.filter(k=>!process.env.KEEPER||k.id===process.env.KEEPER))for(const lang of ['ru','en'])await Promise.all([[320,568],[360,780],[390,844],[430,932]].map(([w,h])=>scenario(browser,w,h,lang,keeper)))}finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});

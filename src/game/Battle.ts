@@ -422,10 +422,13 @@ export class Battle implements TeamHost {
    // One leap of the dog covers the whole series, exactly as it covered the single blow.
    if(first)this.seriesCover=this.brain.absorb(this);
    u.attack=Math.max(u.attack,.5);this.shake=Math.max(this.shake,3);
-   this.takeDamage(u.atk,rate*beat.share*this.seriesCover);
+   this.takeDamage(u.atk,rate*beat.share*this.seriesCover,u.id==='senior_driller'&&u.bossPhase>1);
    if(this.hp<=0){u.actionTime=0;return true}
+   // Side effects of the ordinary blow come with the first one, at the moment they always did.
+   if(first&&u.bossPhase>1){if(u.id==='senior_driller')this.shield=Math.max(0,this.shield-u.atk);if(u.id==='moss_eater')this.slow=3}
+   if(u.id==='moss_eater'&&u.bossPhase===1){u.hp=Math.min(u.max,u.hp+u.max*.06*beat.share);this.effect(this.visual(u).barX,this.visual(u).barY-20,`+${Math.round(6*beat.share)}%`,'#9affb1',23)}
   }
-  if(u.actionTime<=0){u.strikes=(u.strikes??0)+1;if(u.bossPhase>1)this.shoot('enemy','shock',this.units.indexOf(u),u.atk*.5)}
+  if(u.actionTime<=0){u.strikes=(u.strikes??0)+1;if(u.id==='capybara_bruiser'&&u.bossPhase>1)this.shoot('enemy','shock',this.units.indexOf(u),u.atk*.5)}
   return true;
  }
  private phaseFeedback(u:Unit){

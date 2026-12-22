@@ -48,7 +48,7 @@ test('attack order depends on the phase and finished attacks only',()=>{
  assert.deepEqual(kinds(1),['smash','smash','flurry','smash','smash']);
  assert.deepEqual(kinds(2),['wave','flurry','wave','crush','wave']);
  assert.deepEqual(kinds(3),['crush','flurry','wave','crush','flurry']);
- assert.equal(nextPattern({...u,id:'moss_eater'}),undefined);
+ assert.equal(nextPattern({...u,id:'minotaur_echo'}),undefined);
  assert.equal(currentPattern({...u,ability:'Неизвестный удар'}),undefined);
 });
 
@@ -56,17 +56,22 @@ test('each blow of a series lands once at any step',()=>{
  for(const dt of [.004,.016,.05,.1,2]){let left=flurry.action,n=0;while(left>0){const next=Math.max(0,left-dt);n+=landed(flurry,left,next).length;left=next}assert.equal(n,3,String(dt))}
 });
 
-test('incoming damage over a long fight matches the ordinary boss at 30, 60 and 120 fps and speed ×2',()=>{
+for(const id of Object.keys(bossPatterns))test(`${id}: long-fight damage and side effects match the ordinary boss at 30, 60 and 120 fps and speed ×2`,()=>{
  const total=(phase:number,dt:number)=>{
-  seedRandom(5);const b=duel(lair()),u=b.units[0];u.hp=u.max=1e9;u.hp=phase===1?1e9:phase===2?.6e9:.3e9;u.bossPhase=phase;
-  let sum=0;b.takeDamage=((attack:number,mult=1)=>{sum+=attack*mult}) as typeof b.takeDamage;
-  for(let t=0;t<240;t+=dt)b.update(dt);
-  close(b);return sum/u.atk;
+  seedRandom(5);const b=duel(lair(id)),u=b.units[0];u.hp=u.max=1e9;u.hp=phase===1?1e9:phase===2?.6e9:.3e9;u.bossPhase=phase;
+  let sum=0,pierced=0,healed=0,burnt=0,slowed=0;
+  b.takeDamage=((attack:number,mult=1,piercing=false)=>{sum+=attack*mult;if(piercing)pierced+=attack*mult}) as typeof b.takeDamage;
+  const hp=phase===1?.9e9:u.hp;
+  for(let t=0;t<240;t+=dt){u.hp=hp;b.shield=1e9;b.slow=0;b.update(dt);healed+=Math.max(0,u.hp-hp)/u.max;burnt+=(1e9-b.shield)/u.atk;if(b.slow>2.5)slowed++}
+  close(b);return {damage:sum/u.atk,pierced:pierced/u.atk,healed,burnt,slowed};
  };
  for(const phase of [1,2,3])for(const dt of [1/120,1/60,1/30,.1]){
-  const scripted=total(phase,dt);delete bossPatterns[boss];
-  let legacy;try{legacy=total(phase,dt)}finally{bossPatterns[boss]=scripts}
-  assert.ok(Math.abs(scripted/legacy-1)<.05,`phase ${phase}, dt ${dt}: ${scripted} vs ${legacy}`);
+  const own=bossPatterns[id],scripted=total(phase,dt);delete bossPatterns[id];
+  let legacy;try{legacy=total(phase,dt)}finally{bossPatterns[id]=own}
+  for(const k of ['damage','pierced','healed','burnt','slowed'] as const){
+   const a=scripted[k],e=legacy[k];
+   assert.ok(e===0?a===0:Math.abs(a/e-1)<.05,`${k}, phase ${phase}, dt ${dt}: ${a} vs ${e}`);
+  }
  }
 });
 
@@ -91,6 +96,14 @@ test('the sword breaks the rest of a series and names a precise answer',()=>{
  assert.deepEqual([early.word,precise.word,series.word],['СОРВАНО!','КОНТРУДАР!','СЕРИЯ СБИТА!']);
  for(const r of [early,precise,series])assert.deepEqual([r.exposed,r.cd,r.action,r.windup],[early.exposed,2.5,0,0],'the reward is the same');
  assert.equal(words(start(crush,1.4)).word,undefined,'too early: nothing happens');
+});
+
+test('the Moss Eater heals by each landed blow: a broken series heals less',()=>{
+ const run=(cut:boolean)=>{const b=duel(lair('moss_eater')),u=b.units[0],greedy=bossPatterns.moss_eater[0][2];
+  u.hp=u.max*.9;Object.assign(u,{ability:greedy.ability,windup:0,actionTime:greedy.action});b.takeDamage=()=>{};
+  for(let i=0;i<40;i++){if(cut&&i===16)b.counterSkill(0);b.update(.02)}
+  const healed=Math.round((u.hp/u.max-.9)*100);close(b);return healed};
+ assert.equal(run(false),6);assert.equal(run(true),4);
 });
 
 test('auto-battle gets no extra time to break a series; the player does',()=>{
@@ -139,14 +152,14 @@ test('a fatal blow ends the series: a revived hero is not hit by its remainder',
 test('scripts are limited to the Lair, which the server does not replay',()=>{
  for(const mode of ['campaign','farm','arena','darkness']){const b=lair();b.mode=mode;assert.equal(b.scripted,false,mode);close(b)}
  for(const id of Object.keys(bossPatterns)){assert.ok(miniIds.includes(id));assert.ok(!bossIds.includes(id))}
- const other=lair('moss_eater');assert.equal(other.scripted,false);close(other);
+ assert.deepEqual(Object.keys(bossPatterns).sort(),[...miniIds].sort(),'every keeper has a script');
 });
 
 test('new accents are bounded and short-lived; new words have English text',()=>{
  const v=new CombatVfx();for(let i=0;i<60;i++){v.phase(1,1,2);v.parry(1,1,true);v.evade(1,1)}
  assert.ok(v.list.length<=24);v.step(2);assert.equal(v.list.length,0);
  loadDictionary({...en,...polish} as Record<string,string>);
- for(const text of [...all.map(p=>p.ability),'КОНТРУДАР!','СЕРИЯ СБИТА!','СЕРИЯ ×10'])assert.doesNotMatch(translate(text),/[А-Яа-я]/,text);
+ for(const text of [...Object.values(bossPatterns).flat(2).map(p=>p.ability),'КОНТРУДАР!','СЕРИЯ СБИТА!','СЕРИЯ ×10'])assert.doesNotMatch(translate(text),/[А-Яа-я]/,text);
 });
 
 test('a key word shrinks instead of vanishing when the scene is crowded',()=>{

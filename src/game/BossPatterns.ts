@@ -10,10 +10,10 @@
  */
 import type {Fighter} from '../core/types';
 import type {Sfx} from './AudioDirector';
-export type PatternKind='smash'|'flurry'|'wave'|'crush';
+export type PatternKind='smash'|'flurry'|'wave'|'crush'|'drill'|'roots'|'drain';
 /** `left` — seconds of the action still to run when the blow lands; `share` — part of the ordinary damage. */
 export interface Beat {left:number;share:number}
-export interface BossPattern {kind:PatternKind;ability:string;windup:number;action:number;beats:readonly Beat[];cue?:Sfx}
+export interface BossPattern {kind:PatternKind;ability:string;windup:number;action:number;beats:readonly Beat[];cue?:Sfx;tone?:string;/** Phase I of the Moss Eater: the blow heals him, so a stream towards him is shown. */drains?:boolean}
 /** Timing of an ordinary boss attack in Battle.enemyStep. */
 export const ordinary={windup:1.15,action:.28} as const;
 /** Sword answers pressed this late are named as precise. Feedback only: the reward is the same as for any interrupt. */
@@ -27,12 +27,34 @@ const capybara={
  wave:{kind:'wave',ability:'Двойной раскол',windup:1.15,action:.28,beats:single,cue:'whoosh'},
  crush:{kind:'crush',ability:'Сокрушительный замах',windup:1.6,action:.28,beats:single,cue:'growl'},
 } as const satisfies Record<string,BossPattern>;
+const driller={
+ drill:{kind:'drill',ability:'Буровой прорыв',windup:1.15,action:.28,beats:single},
+ grind:{kind:'flurry',ability:'Дробящий бур',windup:1.15,action:1,beats:[{left:.72,share:.64},{left:.48,share:.12},{left:.24,share:.12},{left:0,share:.12}],cue:'dig',tone:'#ff9a2e'},
+ overheat:{kind:'crush',ability:'Перегрев бура',windup:1.6,action:.28,beats:single,cue:'growl'},
+} as const satisfies Record<string,BossPattern>;
+const moss={
+ drain:{kind:'drain',ability:'Поглощение мха',windup:1.15,action:.28,beats:single,drains:true},
+ greedy:{kind:'roots',ability:'Жадные корни',windup:1.15,action:.6,beats:[{left:.32,share:.7},{left:0,share:.3}],cue:'dig',drains:true},
+ spikes:{kind:'roots',ability:'Шипы корней',windup:1.15,action:.28,beats:single,cue:'dig'},
+ lash:{kind:'roots',ability:'Хлёст корней',windup:1.15,action:.92,beats:[{left:.64,share:.6},{left:.32,share:.2},{left:0,share:.2}],cue:'whoosh'},
+ wrath:{kind:'crush',ability:'Гнев чащи',windup:1.6,action:.28,beats:single,cue:'growl',tone:'#5fae2c'},
+} as const satisfies Record<string,BossPattern>;
 /** Boss → attack order for phases I, II and III. */
 export const bossPatterns:Record<string,readonly (readonly BossPattern[])[]>={
  capybara_bruiser:[
   [capybara.smash,capybara.smash,capybara.flurry],
   [capybara.wave,capybara.flurry,capybara.wave,capybara.crush],
   [capybara.crush,capybara.flurry,capybara.wave],
+ ],
+ senior_driller:[
+  [driller.drill,driller.drill,driller.grind],
+  [driller.overheat,driller.grind,driller.drill],
+  [driller.drill,driller.grind,driller.overheat],
+ ],
+ moss_eater:[
+  [moss.drain,moss.drain,moss.greedy],
+  [moss.spikes,moss.lash,moss.spikes,moss.wrath],
+  [moss.lash,moss.wrath,moss.spikes],
  ],
 };
 const scripts=(id:string)=>Object.hasOwn(bossPatterns,id)?bossPatterns[id]:undefined;
@@ -69,13 +91,16 @@ export function bossMotion(t:Telegraph|undefined,clock:number){
  const p=t.progress;
  if(t.pattern.kind==='crush')return p<1?{dx:14*p,dy:-10*Math.sin(p*Math.PI/2)}:{dx:-10,dy:0};
  if(t.pattern.kind==='flurry')return p<1?{dx:4*p,dy:-Math.abs(Math.sin(clock*11))*5*p}:{dx:-6-4*t.done,dy:0};
+ if(t.pattern.kind==='drill')return p<1?{dx:12*p+Math.sin(clock*38)*2.5*p,dy:0}:{dx:-14,dy:0};
+ if(t.pattern.kind==='roots')return p<1?{dx:0,dy:-7*Math.sin(p*Math.PI)}:{dx:0,dy:3};
+ if(t.pattern.kind==='drain')return {dx:p<1?-6*p:6,dy:0};
  if(t.pattern.kind==='wave')return {dx:p<1?8*p:-8,dy:0};
  return {dx:0,dy:0};
 }
-const ink='#241726',tone:Record<PatternKind,string>={smash:'#ff9a2e',flurry:'#ffc814',wave:'#a45cff',crush:'#ff3d28'};
+const ink='#241726',tone:Record<PatternKind,string>={smash:'#ff9a2e',flurry:'#ffc814',wave:'#a45cff',crush:'#ff3d28',drill:'#ff7a1f',roots:'#4fb52f',drain:'#35c46b'};
 /** Danger marks on the ground. Shape names the attack, filling shows the time left, a cyan rim means «strike now». */
 export function paintTelegraph(c:CanvasRenderingContext2D,t:Telegraph,heroX:number,bossX:number,ground:number,quality:number,reduced:boolean,clock:number){
- const color=tone[t.pattern.kind],rim=t.open?'#c2faff':color,p=t.progress,pulse=reduced?0:Math.sin(clock*14)*.08;
+ const color=t.pattern.tone??tone[t.pattern.kind],rim=t.open?'#c2faff':color,p=t.progress,pulse=reduced?0:Math.sin(clock*14)*.08;
  const disc=(x:number,radius:number,fill:number,on:boolean)=>{
   c.save();c.translate(x,ground);c.scale(1,.24);
   c.globalAlpha=on?.42+pulse*fill:.2;c.fillStyle=color;c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.fill();
@@ -84,8 +109,29 @@ export function paintTelegraph(c:CanvasRenderingContext2D,t:Telegraph,heroX:numb
   c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.globalAlpha=on?.85:.4;c.strokeStyle=ink;c.lineWidth=t.open?15:12;c.stroke();
   c.globalAlpha=on?1:.45;c.strokeStyle=rim;c.lineWidth=t.open?8:6;c.stroke();c.restore();
  };
+ /** Thorns pushing out of the ground: their height is the time left. */
+ const thorns=(x:number,width:number,grow:number,on:boolean)=>{
+  disc(x,width,grow,on);if(grow<=0)return;
+  c.save();c.globalAlpha=on?1:.4;c.lineJoin='round';c.lineWidth=3;c.strokeStyle=ink;c.fillStyle=color;
+  for(let i=-2;i<=2;i++){const at=x+i*width*.36,h=(24-Math.abs(i)*5)*grow;c.beginPath();c.moveTo(at-7,ground+5);c.lineTo(at+i*2,ground+5-h);c.lineTo(at+7,ground+5);c.closePath();c.stroke();c.fill()}
+  c.restore();
+ };
  c.save();
- if(t.pattern.kind==='flurry'){
+ if(t.pattern.kind==='roots'){
+  const n=t.pattern.beats.length;
+  if(n===1)thorns(heroX,64,p,true);
+  else for(let i=0;i<n;i++)if(i>=t.done)thorns(heroX+(n-1-i)*66,i===n-1?50:38,Math.max(0,Math.min(1,p*n-i)),p*n>i);
+ }else if(t.pattern.kind==='drill'){
+  // A straight furrow: the drill will rush along it.
+  const x=bossX+(heroX-bossX)*p;
+  c.globalAlpha=.35;c.fillStyle=ink;c.fillRect(heroX,ground-7,bossX-heroX,14);
+  c.globalAlpha=.9;c.fillStyle=color;c.fillRect(x,ground-6,bossX-x,12);
+  c.globalAlpha=1;c.strokeStyle=rim;c.lineWidth=4;c.lineJoin='round';
+  for(let k=0;k<3;k++){const at=x+k*20;if(at>bossX)break;c.beginPath();c.moveTo(at+10,ground-10);c.lineTo(at,ground);c.lineTo(at+10,ground+10);c.stroke()}
+  disc(heroX,58,p,true);
+ }else if(t.pattern.kind==='drain'){
+  disc(heroX,62,p,true);
+ }else if(t.pattern.kind==='flurry'){
   // One mark per blow, from the boss towards the hero; they light up in turn and go out when the blow lands.
   const n=t.pattern.beats.length;
   for(let i=0;i<n;i++)if(i>=t.done)disc(heroX+(n-1-i)*62,i===n-1?52:38,Math.max(0,Math.min(1,p*n-i)),p*n>i);
@@ -101,6 +147,12 @@ export function paintTelegraph(c:CanvasRenderingContext2D,t:Telegraph,heroX:numb
   disc(heroX,96,p,true);
   if(p<1){c.save();c.translate(heroX,ground);c.scale(1,.24);c.beginPath();c.arc(0,0,96+(1-p)*80,0,Math.PI*2);c.globalAlpha=.7;c.strokeStyle=ink;c.lineWidth=12;c.stroke();c.globalAlpha=1;c.strokeStyle=rim;c.lineWidth=6;c.stroke();c.restore()}
  }else disc(heroX,62,p,true);
+ if(t.pattern.drains){
+  // Life flows from the hero to the boss: break the attack and he will not heal.
+  const n=quality>.6?7:4;c.lineWidth=3;c.strokeStyle=ink;c.fillStyle='#8dffa8';
+  for(let i=0;i<n;i++){const k=reduced?(i+.5)/n:(clock*.8+i/n)%1;c.globalAlpha=Math.min(1,.35+p)*Math.sin(Math.PI*k);
+   c.beginPath();c.arc(heroX+(bossX-heroX)*k,ground-20-Math.sin(Math.PI*k)*34,6,0,Math.PI*2);c.stroke();c.fill()}
+ }
  c.restore();
 }
 /** Heat around the feet of a wounded boss: orange in phase II, red in phase III. */
