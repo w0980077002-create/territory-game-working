@@ -35,7 +35,7 @@ import {RealmWorld,realmSceneIdentity,realmEffectsQuality,type RealmView} from '
 import {WorldDirector} from './WorldDirector';
 import {CompanionBrain,type TeamHost} from './CompanionBrain';
 import {think,interrupted,onWindup,strikeMultiplier,absorb,breakCovers,died,type TacticEvent} from './EnemyTactics';
-import {autoAnswers,bossMotion,bossPatterns,currentPattern,earlyStart,landed,nextPattern,paintPhaseAura,paintTelegraph,pauseShift,PRECISE_WINDOW,seriesRest,telegraphOf} from './BossPatterns';
+import {answerAt,autoAnswers,bossMotion,bossPatterns,currentPattern,earlyStart,landed,mastery,nextPattern,paintMarks,paintPhaseAura,paintTelegraph,pauseShift,seriesRest,telegraphOf} from './BossPatterns';
 import {audio} from './AudioDirector';
 import {tr} from '../i18n';
 import type {WorldEventSnapshot,TeamSnapshot} from '../core/types';
@@ -232,7 +232,7 @@ export class Battle implements TeamHost {
  potionCd=0;
  hammerKills=0;
  /** Hero blows in a row without being hit (feedback only) and the dog's cover for the running series. */
- streak=0;private seriesCover=1;
+ streak=0;private seriesCover=1;private manualSword=false;
  /** A potion costs about one regular victory of the current stage (never less than the approved first-chapter price). */
  potionCost(){return healingPotion.cost(this.stage)}
  heal(){
@@ -275,7 +275,7 @@ export class Battle implements TeamHost {
   if(this.mode==='campaign'&&this.stage>=2)waveProof?.command(this.id,move);
  }
  firstCampaignBoss(){return this.mode==='campaign'&&this.stage===1&&this.wave===5&&this.boss;}
- skill(index:number,automatic=false){if(!this.running||this.phase!=='fight'||this.cooldowns[index]>0||index<0||index>2)return;if(!automatic)this.recordProofMove((['sword','call','hammer'] as const)[index]);const g=useGame.getState(),p=g.p,s=this.statsFor(p),r=p.runes[index];this.cooldowns[index]=skillData[index].cd;this.intro=0;this.heroAttack=.75;this.shake=3;this.note('skill:'+index);const sets=setCounts(p),spec=specId(p);if(hasPerk(p,'crown')&&this.hp>0){const heal=Math.round(this.maxHp*.04);this.hp=Math.min(this.maxHp,this.hp+heal);this.effect(this.heroX-40,640,`+${heal}`,'#c9a6ff',22)}if(index!==0)this.counterSkill(index);sound(index===1?'cry':index===2?'thunder':'skill',p.sound);haptic();this.vfx.skill(index,this.heroX,this.journey.worldY);const power=s.attack*s.skillDamage*skillPowerMultiplier(p.skills[index])*runeMultiplier(p,index)*this.damageRate();this.castingSkill=true;if(index===0){const targets=r===1?this.units.filter(u=>u.hp>0):this.units.filter(u=>u.hp>0).slice(0,1);for(const u of targets)this.swordStrike(u,damage(power,this.foeDef(u),this.stage,2.2),true,0,r);}if(index===1){const echo=hasPerk(p,'echo');this.buff=odinCallSeconds(p.skills[index],echo);if(echo){this.shield=Math.max(this.shield,this.maxHp*.08);this.effect(this.heroX,560,'ЭХО КЛИЧА','#e3c59c',23)}if(r===1){this.shield=this.maxHp*.15*runeMultiplier(p,index);this.defensePressure++}if(r===2)this.cooldowns=this.cooldowns.map((c,i)=>i===1?c:Math.max(0,c-2));this.effect(this.heroX,588,'КЛИЧ ОДИНА','#ffe294',28);this.burst(this.heroX,735,'#ffe294',24)}if(index===2){const targets=this.units.filter(u=>u.hp>0).slice(0,spec==='chain'||r===1?3:1),blows=sets.rune>=6?4:3;if(sets.rune>=6){this.shield=Math.max(this.shield,this.maxHp*.1);this.effect(this.heroX,575,'РУННЫЙ ЩИТ','#c59bff',22)}for(let i=0;i<blows;i++)for(const u of targets){const wasAlive=u.hp>0;this.hit(u,damage(power,r===0?0:this.foeDef(u),this.stage,1.2),true,'#8cf4ff','hero');if(r===2&&wasAlive&&u.hp===0&&this.mode!=='darkness'){this.hammerKills++}this.lightning(this.visual(u).x,this.visual(u).barY-20+i*10,this.visual(u).bodyY);if(i===0)this.vfx.bolt(this.visual(u).x,Math.max(0,this.visual(u).barY-260),this.visual(u).y);}}this.castingSkill=false;this.publish();this.checkpoint()}
+ skill(index:number,automatic=false){if(!this.running||this.phase!=='fight'||this.cooldowns[index]>0||index<0||index>2)return;if(index===0)this.manualSword=!automatic;if(!automatic)this.recordProofMove((['sword','call','hammer'] as const)[index]);const g=useGame.getState(),p=g.p,s=this.statsFor(p),r=p.runes[index];this.cooldowns[index]=skillData[index].cd;this.intro=0;this.heroAttack=.75;this.shake=3;this.note('skill:'+index);const sets=setCounts(p),spec=specId(p);if(hasPerk(p,'crown')&&this.hp>0){const heal=Math.round(this.maxHp*.04);this.hp=Math.min(this.maxHp,this.hp+heal);this.effect(this.heroX-40,640,`+${heal}`,'#c9a6ff',22)}if(index!==0)this.counterSkill(index);sound(index===1?'cry':index===2?'thunder':'skill',p.sound);haptic();this.vfx.skill(index,this.heroX,this.journey.worldY);const power=s.attack*s.skillDamage*skillPowerMultiplier(p.skills[index])*runeMultiplier(p,index)*this.damageRate();this.castingSkill=true;if(index===0){const targets=r===1?this.units.filter(u=>u.hp>0):this.units.filter(u=>u.hp>0).slice(0,1);for(const u of targets)this.swordStrike(u,damage(power,this.foeDef(u),this.stage,2.2),true,0,r);}if(index===1){const echo=hasPerk(p,'echo');this.buff=odinCallSeconds(p.skills[index],echo);if(echo){this.shield=Math.max(this.shield,this.maxHp*.08);this.effect(this.heroX,560,'ЭХО КЛИЧА','#e3c59c',23)}if(r===1){this.shield=this.maxHp*.15*runeMultiplier(p,index);this.defensePressure++}if(r===2)this.cooldowns=this.cooldowns.map((c,i)=>i===1?c:Math.max(0,c-2));this.effect(this.heroX,588,'КЛИЧ ОДИНА','#ffe294',28);this.burst(this.heroX,735,'#ffe294',24)}if(index===2){const targets=this.units.filter(u=>u.hp>0).slice(0,spec==='chain'||r===1?3:1),blows=sets.rune>=6?4:3;if(sets.rune>=6){this.shield=Math.max(this.shield,this.maxHp*.1);this.effect(this.heroX,575,'РУННЫЙ ЩИТ','#c59bff',22)}for(let i=0;i<blows;i++)for(const u of targets){const wasAlive=u.hp>0;this.hit(u,damage(power,r===0?0:this.foeDef(u),this.stage,1.2),true,'#8cf4ff','hero');if(r===2&&wasAlive&&u.hp===0&&this.mode!=='darkness'){this.hammerKills++}this.lightning(this.visual(u).x,this.visual(u).barY-20+i*10,this.visual(u).bodyY);if(i===0)this.vfx.bolt(this.visual(u).x,Math.max(0,this.visual(u).barY-260),this.visual(u).y);}}this.castingSkill=false;this.publish();this.checkpoint()}
  swordStrike(u:Unit,amount:number,crit:boolean,lifesteal=0,strikeRune?:number){
   const end=this.targetBody(u);
   if(useGame.getState().p.heroClass!=='berserker'||swordCanReach(this.heroX,this.journey.worldY,end)){this.resolveSword(u,amount,crit,lifesteal,strikeRune);return}
@@ -364,7 +364,7 @@ export class Battle implements TeamHost {
  counterSkill(index:number,target?:Unit){
   if(index===2){if(this.curse>0){this.curse=0;this.note('cleanse');this.effect(this.heroX,600,'ПРОКЛЯТИЕ СНЯТО','#d9c2ff',24)}if(this.hazard.remaining>0||this.poison>0){this.hazard.remaining=0;this.poison=0;this.effect(this.heroX,640,'ПАУТИНА РАССЕЯНА','#9ef6ff',24)}for(const u of this.units)if(u.hp>0&&u.guard>0){u.guard=0;u.exposed=chapterOne.counter_exposure_seconds;this.effect(this.visual(u).barX,this.visual(u).barY-12,'ЩИТ РАЗБИТ','#b8efff',24)}if(breakCovers(this.units))this.effect(560,520,'ПРИКРЫТИЕ СБИТО','#b8efff',24)}
   if(index===0)for(const u of target?[target]:this.units)if(u.hp>0&&(u.windup>0&&u.windup<=.85||u.actionTime>.08)){
-   const word=this.counterWord(u);u.windup=0;u.actionTime=0;u.exposed=chapterOne.counter_exposure_seconds*(this.ultimate(u)?1.7:1);u.ability='';u.cd=2.5;u.guard=0;u.fury=0;this.impactStop=.065;this.effect(this.visual(u).barX,this.visual(u).barY-14,word,'#a9f7ff',28);this.burst(this.visual(u).x,this.visual(u).bodyY,'#b6f5ff',18);sound('block',useGame.getState().p.sound);
+   const word=this.counterWord(u);u.windup=0;u.actionTime=0;u.exposed=Math.max(chapterOne.counter_exposure_seconds*(this.ultimate(u)?1.7:1),word==='ОШЕЛОМЛЁН!'?mastery.stagger+.5:0);u.ability='';u.cd=2.5;u.guard=0;u.fury=0;this.impactStop=.065;this.effect(this.visual(u).barX,this.visual(u).barY-14,word,'#a9f7ff',28);this.burst(this.visual(u).x,this.visual(u).bodyY,'#b6f5ff',18);sound('block',useGame.getState().p.sound);
    for(const e of interrupted(this.units,u))this.tacticEvent(e);this.director.count('interrupt');this.note('interrupt');{const p=useGame.getState().p,n=setCounts(p);if(n.frost>=4){u.frozen=Math.max(u.frozen??0,1.5);this.effect(this.visual(u).barX,this.visual(u).barY-34,'ЗАМОРОЖЕН','#9af2ff',22)}if(n.stone>=4){this.shield=Math.max(this.shield,this.maxHp*.12);this.effect(this.heroX,585,'КАМЕННЫЙ ЩИТ','#e3c59c',22)}if(specId(p)==='bastion'){this.shield=Math.max(this.shield,this.maxHp*.1);this.perk.combo=combos.riposte.window;this.perk.kind=2}}if(this.gearEvent()&&this.gear.trigger('bulwark',useGame.getState().p,-1,this.maxHp)){this.effect(this.heroX,620,'НЕРУШИМАЯ КЛЯТВА','#9fd9ff',24);this.burst(this.heroX,730,'#9fd9ff',16)}
   }
  }
@@ -435,12 +435,31 @@ export class Battle implements TeamHost {
   const v=this.visual(u);this.vfx.phase(v.x,v.y,u.bossPhase);this.shake=Math.max(this.shake,6);
   sound('growl',useGame.getState().p.sound);
  }
- /** Names how well the sword answered. The effect of the interrupt itself is always the same. */
+ /** Seconds from the tap until the sword reaches the boss: the berserker throws a wave from a distance. */
+ private swordLead(u:Unit){
+  const end=this.targetBody(u);
+  if(useGame.getState().p.heroClass!=='berserker'||swordCanReach(this.heroX,this.journey.worldY,end))return 0;
+  const tip=swordTip(this.heroX,this.journey.worldY,this.heroAttack,this.heroHurt);
+  return .34+Math.max(.22,Math.min(.42,Math.hypot(end.x-tip.x,end.y-tip.y)/800));
+ }
+ /** What the sword would do if the player tapped it now; drives the rim of the ground marks. */
+ swordAnswer(u:Unit){return this.cooldowns[0]>0||this.stun>0?'none':answerAt(u,currentPattern(u),this.swordLead(u),useGame.getState().speed)}
+ /** Names the answer and, when the player struck by hand, pays for it with stagger marks. */
  private counterWord(u:Unit){
   const script=this.scripted?currentPattern(u):undefined;if(!script)return 'СОРВАНО!';
-  const v=this.visual(u),precise=u.windup>0&&u.windup<=PRECISE_WINDOW;
+  const v=this.visual(u),series=u.windup<=0&&script.beats.length>1;
+  const precise=this.manualSword&&answerAt(u,script,0,useGame.getState().speed)==='precise';
   this.vfx.parry(v.x-v.height*.2,v.bodyY,precise);
-  return precise?'КОНТРУДАР!':u.windup<=0&&script.beats.length>1?'СЕРИЯ СБИТА!':'СОРВАНО!';
+  if(this.manualSword){
+   if(precise)this.cooldowns[0]=Math.max(0,this.cooldowns[0]-mastery.refund);
+   this.perk.stagger=(this.perk.stagger??0)+(precise?mastery.precise:1);
+   if(this.perk.stagger>=mastery.marks){
+    this.perk.stagger=0;this.stun=Math.max(this.stun,mastery.stagger);
+    this.vfx.phase(v.x,v.y,2);this.shake=Math.max(this.shake,8);sound('boss',useGame.getState().p.sound);
+    return 'ОШЕЛОМЛЁН!';
+   }
+  }
+  return precise?'КОНТРУДАР!':series?'СЕРИЯ СБИТА!':'СОРВАНО!';
  }
  private countStreak(){
   if(!this.scripted||++this.streak%10)return;
@@ -667,14 +686,14 @@ export class Battle implements TeamHost {
  if(this.plan.hazard&&this.phase==='fight')paintHazard(c,this.plan.hazard,this.hazardWarn,this.hazardFlash,this.heroX,this.clock,this.curse);if(this.hazard.remaining>0){c.save();c.translate(this.heroX,799);c.scale(1,.19);c.fillStyle='#9c65d62a';c.beginPath();c.arc(0,0,91,0,Math.PI*2);c.fill();c.strokeStyle='#cfb6ff';c.lineWidth=2;for(let ring=1;ring<=3;ring++){c.beginPath();c.arc(0,0,ring*29,0,Math.PI*2);c.stroke()}for(let n=0;n<10;n++){c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(n*Math.PI/5)*91,Math.sin(n*Math.PI/5)*91);c.stroke()}c.restore()}
  const scripted=this.scripted&&this.phase==='fight';
  if(scripted)for(const u of this.units)if(u.hp>0){
-  const v=this.visual(u),t=telegraphOf(u);paintPhaseAura(c,u.bossPhase,v.x,v.y,this.quality,this.reducedMotion(),this.clock);
+  const v=this.visual(u),t=telegraphOf(u,this.swordAnswer(u));paintPhaseAura(c,u.bossPhase,v.x,v.y,this.quality,this.reducedMotion(),this.clock);
   if(t)paintTelegraph(c,t,this.heroX,v.x-v.height*.2,this.journey.worldY-4,this.quality,this.reducedMotion(),this.clock);
  }
  for(const actor of actors.sort((a,b)=>a.y-b.y))actor.paint();
  // Draw health and telegraphs after bodies, above the union of every registered pose.
  for(const [i,u] of this.units.entries())if(u.hp>0&&(this.phase!=='walk'||(u.reveal??0)>0)){const v=this.visual(u);c.save();if(this.phase==='walk')c.globalAlpha*=u.reveal??0;
   if(this.boss&&u.windup<=0){c.save();c.textAlign='center';c.font='900 24px system-ui';c.lineWidth=5;c.strokeStyle='#17283d';c.fillStyle='#ffe7b7';const label=u.title??this.plan.bossName??characters.find(a=>a.id===u.id)?.name??'';c.strokeText(label,Math.min(595,v.barX),v.barY-14,260);c.fillText(label,Math.min(595,v.barX),v.barY-14,260);c.restore()}this.bar(v.barX,v.barY,this.boss?180:88,u.hp/u.max,this.stun>0?'#af9eff':u.guard>0?'#77d3e7':'#f24e4c');
-  if(scripted){c.fillStyle='#ffe7b7';for(const mark of [.65,.35])if(u.hp/u.max>mark)c.fillRect(v.barX-90+180*mark-1,v.barY-2,3,12)}
+  if(scripted){c.fillStyle='#ffe7b7';for(const mark of [.65,.35])if(u.hp/u.max>mark)c.fillRect(v.barX-90+180*mark-1,v.barY-2,3,12);paintMarks(c,this.perk.stagger??0,v.barX,v.barY+21)}
   if(!dark&&u.tactic==='cover-call')labels.push({key:'tactic:'+i,text:'Прикрываю!',x:v.barX,y:v.barY-32,size:21,color:'#9fdcff',alpha:1,priority:4});
   if(!dark&&u.affix&&u.windup<=0&&!this.boss&&this.phase==='fight')labels.push({key:'affix:'+i,text:affixes[u.affix as keyof typeof affixes]?.name??'',x:v.barX,y:v.barY-14,size:17,color:affixes[u.affix as keyof typeof affixes]?.color??'#fff',alpha:.95,priority:1});if(u.windup>0)labels.push({key:'ability:'+i,text:u.ability,x:v.barX,y:v.barY-32,size:21,color:'#ffe0a1',alpha:1,priority:4});
   if(this.stun>0){c.fillStyle='#fff19c';c.font='25px serif';c.fillText('✦',v.barX-12,v.barY-17)}c.restore();
@@ -688,7 +707,7 @@ export class Battle implements TeamHost {
  for(const f of this.fx){if(gates||f.text)continue;c.globalAlpha=Math.min(1,f.life*2);if(f.ring){const radius=f.size*(1-f.life/f.max);c.strokeStyle=f.color;c.lineWidth=3;c.beginPath();c.arc(f.x,f.y,radius,0,Math.PI*2);c.stroke();}else{c.fillStyle=f.color;c.beginPath();c.arc(f.x,f.y,f.size*Math.min(1,f.life*2),0,Math.PI*2);c.fill()}}c.globalAlpha=1;c.restore();
  const blocked=this.comicObstacles(),comic=this.comics.active;if(!dark&&comic)blocked.push([comic.x-106,comic.y-56,comic.x+106,comic.y+56]);
  const floating=dark?this.fx.filter(f=>f.tag||f.text?.startsWith('−')).slice(-3):this.fx;
- for(const [i,f] of floating.entries())if(!gates&&f.text)labels.push({key:f.tag??f.labelKey??f.text+':'+Math.round(f.max*100)+':'+i,text:f.text,x:f.x,y:f.y,size:dark?Math.min(25,f.size):f.size,color:f.color,alpha:Math.min(1,f.life*3),priority:f.tag?3:2});
+ for(const [i,f] of floating.entries())if(!gates&&f.text)labels.push({key:f.tag??f.labelKey??f.text+':'+Math.round(f.max*100)+':'+i,text:f.text,x:f.x,y:f.y,size:dark?Math.min(25,f.size):f.size,color:f.color,alpha:Math.min(1,f.life*3),priority:f.tag?3:2,keep:this.scripted&&!f.tag});
  // Translate before wrapping: a phrase split into lines is no longer a dictionary entry.
  this.lastLabels=layoutLabels(labels.map(f=>({...f,text:tr(f.text)})),blocked,(text,size)=>{c.font=`900 ${size}px system-ui`;return c.measureText(text).width},this.labelPositions);this.labelPositions=new Map(this.lastLabels.map(f=>[f.key,f.rect]));
  for(const f of this.lastLabels){c.save();c.globalAlpha=f.alpha;c.font=`900 ${f.size}px system-ui`;c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineWidth=5;c.strokeStyle='#26354c';c.fillStyle=f.color;for(const [n,line] of f.lines.entries()){const y=f.y+(n-(f.lines.length-1)/2)*f.size*1.12;c.strokeText(line,f.x,y);c.fillText(line,f.x,y)}c.restore()}if(!dark)this.comics.draw(c,this.reducedMotion(),this.quality);

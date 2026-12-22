@@ -16,8 +16,22 @@ export interface Beat {left:number;share:number}
 export interface BossPattern {kind:PatternKind;ability:string;windup:number;action:number;beats:readonly Beat[];cue?:Sfx;tone?:string;/** Phase I of the Moss Eater: the blow heals him, so a stream towards him is shown. */drains?:boolean}
 /** Timing of an ordinary boss attack in Battle.enemyStep. */
 export const ordinary={windup:1.15,action:.28} as const;
-/** Sword answers pressed this late are named as precise. Feedback only: the reward is the same as for any interrupt. */
-export const PRECISE_WINDOW=.3;
+/**
+ * Rewards for playing by hand. Auto-battle breaks attacks as before but earns none of this, so its odds do not move.
+ * A break adds one mark, a precise one (in the last `window` real seconds before the blow) two; three marks stagger
+ * the boss: he stands open and cannot attack. Mutable only so that the simulation can compare «with» and «without».
+ */
+export const mastery={window:.5,marks:3,precise:2,refund:1.5,stagger:2.5};
+/** The action clock value below which Battle.counterSkill no longer breaks a blow. */
+const TOO_LATE=.08;
+export type Answer='none'|'break'|'precise';
+/** What the sword does if it reaches the boss `lead` seconds from now. */
+export function answerAt(u:Fighter,p:BossPattern|undefined,lead:number,speed=1):Answer{
+ if(!p||u.hp<=0||u.windup<=0&&u.actionTime<=0)return 'none';
+ const left=(u.windup>0?u.windup+p.action:u.actionTime)-lead,toBlow=left-(p.action-ordinary.action);
+ if(left<=TOO_LATE||left-p.action>COUNTER_WINDOW)return 'none';
+ return toBlow>TOO_LATE&&toBlow<=TOO_LATE+mastery.window*speed?'precise':'break';
+}
 /** The interrupt window that Battle.counterSkill has always used. */
 export const COUNTER_WINDOW=.85;
 const single:readonly Beat[]=[{left:0,share:1}];
@@ -79,11 +93,11 @@ export const seriesRest=(u:Fighter,p:BossPattern|undefined)=>p&&u.actionTime>0?M
 /** Blows that land while the action clock runs from `before` down to `after`: independent of the frame rate. */
 export const landed=(p:BossPattern,before:number,after:number)=>p.beats.filter(b=>b.left<before&&b.left>=after);
 
-export interface Telegraph {pattern:BossPattern;/** 0…1 */progress:number;/** The sword can break the attack now. */open:boolean;/** Beats already landed. */done:number}
-export function telegraphOf(u:Fighter):Telegraph|undefined{
+export interface Telegraph {pattern:BossPattern;/** 0…1 */progress:number;/** What pressing the sword right now would do. */answer:Answer;/** Beats already landed. */done:number}
+export function telegraphOf(u:Fighter,answer:Answer='none'):Telegraph|undefined{
  const pattern=u.hp>0?currentPattern(u):undefined;if(!pattern)return;
- if(u.windup>0)return {pattern,progress:1-Math.min(1,u.windup/(u.castTotal||pattern.windup)),open:u.windup<=COUNTER_WINDOW,done:0};
- if(u.actionTime>0)return {pattern,progress:1,open:u.actionTime>.08,done:pattern.beats.filter(b=>b.left>=u.actionTime).length};
+ if(u.windup>0)return {pattern,progress:1-Math.min(1,u.windup/(u.castTotal||pattern.windup)),answer,done:0};
+ if(u.actionTime>0)return {pattern,progress:1,answer,done:pattern.beats.filter(b=>b.left>=u.actionTime).length};
 }
 /** Body language of the announced attack, in screen pixels. Cosmetic. */
 export function bossMotion(t:Telegraph|undefined,clock:number){
@@ -98,16 +112,16 @@ export function bossMotion(t:Telegraph|undefined,clock:number){
  return {dx:0,dy:0};
 }
 const ink='#241726',tone:Record<PatternKind,string>={smash:'#ff9a2e',flurry:'#ffc814',wave:'#a45cff',crush:'#ff3d28',drill:'#ff7a1f',roots:'#4fb52f',drain:'#35c46b'};
-/** Danger marks on the ground. Shape names the attack, filling shows the time left, a cyan rim means «strike now». */
+/** Danger marks on the ground. Shape names the attack, filling shows the time left, a cyan rim means «the sword breaks it now», a golden one «precisely now». */
 export function paintTelegraph(c:CanvasRenderingContext2D,t:Telegraph,heroX:number,bossX:number,ground:number,quality:number,reduced:boolean,clock:number){
- const color=t.pattern.tone??tone[t.pattern.kind],rim=t.open?'#c2faff':color,p=t.progress,pulse=reduced?0:Math.sin(clock*14)*.08;
+ const color=t.pattern.tone??tone[t.pattern.kind],open=t.answer!=='none',rim=t.answer==='precise'?'#ffe45c':open?'#c2faff':color,p=t.progress,pulse=reduced?0:Math.sin(clock*14)*.08;
  const disc=(x:number,radius:number,fill:number,on:boolean)=>{
   c.save();c.translate(x,ground);c.scale(1,.24);
   c.globalAlpha=on?.42+pulse*fill:.2;c.fillStyle=color;c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.fill();
   if(fill>0){c.globalAlpha=on?.7:.2;c.beginPath();c.arc(0,0,radius*fill,0,Math.PI*2);c.fill()}
   // A dark contour keeps the mark readable on snow, sand and lava alike.
-  c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.globalAlpha=on?.85:.4;c.strokeStyle=ink;c.lineWidth=t.open?15:12;c.stroke();
-  c.globalAlpha=on?1:.45;c.strokeStyle=rim;c.lineWidth=t.open?8:6;c.stroke();c.restore();
+  c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.globalAlpha=on?.85:.4;c.strokeStyle=ink;c.lineWidth=open?15:12;c.stroke();
+  c.globalAlpha=on?1:.45;c.strokeStyle=rim;c.lineWidth=t.answer==='precise'?10:open?8:6;c.stroke();c.restore();
  };
  /** Thorns pushing out of the ground: their height is the time left. */
  const thorns=(x:number,width:number,grow:number,on:boolean)=>{
@@ -153,6 +167,12 @@ export function paintTelegraph(c:CanvasRenderingContext2D,t:Telegraph,heroX:numb
   for(let i=0;i<n;i++){const k=reduced?(i+.5)/n:(clock*.8+i/n)%1;c.globalAlpha=Math.min(1,.35+p)*Math.sin(Math.PI*k);
    c.beginPath();c.arc(heroX+(bossX-heroX)*k,ground-20-Math.sin(Math.PI*k)*34,6,0,Math.PI*2);c.stroke();c.fill()}
  }
+ c.restore();
+}
+/** Stagger marks under the health bar of a scripted boss. */
+export function paintMarks(c:CanvasRenderingContext2D,marks:number,x:number,y:number){
+ c.save();c.lineWidth=2.5;c.strokeStyle=ink;
+ for(let i=0;i<mastery.marks;i++){const at=x+(i-(mastery.marks-1)/2)*22;c.fillStyle=i<marks?'#ffe45c':'#33415a';c.beginPath();c.moveTo(at,y-7);c.lineTo(at+7,y);c.lineTo(at,y+7);c.lineTo(at-7,y);c.closePath();c.fill();c.stroke()}
  c.restore();
 }
 /** Heat around the feet of a wounded boss: orange in phase II, red in phase III. */

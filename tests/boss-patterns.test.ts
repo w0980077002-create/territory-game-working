@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {installHeadless,seedRandom,restoreRandom} from '../scripts/sim/bot';
 installHeadless();
-import {autoAnswers,bossPatterns,currentPattern,earlyStart,landed,nextPattern,ordinary,pauseShift,telegraphOf} from '../src/game/BossPatterns';
+import {answerAt,mastery,autoAnswers,bossPatterns,currentPattern,earlyStart,landed,nextPattern,ordinary,pauseShift,telegraphOf} from '../src/game/BossPatterns';
+import {layoutLabels} from '../src/game/CombatLabels';
 import {CombatVfx} from '../src/game/CombatVfx';
 import {Battle} from '../src/game/Battle';
 import {validEncounter} from '../src/game/snapshot';
@@ -89,11 +90,11 @@ test('a reload continues the same series without repeating a blow',()=>{
 });
 
 test('the sword breaks the rest of a series and names a precise answer',()=>{
- const words=(setup:(b:Battle)=>void)=>{const b=duel(lair());setup(b);b.fx=[];b.counterSkill(0);const u=b.units[0],out={word:b.fx.find(f=>f.text)?.text,exposed:u.exposed,cd:u.cd,action:u.actionTime,windup:u.windup};close(b);return out};
+ const words=(setup:(b:Battle)=>void)=>{const b=duel(lair());setup(b);Object.assign(b,{manualSword:true});b.fx=[];b.counterSkill(0);const u=b.units[0],out={word:b.fx.find(f=>f.text)?.text,exposed:u.exposed,cd:u.cd,action:u.actionTime,windup:u.windup};close(b);return out};
  const start=(p:typeof flurry,windup:number,action=0)=>(b:Battle)=>Object.assign(b.units[0],{ability:p.ability,windup,castTotal:p.windup,actionTime:action});
- const early=words(start(crush,.8)),precise=words(start(crush,.2)),series=words(start(flurry,0,.5));
+ const early=words(start(crush,.8)),precise=words(start(crush,.2)),series=words(start(flurry,0,.4));
  assert.deepEqual([early.word,precise.word,series.word],['СОРВАНО!','КОНТРУДАР!','СЕРИЯ СБИТА!']);
- for(const r of [early,precise,series])assert.deepEqual([r.exposed,r.cd,r.action,r.windup],[early.exposed,2.5,0,0],'the reward is the same');
+ for(const r of [early,precise,series])assert.deepEqual([r.exposed,r.cd,r.action,r.windup],[early.exposed,2.5,0,0],'one break opens the boss equally');
  assert.equal(words(start(crush,1.4)).word,undefined,'too early: nothing happens');
 });
 
@@ -128,6 +129,38 @@ test('a phase change in the middle of a series does not delay the next blow',()=
  assert.ok(Math.abs(a1-e1)<.03);assert.ok(Math.abs(a2-e2)<.05,`${a2} vs ${e2}`);
 });
 
+const swing=(b:Battle,windup:number,automatic=false)=>{
+ b.stun=0;b.cooldowns=[0,0,0];b.projectiles=[];Object.assign(b.units[0],{ability:crush.ability,windup,castTotal:crush.windup,actionTime:0,exposed:0});b.fx=[];
+ b.skill(0,automatic);for(let i=0;i<80&&b.projectiles.length;i++)b.stepProjectiles(.01);
+ return b.fx.map(f=>f.text);
+};
+test('three marks stagger the boss: precise answers count twice, auto-battle earns none',()=>{
+ const p=(hero:'ranger'|'berserker')=>{const b=duel(lair());useGame.setState({p:{...useGame.getState().p,heroClass:hero}});b.units[0].hp=b.units[0].max=1e9;return b};
+ const auto=p('ranger');for(let i=0;i<5;i++)swing(auto,.2,true);
+ assert.equal(auto.perk.stagger,undefined);assert.equal(auto.stun,0);assert.equal(auto.cooldowns[0],6,'no refund');close(auto);
+ const b=p('ranger');
+ assert.ok(swing(b,.2).includes('КОНТРУДАР!'));assert.equal(b.perk.stagger,2);assert.equal(b.cooldowns[0],6-mastery.refund);
+ assert.ok(validEncounter(JSON.parse(JSON.stringify(b.snapshot()))));assert.equal(b.snapshot().perk!.stagger,2,'marks survive a reload');
+ assert.ok(swing(b,.8).includes('ОШЕЛОМЛЁН!'));assert.equal(b.perk.stagger,0);assert.equal(b.cooldowns[0],6);
+ assert.equal(b.stun,mastery.stagger);assert.ok(b.units[0].exposed!>=mastery.stagger);
+ let hits=0;b.takeDamage=(()=>{hits++}) as typeof b.takeDamage;for(let t=0;t<mastery.stagger;t+=.02)b.update(.02);
+ assert.equal(hits,0,'a staggered boss does not attack');close(b);
+});
+test('the mark tells the truth for the thrown sword of the berserker and at speed ×2',()=>{
+ for(const hero of ['berserker','ranger'] as const)for(const speed of [1,2] as const)for(let windup=.05;windup<1.6;windup+=.05){
+  const b=duel(lair());useGame.setState({p:{...useGame.getState().p,heroClass:hero},speed});
+  const u=b.units[0];u.hp=u.max=1e9;b.cooldowns=[0,0,0];b.projectiles=[];Object.assign(u,{ability:crush.ability,windup,castTotal:crush.windup,actionTime:0});
+  const promised=b.swordAnswer(u);b.fx=[];b.skill(0);
+  const word=()=>b.fx.map(f=>f.text).find(t=>t==='КОНТРУДАР!'||t==='СОРВАНО!');
+  for(let i=0;i<120&&!word();i++)b.update(.01);
+  const got=word()==='КОНТРУДАР!'?'precise':word()?'break':'none';
+  const near=[-.03,.03].some(d=>answerAt({...u,ability:crush.ability,windup:windup+d,actionTime:0},crush,(b as unknown as {swordLead(x:typeof u):number}).swordLead(u),speed)!==promised);
+  if(!near)assert.equal(got,promised,`${hero} ×${speed} at ${windup.toFixed(2)}`);
+  close(b);
+ }
+ useGame.setState({speed:1});
+});
+
 test('one leap of the dog covers the whole series',()=>{
  const b=duel(lair()),u=b.units[0];Object.assign(u,{ability:flurry.ability,windup:0,actionTime:flurry.action});b.brain.armed=.9;
  const taken:number[]=[];b.takeDamage=((_:number,mult=1)=>{taken.push(mult)}) as typeof b.takeDamage;
@@ -158,5 +191,15 @@ test('new accents are bounded and short-lived; new words have English text',()=>
  const v=new CombatVfx();for(let i=0;i<60;i++){v.phase(1,1,2);v.parry(1,1,true);v.evade(1,1)}
  assert.ok(v.list.length<=24);v.step(2);assert.equal(v.list.length,0);
  loadDictionary({...en,...polish} as Record<string,string>);
- for(const text of [...Object.values(bossPatterns).flat(2).map(p=>p.ability),'КОНТРУДАР!','СЕРИЯ СБИТА!','СЕРИЯ ×10'])assert.doesNotMatch(translate(text),/[А-Яа-я]/,text);
+ for(const text of [...Object.values(bossPatterns).flat(2).map(p=>p.ability),'КОНТРУДАР!','СЕРИЯ СБИТА!','ОШЕЛОМЛЁН!','СЕРИЯ ×10'])assert.doesNotMatch(translate(text),/[А-Яа-я]/,text);
+});
+
+test('a key word shrinks instead of vanishing when the scene is crowded',()=>{
+ const measure=(text:string,size:number)=>text.length*size*.7,label={key:'k',text:'ОШЕЛОМЛЁН!',x:600,y:700,size:28,color:'#fff',alpha:1,priority:2};
+ // Only a 150×40 gap is free.
+ const walls:[number,number,number,number][]=[[0,0,864,600],[0,650,864,940],[0,600,500,650],[670,600,864,650]];
+ assert.equal(layoutLabels([label],walls,measure).length,0);
+ const [placed]=layoutLabels([{...label,keep:true}],walls,measure);
+ assert.ok(placed&&placed.size<28&&placed.size>=18);
+ assert.equal(layoutLabels([{...label,keep:true}],[],measure)[0].size,28,'full size when there is room');
 });

@@ -63,6 +63,12 @@ async function scenario(browser,width,height,lang,keeper){
    b.fx=[];b.cooldowns=[0,0,0];b.skill(0);b.projectiles.forEach(p=>{p.launchDelay=0;p.t=p.duration});if(u.windup>0)b.stepProjectiles(.01);b.vfx.step(.12);b.draw();return {fx:b.fx.map(f=>f.text).filter(Boolean),drawn:b.lastLabels.map(l=>l.text)}},keeper.attacks[0][1]);
   assert.ok(word.fx.includes('КОНТРУДАР!'),String(word.fx));
   assert.ok(word.drawn.includes(ru?'КОНТРУДАР!':'COUNTER!'),String(word.drawn));await shot('counter');
+  // The second answer completes three marks and staggers the boss.
+  const stagger=await page.evaluate(ability=>{const b=window.__lootborn.battle,u=b.units[0],marks=b.perk.stagger;Object.assign(u,{windup:.2,castTotal:1.15,actionTime:0,ability});
+   b.fx=[];b.projectiles=[];b.cooldowns=[0,0,0];b.skill(0);b.projectiles.forEach(p=>{p.launchDelay=0;p.t=p.duration});if(u.windup>0)b.stepProjectiles(.01);b.vfx.step(.12);b.draw();
+   const r={marks,stun:b.stun,left:b.perk.stagger,drawn:b.lastLabels.map(l=>l.text)};b.stun=0;return r},keeper.attacks[0][1]);
+  assert.equal(stagger.marks,2);assert.equal(stagger.left,0);assert.equal(stagger.stun,2.5);
+  assert.ok(stagger.drawn.includes(ru?'ОШЕЛОМЛЁН!':'STAGGERED!'),String(stagger.drawn));await shot('stagger');
   // Reload between two blows of the series: the rest lands once.
   const before=await page.evaluate(([ability,strikes])=>{const b=window.__lootborn.battle,u=b.units[0];Object.assign(u,{bossPhase:1,strikes,windup:0,actionTime:.5,ability,exposed:0});b.projectiles=[];b.checkpoint();return {id:b.id,action:u.actionTime}},keeper.series);
   // Leaving the page saves once more; the stored series must be the same one.
@@ -79,7 +85,7 @@ async function scenario(browser,width,height,lang,keeper){
   const again=await state();assert.equal(again.gold,won.gold);assert.equal(again.lastBattleReward,won.lastBattleReward);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal scroll');
   assert.deepEqual(errors,[]);
-  console.log(`${keeper.id} ${lang} ${width} px: ${keeper.attacks.length} attacks marked, precise counter, reload inside a series, one reward`);
+  console.log(`${keeper.id} ${lang} ${width} px: ${keeper.attacks.length} attacks marked, precise counter, stagger, reload inside a series, one reward`);
  }finally{await context.close()}
 }
 (async()=>{
