@@ -54,6 +54,8 @@ export function replayCampaign(hero:HeroClass,seed:number,commands:readonly Proo
   useGame.setState({p:player,panel:null,selected:null,notice:()=>{},recoveryRequired:false,storageError:false,
    speed:1,auto:true,stopOnDeath:true,continueOnVictory:false,autoSalvageWeaker:false});
   battle=new Battle({getContext:()=>({})} as unknown as HTMLCanvasElement);
+  // The proof keeps the rhythm it has always had; scripted attacks are for the player's own fight.
+  battle.plainBosses=true;
   battle.toggle();
   let index=0;
   for(let tick=0;tick<(checkpoint?maxWaveProofTicks:maxProofTicks);tick++){

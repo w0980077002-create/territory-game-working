@@ -35,7 +35,7 @@ import {RealmWorld,realmSceneIdentity,realmEffectsQuality,type RealmView} from '
 import {WorldDirector} from './WorldDirector';
 import {CompanionBrain,type TeamHost} from './CompanionBrain';
 import {think,interrupted,onWindup,strikeMultiplier,absorb,breakCovers,died,type TacticEvent} from './EnemyTactics';
-import {answerAt,autoAnswers,bossMotion,bossPatterns,currentPattern,earlyStart,ultimatePattern,landed,mastery,nextPattern,pace,paintMarks,paintPhaseAura,paintTelegraph,pauseShift,seriesRest,telegraphOf} from './BossPatterns';
+import {answerAt,autoAnswers,bossMotion,bossPatterns,currentPattern,chapterPattern,earlyStart,ultimatePattern,landed,mastery,nextPattern,pace,paintMarks,paintPhaseAura,paintTelegraph,pauseShift,seriesRest,telegraphOf} from './BossPatterns';
 import {audio} from './AudioDirector';
 import {tr} from '../i18n';
 import type {WorldEventSnapshot,TeamSnapshot} from '../core/types';
@@ -236,7 +236,7 @@ export class Battle implements TeamHost {
  potionCd=0;
  hammerKills=0;
  /** Hero blows in a row without being hit (feedback only) and the dog's cover for the running series. */
- streak=0;private holdNote=-9;private seriesCover=1;private manualSword=false;
+ streak=0;/** Set by the server's own replay: bosses attack in the ordinary rhythm there. */plainBosses=false;private holdNote=-9;private seriesCover=1;private manualSword=false;
  /** A potion costs about one regular victory of the current stage (never less than the approved first-chapter price). */
  potionCost(){return healingPotion.cost(this.stage)}
  heal(){
@@ -430,14 +430,17 @@ export class Battle implements TeamHost {
  if(this.seriesStep(u,dt))return;
  if(u.actionTime>0){u.actionTime-=dt;if(u.actionTime<=0){u.strikes=(u.strikes??0)+1;this.shown(u);if(u.affix==='frenzy')u.fury=Math.min(5,(u.fury??0)+1);const ult=this.ultimate(u);if(this.chapterBoss()&&u.bossPhase>1||ult){this.hazard={remaining:u.bossPhase===3?4:3,tick:.7,damage:u.atk*.65};this.burst(this.heroX,784,'#b0a2ff',14);}let mult=(ult?1.55:1)*(u.bossPhase===3?1.6:u.bossPhase===2?1.25:1)*(u.id.includes('pirate')&&(u.strikes??0)%2===0?1.3:1)*strikeMultiplier(u);const ranged=/spearman|mage|spider|fungal|fire_abyss/.test(u.id);if(ranged){const kind=u.affix==='venom'?'spore':u.id.includes('spider')?'web':u.id.includes('fire')?'fire':u.id.includes('fungal')?'spore':u.id.includes('mage')?'orb':'arrow';this.shoot('enemy',kind,this.units.indexOf(u),u.atk*mult);sound('whoosh',useGame.getState().p.sound);if(u.bossPhase>1&&this.boss)this.lordEcho(u,kind)}else{this.takeDamage(u.atk,mult,u.ability.includes('Пробивающее')||u.id==='senior_driller'&&u.bossPhase>1,true);if(u.affix==='venom'&&this.hp>0){this.poison=Math.max(this.poison,3);this.poisonTick=Math.max(.5,this.poisonTick)}if(u.ability==='Таран'||u.ability.includes('прорыв')){this.shake=7;this.burst(this.heroX+45,770,'#cfb69b',16)}if(u.id==='minotaur_echo'&&u.bossPhase>1)this.minotaurQuake(u);if(u.id==='moss_eater'&&u.bossPhase>1)this.slow=3;if(u.id==='capybara_bruiser'&&u.bossPhase>1)this.shoot('enemy','shock',this.units.indexOf(u),u.atk*.5);if(u.id==='senior_driller'&&u.bossPhase>1)this.shield=Math.max(0,this.shield-u.atk);if(u.id==='moss_eater'&&u.bossPhase===1){u.hp=Math.min(u.max,u.hp+u.max*.06);this.effect(this.visual(u).barX,this.visual(u).barY-20,'+6%','#9affb1',23)}}}return}
  if(u.windup>0){u.windup-=dt;if(u.windup<=0){u.attack=.7;u.actionTime=.28;u.cd=(u.id.includes('pirate')?((u.strikes??0)%2===0?1.8:.85):u.id.includes('boar')?2.6:2.1)/(1+(u.bossPhase-1)*.15)/(1+(u.fury??0)*.12)*(u.affix==='swift'?.85:1);if(u.ability.includes('щито')||u.id.includes('legionary'))u.guard=1.6;const script=this.scripted?currentPattern(u):undefined;if(script){u.actionTime=script.action;u.cd+=pauseShift(script);this.seriesCover=1}}return}
- u.cd-=dt;if(u.cd<=(this.scripted?earlyStart(nextPattern(u)):0)&&this.stun<=0){u.ability=this.chapterBoss()&&u.bossPhase>1?(u.bossPhase===3?'Ядовитый прилив':'Ледяной кокон'):this.enemyAbility(u);u.windup=this.chapterBoss()?(u.bossPhase>1?1.6:1.25):this.boss?1.15:u.id.includes('club')||u.id.includes('boar')?.95:.6;const script=this.scripted?nextPattern(u):undefined;if(script){u.ability=script.ability;u.windup=script.windup;if(script.cue)sound(script.cue,useGame.getState().p.sound)}if(u.affix==='swift')u.windup*=.75;u.castTotal=u.windup;if(!this.boss&&onWindup(u))this.effect(this.visual(u).barX,this.visual(u).barY-40,'МЕНЯЕТ ТАКТИКУ','#e3c2ff',21);if((u.id.includes('shield')||u.id.includes('veteran'))&&this.pressure>4){u.guard=1.7;this.pressure=0}if(this.defensePressure>1&&u.id.includes('spearman'))this.defensePressure=0;}}
- /** Attack scripts run only where the server never replays the fight (see BossPatterns). */
- get scripted(){return (this.mode==='dungeon'||this.mode==='darkness')&&this.boss&&Object.hasOwn(bossPatterns,this.units[0]?.id??'')}
+ u.cd-=dt;if(u.cd<=this.lead(u)&&this.stun<=0){u.ability=this.chapterBoss()&&u.bossPhase>1?(u.bossPhase===3?'Ядовитый прилив':'Ледяной кокон'):this.enemyAbility(u);u.windup=this.chapterBoss()?(u.bossPhase>1?1.6:1.25):this.boss?1.15:u.id.includes('club')||u.id.includes('boar')?.95:.6;const script=this.scripted?this.upcoming(u):undefined;if(script){u.ability=script.ability;u.windup=script.windup;if(script.cue)sound(script.cue,useGame.getState().p.sound)}if(u.affix==='swift')u.windup*=.75;u.castTotal=u.windup;if(!this.boss&&onWindup(u))this.effect(this.visual(u).barX,this.visual(u).barY-40,'МЕНЯЕТ ТАКТИКУ','#e3c2ff',21);if((u.id.includes('shield')||u.id.includes('veteran'))&&this.pressure>4){u.guard=1.7;this.pressure=0}if(this.defensePressure>1&&u.id.includes('spearman'))this.defensePressure=0;}}
+ /** Attack scripts are for the player's own fight; the server's proof sets plainBosses (see BossPatterns). */
+ get scripted(){return !this.plainBosses&&(this.mode==='dungeon'||this.mode==='darkness'||this.mode==='campaign'&&!this.chapterBoss())&&this.boss&&Object.hasOwn(bossPatterns,this.units[0]?.id??'')}
+ /** The next script; `swift` bosses wind up faster, so their long attacks start less early. */
+ private upcoming(u:Unit){return nextPattern(u,this.plan.ultimates)}
+ private lead(u:Unit){return this.scripted?earlyStart(this.upcoming(u),u.affix==='swift'?.75:1):0}
  /** Several blows of one attack. Single-blow attacks stay with enemyStep. */
  private seriesStep(u:Unit,dt:number){
   const script=this.scripted&&u.actionTime>0?currentPattern(u):undefined;
   if(!script||script.beats.length<2)return false;
-  const before=u.actionTime,shot=bossShots[u.id];u.actionTime=Math.max(0,before-dt);
+  const before=u.actionTime,shot=bossShots[u.id]&&u.affix==='venom'?'spore':bossShots[u.id];u.actionTime=Math.max(0,before-dt);
   for(const beat of landed(script,before,u.actionTime)){
    const first=beat===script.beats[0],rate=u.bossPhase===3?1.6:u.bossPhase===2?1.25:1;
    // One leap of the dog covers the whole series, exactly as it covered the single blow.
@@ -445,12 +448,13 @@ export class Battle implements TeamHost {
    u.attack=Math.max(u.attack,.5);this.shake=Math.max(this.shake,3);
    if(shot){this.shoot('enemy',shot,this.units.indexOf(u),u.atk*rate*beat.share);sound('whoosh',useGame.getState().p.sound);if(first&&u.bossPhase>1)this.lordEcho(u,shot)}
    else this.takeDamage(u.atk,rate*beat.share*this.seriesCover,u.id==='senior_driller'&&u.bossPhase>1);
+   if(!shot&&u.affix==='venom'&&this.hp>0){this.poison=Math.max(this.poison,3);this.poisonTick=Math.max(.5,this.poisonTick)}
    if(this.hp<=0){u.actionTime=0;return true}
    // Side effects of the ordinary blow come with the first one, at the moment they always did.
    if(first&&u.bossPhase>1){if(u.id==='senior_driller')this.shield=Math.max(0,this.shield-u.atk);if(u.id==='moss_eater')this.slow=3}
    if(u.id==='moss_eater'&&u.bossPhase===1){u.hp=Math.min(u.max,u.hp+u.max*.06*beat.share);this.effect(this.visual(u).barX,this.visual(u).barY-20,`+${Math.round(6*beat.share)}%`,'#9affb1',23)}
   }
-  if(u.actionTime<=0){u.strikes=(u.strikes??0)+1;this.shown(u);if(u.id==='capybara_bruiser'&&u.bossPhase>1)this.shoot('enemy','shock',this.units.indexOf(u),u.atk*.5);if(u.id==='minotaur_echo'&&u.bossPhase>1)this.minotaurQuake(u)}
+  if(u.actionTime<=0){u.strikes=(u.strikes??0)+1;this.shown(u);if(u.affix==='frenzy')u.fury=Math.min(5,(u.fury??0)+1);if(u.id==='capybara_bruiser'&&u.bossPhase>1)this.shoot('enemy','shock',this.units.indexOf(u),u.atk*.5);if(u.id==='minotaur_echo'&&u.bossPhase>1)this.minotaurQuake(u)}
   return true;
  }
  /** Second, weaker shot of an enraged ranged boss; the Fungal King also heals. */
@@ -464,7 +468,9 @@ export class Battle implements TeamHost {
   this.shake=8;
  }
  /** The attack to show and to answer: a script or the named blow of a realm lord. */
- private shownPattern(u:Unit){return currentPattern(u)??(this.scripted&&this.ultimate(u)?ultimatePattern(u):undefined)}
+ /** The first campaign boss gets marks and words only. Even their sparks use random numbers, so the server's replay has none. */
+ private get chapterMarks(){return !this.plainBosses&&this.chapterBoss()}
+ private shownPattern(u:Unit){if(this.chapterBoss())return u.ability?chapterPattern(u):undefined;return currentPattern(u)??(this.scripted&&this.ultimate(u)?ultimatePattern(u):undefined)}
  private phaseFeedback(u:Unit){
   const v=this.visual(u);this.vfx.phase(v.x,v.y,u.bossPhase);this.shake=Math.max(this.shake,6);
   sound('growl',useGame.getState().p.sound);
@@ -480,14 +486,14 @@ export class Battle implements TeamHost {
  swordAnswer(u:Unit){return this.cooldowns[0]>0||this.stun>0?'none':answerAt(u,this.shownPattern(u),this.swordLead(u),useGame.getState().speed)}
  /** Names the answer and, when the player struck by hand, pays for it with stagger marks. */
  private counterWord(u:Unit){
-  const script=this.scripted?this.shownPattern(u):undefined;if(!script)return 'СОРВАНО!';
+  const script=this.scripted||this.chapterMarks?this.shownPattern(u):undefined;if(!script)return 'СОРВАНО!';
   const v=this.visual(u),series=u.windup<=0&&script.beats.length>1;
   const precise=this.manualSword&&answerAt(u,script,0,useGame.getState().speed)==='precise';
   this.vfx.parry(v.x-v.height*.2,v.bodyY,precise);
-  if(this.manualSword){
-   const named=this.ultimate(u);
-   if(precise||named)this.cooldowns[0]=Math.max(0,this.cooldowns[0]-(named?mastery.named:mastery.refund));
-   this.perk.stagger=(this.perk.stagger??0)+(precise||named?mastery.precise:1);
+  if(this.manualSword&&this.scripted){
+   const road=this.mode==='campaign',named=this.ultimate(u);
+   if(!road&&(precise||named))this.cooldowns[0]=Math.max(0,this.cooldowns[0]-(named?mastery.named:mastery.refund));
+   this.perk.stagger=(this.perk.stagger??0)+(road?(precise?mastery.campaign:0):precise||named?mastery.precise:1);
    if(this.perk.stagger>=mastery.marks){
     this.perk.stagger=0;this.stun=Math.max(this.stun,mastery.stagger);
     // The boss may lose a phase while he stands open and answer at once: the sword must be ready by then.
@@ -716,13 +722,13 @@ export class Battle implements TeamHost {
    const windT=winding?1-Math.min(1,u.windup/Math.max(.01,u.castTotal??.7)):0;
    const brace=winding?Math.sin(windT*Math.PI)*5:0;
    const idle=active&&u.windup<=0&&u.attack<=0&&u.hurt<=0?Math.sin(this.clock*2.4+u.role*.7)*2.25:0;
-   const motion=active&&this.scripted?bossMotion(telegraphOf(u,'none',this.shownPattern(u)),this.clock):{dx:0,dy:0};
+   const motion=active&&(this.scripted||this.chapterMarks)?bossMotion(telegraphOf(u,'none',this.shownPattern(u)),this.clock):{dx:0,dy:0};
    this.character(u.id,v.x+recoil+lunge+brace+motion.dx,v.y+idle+motion.dy,v.height,u.blockedHit&&u.hurt>0?0:u.attack,u.blockedHit?0:u.hurt,this.phase==='walk'&&(u.travelSpeed??0)>3,u.dead,u.windup,false,true,v.flip,this.clock);c.restore();
   }});
  }
  if(this.plan.hazard&&this.phase==='fight')paintHazard(c,this.plan.hazard,this.hazardWarn,this.hazardFlash,this.heroX,this.clock,this.curse);if(this.hazard.remaining>0){c.save();c.translate(this.heroX,799);c.scale(1,.19);c.fillStyle='#9c65d62a';c.beginPath();c.arc(0,0,91,0,Math.PI*2);c.fill();c.strokeStyle='#cfb6ff';c.lineWidth=2;for(let ring=1;ring<=3;ring++){c.beginPath();c.arc(0,0,ring*29,0,Math.PI*2);c.stroke()}for(let n=0;n<10;n++){c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(n*Math.PI/5)*91,Math.sin(n*Math.PI/5)*91);c.stroke()}c.restore()}
- const scripted=this.scripted&&this.phase==='fight';
- if(scripted)for(const u of this.units)if(u.hp>0){
+ const scripted=this.scripted&&this.phase==='fight',marked=scripted||this.chapterMarks&&this.phase==='fight';
+ if(marked)for(const u of this.units)if(u.hp>0&&u.role===0){
   const v=this.visual(u),t=telegraphOf(u,this.swordAnswer(u),this.shownPattern(u));paintPhaseAura(c,u.bossPhase,v.x,v.y,this.quality,this.reducedMotion(),this.clock);
   if(t)paintTelegraph(c,t,this.heroX,v.x-v.height*.2,this.journey.worldY-4,this.quality,this.reducedMotion(),this.clock);
  }
@@ -730,7 +736,7 @@ export class Battle implements TeamHost {
  // Draw health and telegraphs after bodies, above the union of every registered pose.
  for(const [i,u] of this.units.entries())if(u.hp>0&&(this.phase!=='walk'||(u.reveal??0)>0)){const v=this.visual(u);c.save();if(this.phase==='walk')c.globalAlpha*=u.reveal??0;
   if(this.boss&&u.windup<=0){c.save();c.textAlign='center';c.font='900 24px system-ui';c.lineWidth=5;c.strokeStyle='#17283d';c.fillStyle='#ffe7b7';const label=u.title??this.plan.bossName??characters.find(a=>a.id===u.id)?.name??'';c.strokeText(label,Math.min(595,v.barX),v.barY-14,260);c.fillText(label,Math.min(595,v.barX),v.barY-14,260);c.restore()}this.bar(v.barX,v.barY,this.boss?180:88,u.hp/u.max,this.stun>0?'#af9eff':u.guard>0?'#77d3e7':'#f24e4c');
-  if(scripted){c.fillStyle='#ffe7b7';for(const mark of [.65,.35])if(u.hp/u.max>mark)c.fillRect(v.barX-90+180*mark-1,v.barY-2,3,12);paintMarks(c,this.perk.stagger??0,v.barX,v.barY+21)}
+  if(scripted&&u.role===0){c.fillStyle='#ffe7b7';for(const mark of [.65,.35])if(u.hp/u.max>mark)c.fillRect(v.barX-90+180*mark-1,v.barY-2,3,12);paintMarks(c,this.perk.stagger??0,v.barX,v.barY+21)}
   if(!dark&&u.tactic==='cover-call')labels.push({key:'tactic:'+i,text:'Прикрываю!',x:v.barX,y:v.barY-32,size:21,color:'#9fdcff',alpha:1,priority:4});
   if(!dark&&u.affix&&u.windup<=0&&!this.boss&&this.phase==='fight')labels.push({key:'affix:'+i,text:affixes[u.affix as keyof typeof affixes]?.name??'',x:v.barX,y:v.barY-14,size:17,color:affixes[u.affix as keyof typeof affixes]?.color??'#fff',alpha:.95,priority:1});if(u.windup>0)labels.push({key:'ability:'+i,text:u.ability,x:v.barX,y:v.barY-32,size:21,color:'#ffe0a1',alpha:1,priority:4,keep:this.boss});
   if(this.stun>0){c.fillStyle='#fff19c';c.font='25px serif';c.fillText('✦',v.barX-12,v.barY-17)}c.restore();
@@ -744,7 +750,7 @@ export class Battle implements TeamHost {
  for(const f of this.fx){if(gates||f.text)continue;c.globalAlpha=Math.min(1,f.life*2);if(f.ring){const radius=f.size*(1-f.life/f.max);c.strokeStyle=f.color;c.lineWidth=3;c.beginPath();c.arc(f.x,f.y,radius,0,Math.PI*2);c.stroke();}else{c.fillStyle=f.color;c.beginPath();c.arc(f.x,f.y,f.size*Math.min(1,f.life*2),0,Math.PI*2);c.fill()}}c.globalAlpha=1;c.restore();
  const blocked=this.comicObstacles(),comic=this.comics.active;/* the name of the boss is wider than his health bar */if(this.boss)for(const u of this.units)if(u.hp>0&&u.windup<=0){const v=this.visual(u),x=Math.min(595,v.barX);blocked.push([x-134,v.barY-32,x+134,v.barY])}if(!dark&&comic)blocked.push([comic.x-106,comic.y-56,comic.x+106,comic.y+56]);
  const floating=dark?this.fx.filter(f=>f.tag||f.text?.startsWith('−')||answerWords.has(f.text??'')).slice(-3):this.fx;
- for(const [i,f] of floating.entries())if(!gates&&f.text)labels.push({key:f.tag??f.labelKey??f.text+':'+Math.round(f.max*100)+':'+i,text:f.text,x:f.x,y:f.y,size:dark?Math.min(25,f.size):f.size,color:f.color,alpha:Math.min(1,f.life*3),priority:f.tag?3:2,keep:this.scripted&&!f.tag});
+ for(const [i,f] of floating.entries())if(!gates&&f.text)labels.push({key:f.tag??f.labelKey??f.text+':'+Math.round(f.max*100)+':'+i,text:f.text,x:f.x,y:f.y,size:dark?Math.min(25,f.size):f.size,color:f.color,alpha:Math.min(1,f.life*3),priority:f.tag?3:2,keep:(this.scripted||this.chapterMarks)&&!f.tag});
  // Translate before wrapping: a phrase split into lines is no longer a dictionary entry.
  this.lastLabels=layoutLabels(labels.map(f=>({...f,text:tr(f.text)})),blocked,(text,size)=>{c.font=`900 ${size}px system-ui`;return c.measureText(text).width},this.labelPositions);this.labelPositions=new Map(this.lastLabels.map(f=>[f.key,f.rect]));
  for(const f of this.lastLabels){c.save();c.globalAlpha=f.alpha;c.font=`900 ${f.size}px system-ui`;c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineWidth=5;c.strokeStyle='#26354c';c.fillStyle=f.color;for(const [n,line] of f.lines.entries()){const y=f.y+(n-(f.lines.length-1)/2)*f.size*1.12;c.strokeText(line,f.x,y);c.fillText(line,f.x,y)}c.restore()}if(!dark)this.comics.draw(c,this.reducedMotion(),this.quality);
