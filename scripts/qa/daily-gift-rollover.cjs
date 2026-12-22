@@ -25,6 +25,9 @@ const key='lootborn-codex-v1:telegram:900000066';
   const start=new Date('2026-12-04T23:59:58Z');
   await page.clock.install({time:start});
   await page.clock.pauseAt(new Date(+start+100));
+  // A hero past the newcomer steps of the battle screen, so that the treasure chest is there.
+  const hero=require('./ui-fixture.cjs')(1,true);hero.daily='';
+  await page.addInitScript(({key,hero})=>{if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(hero))},{key,hero});
   await page.goto(base);
   const open=()=>page.getByRole('button',{name:'Награды',exact:true}).tap();
   const claim=page.getByRole('button',{name:'Забрать подарок',exact:true});
