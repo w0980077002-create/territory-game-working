@@ -52,6 +52,8 @@ export const pauseShift=(p:BossPattern)=>ordinary.action-p.action;
 /** Auto-battle answers a series only before its first blow, in the same window as an ordinary attack.
  * Breaking it between blows is left to the player's own sword: otherwise long series make auto-battle easier. */
 export const autoAnswers=(u:Fighter,p:BossPattern|undefined)=>u.actionTime-(p?p.action-ordinary.action:0)>.12;
+/** Time a running series still takes beyond an ordinary blow. A phase change in the middle must not wait for it. */
+export const seriesRest=(u:Fighter,p:BossPattern|undefined)=>p&&u.actionTime>0?Math.min(u.actionTime,Math.max(0,p.action-ordinary.action)):0;
 /** Blows that land while the action clock runs from `before` down to `after`: independent of the frame rate. */
 export const landed=(p:BossPattern,before:number,after:number)=>p.beats.filter(b=>b.left<before&&b.left>=after);
 

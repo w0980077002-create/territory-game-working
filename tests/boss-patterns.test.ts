@@ -100,6 +100,20 @@ test('auto-battle gets no extra time to break a series; the player does',()=>{
  assert.equal(autoAnswers({...u,actionTime:.2},undefined),true);assert.equal(autoAnswers({...u,actionTime:.1},undefined),false);
 });
 
+test('a phase change in the middle of a series does not delay the next blow',()=>{
+ const next=(scripted:boolean)=>{
+  const own=bossPatterns[boss];if(!scripted)delete bossPatterns[boss];
+  try{
+   const b=duel(lair()),u=b.units[0];u.max=u.hp=1e9;Object.assign(u,{strikes:2,ability:scripted?flurry.ability:'Удар булавой',windup:0,actionTime:scripted?flurry.action:.28});
+   let time=0,first=0,second=0;b.takeDamage=(()=>{if(!first){first=time;u.hp=.6e9}else if(!second&&time>first+1)second=time}) as typeof b.takeDamage;
+   for(;time<6&&!second;time+=.01)b.update(.01);
+   close(b);return [first,second];
+  }finally{bossPatterns[boss]=own}
+ };
+ const [a1,a2]=next(true),[e1,e2]=next(false);
+ assert.ok(Math.abs(a1-e1)<.03);assert.ok(Math.abs(a2-e2)<.05,`${a2} vs ${e2}`);
+});
+
 test('one leap of the dog covers the whole series',()=>{
  const b=duel(lair()),u=b.units[0];Object.assign(u,{ability:flurry.ability,windup:0,actionTime:flurry.action});b.brain.armed=.9;
  const taken:number[]=[];b.takeDamage=((_:number,mult=1)=>{taken.push(mult)}) as typeof b.takeDamage;
