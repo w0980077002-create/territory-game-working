@@ -125,5 +125,11 @@
  "Предел осколков · с {0}": "Shard limit · from {0}",
  "Предел печатей и осколков · с {0}": "Seal and shard limit · from {0}",
  "Донат": "Donate",
- "Наборы": "Sets"
+ "Наборы": "Sets",
+ "Дробь булавой": "Mace Flurry",
+ "Сокрушительный замах": "Crushing Swing",
+ "ТОЧНЫЙ КОНТРУДАР!": "PERFECT COUNTER!",
+ "СЕРИЯ СБИТА!": "FLURRY BROKEN!",
+ "СЕРИЯ ×{0}": "STREAK ×{0}",
+ "СЕРИЯ ×": "STREAK ×"
 }

@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {installHeadless,seedRandom,restoreRandom} from '../scripts/sim/bot';
+installHeadless();
+import {bossPatterns,currentPattern,landed,nextPattern,ordinary,pauseShift,telegraphOf} from '../src/game/BossPatterns';
+import {CombatVfx} from '../src/game/CombatVfx';
+import {Battle} from '../src/game/Battle';
+import {validEncounter} from '../src/game/snapshot';
+import {freshPlayer,useGame} from '../src/core/store';
+import {sagaOf} from '../src/saga/save';
+import {lairReviveCost} from '../src/saga/lair';
+import {miniIds,bossIds} from '../src/data/catalog';
+import {loadDictionary,translate} from '../src/i18n';
+import en from '../src/i18n/en.json';
+import polish from '../src/i18n/en.polish.json';
+
+const boss='capybara_bruiser',scripts=bossPatterns[boss],all=scripts.flat();
+const flurry=all.find(p=>p.kind==='flurry')!,crush=all.find(p=>p.kind==='crush')!;
+function lair(id=boss,mode='dungeon'){
+ const p=freshPlayer();p.chaosite=100;p.gold=1e6;p.level=12;sagaOf(p).box.lair={id};
+ useGame.setState({p,auto:false,panel:null,selected:null,recoveryRequired:false,speed:1,notice:()=>{}});
+ const b=new Battle({getContext:()=>({})} as unknown as HTMLCanvasElement);
+ b.mode=mode;b.spawn();b.entryPaid=true;b.running=true;b.phase='fight';b.intro=0;
+ return b;
+}
+/** Only the boss acts: the hero stays silent, companions stay home, nobody dodges. */
+function duel(b:Battle){
+ b.brain.guard=1e6;b.brain.dive=1e6;b.brain.rescued=true;b.autoCd=1e6;b.compCd=[1e6,1e6];b.maxHp=b.hp=1e9;b.syncStats=()=>false;b.timer=1e6;
+ if(b.followers)b.followers.thirdCooldown=1e6;
+ return b;
+}
+const close=(b:Battle)=>{b.stopped=true;b.unbind();restoreRandom()};
+
+test('every script keeps the ordinary damage and cycle length',()=>{
+ for(const order of Object.values(bossPatterns)){assert.equal(order.length,3);for(const p of order.flat()){
+  assert.ok(Math.abs(p.beats.reduce((n,b)=>n+b.share,0)-1)<1e-9,p.ability);
+  assert.ok(Math.abs(p.windup+p.action+pauseShift(p)-ordinary.windup-ordinary.action)<1e-9);
+  assert.ok(2.1/1.3+pauseShift(p)>.3,'a pause always remains');
+  assert.ok(p.windup>=ordinary.windup,'the warning is never shorter than before');
+  assert.equal(p.beats.at(-1)!.left,0);
+ }}
+});
+
+test('attack order depends on the phase and finished attacks only',()=>{
+ const u={id:boss,bossPhase:1,strikes:0} as never as Parameters<typeof nextPattern>[0];
+ const kinds=(phase:number)=>[0,1,2,3,4].map(strikes=>nextPattern({...u,bossPhase:phase,strikes})!.kind);
+ assert.deepEqual(kinds(1),['smash','smash','flurry','smash','smash']);
+ assert.deepEqual(kinds(2),['wave','flurry','wave','crush','wave']);
+ assert.deepEqual(kinds(3),['crush','flurry','wave','crush','flurry']);
+ assert.equal(nextPattern({...u,id:'moss_eater'}),undefined);
+ assert.equal(currentPattern({...u,ability:'Неизвестный удар'}),undefined);
+});
+
+test('each blow of a series lands once at any step',()=>{
+ for(const dt of [.004,.016,.05,.1,2]){let left=flurry.action,n=0;while(left>0){const next=Math.max(0,left-dt);n+=landed(flurry,left,next).length;left=next}assert.equal(n,3,String(dt))}
+});
+
+test('incoming damage over a long fight matches the ordinary boss at 30, 60 and 120 fps and speed ×2',()=>{
+ const total=(phase:number,dt:number)=>{
+  seedRandom(5);const b=duel(lair()),u=b.units[0];u.hp=u.max=1e9;u.hp=phase===1?1e9:phase===2?.6e9:.3e9;u.bossPhase=phase;
+  let sum=0;b.takeDamage=((attack:number,mult=1)=>{sum+=attack*mult}) as typeof b.takeDamage;
+  for(let t=0;t<240;t+=dt)b.update(dt);
+  close(b);return sum/u.atk;
+ };
+ for(const phase of [1,2,3])for(const dt of [1/120,1/60,1/30,.1]){
+  const scripted=total(phase,dt);delete bossPatterns[boss];
+  let legacy;try{legacy=total(phase,dt)}finally{bossPatterns[boss]=scripts}
+  assert.ok(Math.abs(scripted/legacy-1)<.05,`phase ${phase}, dt ${dt}: ${scripted} vs ${legacy}`);
+ }
+});
+
+test('a reload continues the same series without repeating a blow',()=>{
+ const b=duel(lair()),u=b.units[0];u.strikes=2;u.cd=0;b.update(.01);
+ assert.equal(u.ability,flurry.ability);
+ while(u.windup>0)b.update(.02);
+ let hits=0;b.takeDamage=(()=>{hits++}) as typeof b.takeDamage;
+ while(hits<1)b.update(.02);
+ const shot=JSON.parse(JSON.stringify(b.snapshot()));assert.ok(validEncounter(shot));close(b);
+ const c=duel(lair()),v=c.units[0];Object.assign(v,shot.units[0]);
+ let rest=0;c.takeDamage=(()=>{rest++}) as typeof c.takeDamage;
+ assert.equal(telegraphOf(v)!.done,1);
+ while(v.actionTime>0)c.update(.02);
+ assert.equal(rest,2);assert.equal(v.strikes,3);close(c);
+});
+
+test('the sword breaks the rest of a series and names a precise answer',()=>{
+ const words=(setup:(b:Battle)=>void)=>{const b=duel(lair());setup(b);b.fx=[];b.counterSkill(0);const u=b.units[0],out={word:b.fx.find(f=>f.text)?.text,exposed:u.exposed,cd:u.cd,action:u.actionTime,windup:u.windup};close(b);return out};
+ const start=(p:typeof flurry,windup:number,action=0)=>(b:Battle)=>Object.assign(b.units[0],{ability:p.ability,windup,castTotal:p.windup,actionTime:action});
+ const early=words(start(crush,.8)),precise=words(start(crush,.2)),series=words(start(flurry,0,.5));
+ assert.deepEqual([early.word,precise.word,series.word],['СОРВАНО!','ТОЧНЫЙ КОНТРУДАР!','СЕРИЯ СБИТА!']);
+ for(const r of [early,precise,series])assert.deepEqual([r.exposed,r.cd,r.action,r.windup],[early.exposed,2.5,0,0],'the reward is the same');
+ assert.equal(words(start(crush,1.4)).word,undefined,'too early: nothing happens');
+});
+
+test('one leap of the dog covers the whole series',()=>{
+ const b=duel(lair()),u=b.units[0];Object.assign(u,{ability:flurry.ability,windup:0,actionTime:flurry.action});b.brain.armed=.9;
+ const taken:number[]=[];b.takeDamage=((_:number,mult=1)=>{taken.push(mult)}) as typeof b.takeDamage;
+ while(u.actionTime>0)b.update(.02);
+ assert.ok(Math.abs(taken.reduce((a,n)=>a+n,0)-b.brain.guardCut)<1e-9,String(taken));close(b);
+});
+
+test('a fatal blow ends the series: a revived hero is not hit by its remainder',()=>{
+ const b=lair(),u=b.units[0];seedRandom(3);b.brain.guard=1e6;b.brain.rescued=true;b.compCd=[1e6,1e6];b.autoCd=1e6;
+ u.atk=1e9;Object.assign(u,{ability:flurry.ability,windup:0,actionTime:flurry.action});b.checkpoint();
+ for(let i=0;i<60&&b.phase==='fight';i++)b.update(.02);
+ assert.equal(b.phase,'defeat');assert.equal(u.actionTime,0);
+ assert.ok(useGame.getState().p.lairAttempt,'the paid attempt is kept');
+ u.actionTime=.5; // as restored from the checkpoint written by the fatal blow
+ const gold=useGame.getState().p.gold;
+ assert.equal(b.reviveLair(b.id,0),true);
+ assert.equal(useGame.getState().p.gold,gold-lairReviveCost(b.stage));
+ assert.equal(u.actionTime,0);assert.equal(b.phase,'fight');close(b);
+});
+
+test('scripts are limited to the Lair, which the server does not replay',()=>{
+ for(const mode of ['campaign','farm','arena','darkness']){const b=lair();b.mode=mode;assert.equal(b.scripted,false,mode);close(b)}
+ for(const id of Object.keys(bossPatterns)){assert.ok(miniIds.includes(id));assert.ok(!bossIds.includes(id))}
+ const other=lair('moss_eater');assert.equal(other.scripted,false);close(other);
+});
+
+test('new accents are bounded and short-lived; new words have English text',()=>{
+ const v=new CombatVfx();for(let i=0;i<60;i++){v.phase(1,1,2);v.parry(1,1,true);v.evade(1,1)}
+ assert.ok(v.list.length<=24);v.step(2);assert.equal(v.list.length,0);
+ loadDictionary({...en,...polish} as Record<string,string>);
+ for(const text of [...all.map(p=>p.ability),'ТОЧНЫЙ КОНТРУДАР!','СЕРИЯ СБИТА!','СЕРИЯ ×10'])assert.doesNotMatch(translate(text),/[А-Яа-я]/,text);
+});

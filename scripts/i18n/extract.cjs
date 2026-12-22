@@ -19,7 +19,8 @@ function scan(file){
  v(sf)}
 walk(root);
 const list=[...out.values()].filter(x=>!x.file.startsWith('i18n'));
-const dict=JSON.parse(fs.readFileSync(path.join(root,'i18n/en.json'),'utf8'));
+// The game loads both files (see startTranslation), so either one counts.
+const dict=Object.assign({},...['en.json','en.polish.json'].map(name=>JSON.parse(fs.readFileSync(path.join(root,'i18n',name),'utf8'))));
 // Template fragments are covered when the whole {0}-pattern they belong to is translated.
 const patterns=list.filter(x=>x.kind==='pattern'&&dict[x.ru]);
 const covered=x=>dict[x.ru]||x.kind==='exact'&&patterns.some(p=>p.file===x.file&&p.ru.includes(x.ru.trim()));
