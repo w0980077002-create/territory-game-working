@@ -104,7 +104,8 @@ test('a phase change in the middle of a series does not delay the next blow',()=
  const next=(scripted:boolean)=>{
   const own=bossPatterns[boss];if(!scripted)delete bossPatterns[boss];
   try{
-   const b=duel(lair()),u=b.units[0];u.max=u.hp=1e9;Object.assign(u,{strikes:2,ability:scripted?flurry.ability:'Удар булавой',windup:0,actionTime:scripted?flurry.action:.28});
+   const b=duel(lair()),u=b.units[0];u.max=u.hp=1e9;// The sixth attack is a series, the seventh an ordinary wind-up; a long one may start a little later.
+   Object.assign(u,{strikes:5,ability:scripted?flurry.ability:'Удар булавой',windup:0,actionTime:scripted?flurry.action:.28});
    let time=0,first=0,second=0;b.takeDamage=((_:number,mult?:number)=>{if(mult===undefined)return;/* the shockwave of phase II */if(!first){first=time;u.hp=.6e9}else if(!second&&time>first+1)second=time}) as typeof b.takeDamage;
    for(;time<6&&!second;time+=.01)b.update(.01);
    close(b);return [first,second];
