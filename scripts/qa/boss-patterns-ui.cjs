@@ -86,5 +86,5 @@ async function scenario(browser,width,height,lang,keeper){
 }
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
- try{for(const keeper of keepers)for(const lang of ['ru','en'])await Promise.all([[320,568],[360,780],[390,844],[430,932]].map(([w,h])=>scenario(browser,w,h,lang,keeper)))}finally{await browser.close()}
+ try{for(const keeper of keepers.filter(k=>!process.env.KEEPER||k.id===process.env.KEEPER))for(const lang of ['ru','en'])await Promise.all([[320,568],[360,780],[390,844],[430,932]].map(([w,h])=>scenario(browser,w,h,lang,keeper)))}finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
