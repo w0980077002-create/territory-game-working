@@ -5,12 +5,13 @@
  *    starts earlier and a series is paid back from the pause after it, so damage per cycle and cycle length stay as they were.
  *  - The next attack depends only on the phase and the number of finished attacks, and the running one is
  *    identified by its name. Both are already saved, so a reload continues the same series and saves need no new field.
- *  - Campaign bosses are NOT here: the server replays those fights with its own build of Battle.ts. Add them
+ *  - Scripts work in the Lair and in the Dark Realm, where the fight is local.
+ *  - Campaign fights are NOT scripted: the server replays those fights with its own build of Battle.ts. Add them
  *    only together with a deploy of the vvr-campaign Edge Function.
  */
 import type {Fighter} from '../core/types';
 import type {Sfx} from './AudioDirector';
-export type PatternKind='smash'|'flurry'|'wave'|'crush'|'drill'|'roots'|'drain';
+export type PatternKind='smash'|'flurry'|'wave'|'crush'|'drill'|'roots'|'drain'|'web'|'spores'|'breath';
 /** `left` — seconds of the action still to run when the blow lands; `share` — part of the ordinary damage. */
 export interface Beat {left:number;share:number}
 export interface BossPattern {kind:PatternKind;ability:string;windup:number;action:number;beats:readonly Beat[];cue?:Sfx;tone?:string;/** Phase I of the Moss Eater: the blow heals him, so a stream towards him is shown. */drains?:boolean}
@@ -21,7 +22,7 @@ export const ordinary={windup:1.15,action:.28} as const;
  * A break adds one mark, a precise one (in the last `window` real seconds before the blow) two; three marks stagger
  * the boss: he stands open and cannot attack. Mutable only so that the simulation can compare «with» and «without».
  */
-export const mastery={window:.5,marks:3,precise:2,refund:1.5,stagger:2.5};
+export const mastery={window:.5,marks:3,precise:2,refund:1.5,/** Named blows of a realm lord come about 5 s apart, the sword recharges in 6: breaking one leaves time for the other. */named:3,stagger:2.5};
 /** The action clock value below which Battle.counterSkill no longer breaks a blow. */
 const TOO_LATE=.08;
 export type Answer='none'|'break'|'precise';
@@ -53,6 +54,32 @@ const moss={
  lash:{kind:'roots',ability:'Хлёст корней',windup:1.15,action:.92,beats:[{left:.64,share:.6},{left:.32,share:.2},{left:0,share:.2}],cue:'whoosh'},
  wrath:{kind:'crush',ability:'Гнев чащи',windup:1.6,action:.28,beats:single,cue:'growl',tone:'#5fae2c'},
 } as const satisfies Record<string,BossPattern>;
+// Lords of the Dark Realm. All but the Minotaur strike from afar: a beat is a shot, and the blow is its arrival.
+const spider={
+ net:{kind:'web',ability:'Ловчая сеть',windup:1.15,action:.28,beats:single},
+ volley:{kind:'flurry',ability:'Залп паутины',windup:1.15,action:.92,beats:[{left:.64,share:.6},{left:.32,share:.2},{left:0,share:.2}],cue:'whoosh',tone:'#e6e9ff'},
+ venom:{kind:'web',ability:'Паутина и яд',windup:1.15,action:.28,beats:single,tone:'#8fe04b'},
+ cocoon:{kind:'crush',ability:'Кокон матриарха',windup:1.6,action:.28,beats:single,cue:'growl',tone:'#c9a8ff'},
+} as const satisfies Record<string,BossPattern>;
+const fungal={
+ cloud:{kind:'spores',ability:'Споровое облако',windup:1.15,action:.28,beats:single},
+ drip:{kind:'flurry',ability:'Споровая капель',windup:1.15,action:.92,beats:[{left:.64,share:.6},{left:.32,share:.2},{left:0,share:.2}],cue:'dig',tone:'#a6d930'},
+ burst:{kind:'spores',ability:'Взрыв спор',windup:1.15,action:.28,beats:single,tone:'#ff8ad1',drains:true},
+ bloom:{kind:'crush',ability:'Великое цветение',windup:1.6,action:.28,beats:single,cue:'growl',tone:'#ff8ad1',drains:true},
+} as const satisfies Record<string,BossPattern>;
+const minotaur={
+ stomp:{kind:'smash',ability:'Топот минотавра',windup:1.15,action:.28,beats:single},
+ triple:{kind:'flurry',ability:'Тройной топот',windup:1.15,action:.92,beats:[{left:.64,share:.6},{left:.32,share:.2},{left:0,share:.2}],cue:'dig'},
+ charge:{kind:'drill',ability:'Бросок быка',windup:1.15,action:.28,beats:single,cue:'whoosh',tone:'#e0563a'},
+ avalanche:{kind:'wave',ability:'Грохот лавины',windup:1.15,action:.28,beats:single,tone:'#6fc4ff'},
+ horns:{kind:'crush',ability:'Рога лабиринта',windup:1.6,action:.28,beats:single,cue:'growl'},
+} as const satisfies Record<string,BossPattern>;
+const abyss={
+ breath:{kind:'breath',ability:'Дыхание Бездны',windup:1.15,action:.28,beats:single},
+ meteors:{kind:'flurry',ability:'Град метеоров',windup:1.15,action:.92,beats:[{left:.64,share:.6},{left:.32,share:.2},{left:0,share:.2}],cue:'whoosh',tone:'#ff6a1f'},
+ storm:{kind:'breath',ability:'Огненный шторм',windup:1.15,action:.28,beats:single,cue:'growl',tone:'#ff3d28'},
+ cinder:{kind:'crush',ability:'Испепеление',windup:1.6,action:.28,beats:single,cue:'growl'},
+} as const satisfies Record<string,BossPattern>;
 /** Boss → attack order for phases I, II and III. */
 export const bossPatterns:Record<string,readonly (readonly BossPattern[])[]>={
  capybara_bruiser:[
@@ -70,6 +97,26 @@ export const bossPatterns:Record<string,readonly (readonly BossPattern[])[]>={
   [moss.spikes,moss.lash,moss.spikes,moss.wrath],
   [moss.lash,moss.wrath,moss.spikes],
  ],
+ spider_queen:[
+  [spider.net,spider.volley,spider.net],
+  [spider.venom,spider.volley,spider.venom,spider.cocoon],
+  [spider.cocoon,spider.volley,spider.venom],
+ ],
+ fungal_king:[
+  [fungal.cloud,fungal.drip,fungal.cloud],
+  [fungal.burst,fungal.drip,fungal.bloom],
+  [fungal.bloom,fungal.burst,fungal.drip],
+ ],
+ minotaur_echo:[
+  [minotaur.stomp,minotaur.charge,minotaur.triple],
+  [minotaur.avalanche,minotaur.triple,minotaur.charge,minotaur.horns],
+  [minotaur.horns,minotaur.triple,minotaur.avalanche],
+ ],
+ fire_abyss_lord:[
+  [abyss.breath,abyss.meteors,abyss.breath],
+  [abyss.storm,abyss.meteors,abyss.cinder],
+  [abyss.cinder,abyss.meteors,abyss.storm],
+ ],
 };
 const scripts=(id:string)=>Object.hasOwn(bossPatterns,id)?bossPatterns[id]:undefined;
 export function nextPattern(u:Fighter):BossPattern|undefined{
@@ -81,6 +128,8 @@ export function currentPattern(u:Fighter):BossPattern|undefined{
  if(!u.ability)return;
  for(const order of scripts(u.id)??[])for(const p of order)if(p.ability===u.ability)return p;
 }
+/** The named blow of a realm lord at a new phase. Battle keeps its own rules for it; this only shows it on the ground. */
+export const ultimatePattern=(u:Fighter):BossPattern=>({kind:'crush',ability:u.ability,windup:u.castTotal||ordinary.windup,action:ordinary.action,beats:single,tone:'#b06bff'});
 /** A longer wind-up starts this much earlier, so its blow lands exactly when an ordinary one would. */
 export const earlyStart=(p:BossPattern|undefined)=>p?Math.max(0,p.windup-ordinary.windup):0;
 /** The pause after a series is shorter by the time the series took beyond an ordinary blow. */
@@ -94,8 +143,8 @@ export const seriesRest=(u:Fighter,p:BossPattern|undefined)=>p&&u.actionTime>0?M
 export const landed=(p:BossPattern,before:number,after:number)=>p.beats.filter(b=>b.left<before&&b.left>=after);
 
 export interface Telegraph {pattern:BossPattern;/** 0…1 */progress:number;/** What pressing the sword right now would do. */answer:Answer;/** Beats already landed. */done:number}
-export function telegraphOf(u:Fighter,answer:Answer='none'):Telegraph|undefined{
- const pattern=u.hp>0?currentPattern(u):undefined;if(!pattern)return;
+export function telegraphOf(u:Fighter,answer:Answer='none',pattern=currentPattern(u)):Telegraph|undefined{
+ if(!pattern||u.hp<=0)return;
  if(u.windup>0)return {pattern,progress:1-Math.min(1,u.windup/(u.castTotal||pattern.windup)),answer,done:0};
  if(u.actionTime>0)return {pattern,progress:1,answer,done:pattern.beats.filter(b=>b.left>=u.actionTime).length};
 }
@@ -107,11 +156,14 @@ export function bossMotion(t:Telegraph|undefined,clock:number){
  if(t.pattern.kind==='flurry')return p<1?{dx:4*p,dy:-Math.abs(Math.sin(clock*11))*5*p}:{dx:-6-4*t.done,dy:0};
  if(t.pattern.kind==='drill')return p<1?{dx:12*p+Math.sin(clock*38)*2.5*p,dy:0}:{dx:-14,dy:0};
  if(t.pattern.kind==='roots')return p<1?{dx:0,dy:-7*Math.sin(p*Math.PI)}:{dx:0,dy:3};
+ if(t.pattern.kind==='spores')return {dx:0,dy:p<1?-Math.abs(Math.sin(clock*7))*6*p:4};
+ if(t.pattern.kind==='breath')return p<1?{dx:12*p,dy:-4*p}:{dx:-12,dy:2};
+ if(t.pattern.kind==='web')return {dx:p<1?6*p:-8,dy:p<1?-5*Math.sin(p*Math.PI):0};
  if(t.pattern.kind==='drain')return {dx:p<1?-6*p:6,dy:0};
  if(t.pattern.kind==='wave')return {dx:p<1?8*p:-8,dy:0};
  return {dx:0,dy:0};
 }
-const ink='#241726',tone:Record<PatternKind,string>={smash:'#ff9a2e',flurry:'#ffc814',wave:'#a45cff',crush:'#ff3d28',drill:'#ff7a1f',roots:'#4fb52f',drain:'#35c46b'};
+const ink='#241726',tone:Record<PatternKind,string>={smash:'#ff9a2e',flurry:'#ffc814',wave:'#a45cff',crush:'#ff3d28',drill:'#ff7a1f',roots:'#4fb52f',drain:'#35c46b',web:'#dfe6ff',spores:'#a6d930',breath:'#ff7a1f'};
 /** Danger marks on the ground. Shape names the attack, filling shows the time left, a cyan rim means «the sword breaks it now», a golden one «precisely now». */
 export function paintTelegraph(c:CanvasRenderingContext2D,t:Telegraph,heroX:number,bossX:number,ground:number,quality:number,reduced:boolean,clock:number){
  const color=t.pattern.tone??tone[t.pattern.kind],open=t.answer!=='none',rim=t.answer==='precise'?'#ffe45c':open?'#c2faff':color,p=t.progress,pulse=reduced?0:Math.sin(clock*14)*.08;
@@ -143,6 +195,26 @@ export function paintTelegraph(c:CanvasRenderingContext2D,t:Telegraph,heroX:numb
   c.globalAlpha=1;c.strokeStyle=rim;c.lineWidth=4;c.lineJoin='round';
   for(let k=0;k<3;k++){const at=x+k*20;if(at>bossX)break;c.beginPath();c.moveTo(at+10,ground-10);c.lineTo(at,ground);c.lineTo(at+10,ground+10);c.stroke()}
   disc(heroX,58,p,true);
+ }else if(t.pattern.kind==='web'){
+  // A net tightening around the hero.
+  const r=76;disc(heroX,r,p,true);
+  c.save();c.translate(heroX,ground);c.scale(1,.24);c.globalAlpha=.95;c.strokeStyle=ink;c.lineWidth=7;
+  const net=()=>{for(let i=0;i<8;i++){const a=i*Math.PI/4;c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(a)*r,Math.sin(a)*r);c.stroke()}for(const k of [.4,.72]){c.beginPath();for(let i=0;i<=8;i++){const a=i*Math.PI/4;c.lineTo(Math.cos(a)*r*k*p,Math.sin(a)*r*k*p)}c.stroke()}};
+  net();c.strokeStyle='#ffffff';c.lineWidth=3;net();c.restore();
+ }else if(t.pattern.kind==='spores'){
+  // A cloud settling from the boss: bubbles light up one after another.
+  const at=[[-58,30],[0,44],[60,30],[116,24]];
+  for(const [i,[dx,r]] of at.entries()){const k=Math.max(0,Math.min(1,p*at.length-(at.length-1-i)));if(i!==1)disc(heroX+dx,r,k,k>0)}
+  disc(heroX,at[1][1]+14,p,true);
+  c.fillStyle=color;c.strokeStyle=ink;c.lineWidth=2.5;const n=quality>.6?8:4;
+  for(let i=0;i<n;i++){const k=reduced?(i+.5)/n:(clock*.6+i/n)%1;c.globalAlpha=(.3+.7*p)*(1-k);c.beginPath();c.arc(heroX-50+i*150/n,ground-6-k*46,4+3*(1-k),0,Math.PI*2);c.stroke();c.fill()}
+ }else if(t.pattern.kind==='breath'){
+  // A cone of fire opening from the boss over the hero.
+  const far=heroX-62,cone=(k:number,half:number)=>{const x=bossX+(far-bossX)*k;c.beginPath();c.moveTo(bossX,ground-5);c.lineTo(x,ground-half*k);c.lineTo(x,ground+half*k);c.lineTo(bossX,ground+5);c.closePath()};
+  c.lineJoin='round';c.globalAlpha=.25;c.fillStyle=color;cone(1,22);c.fill();c.globalAlpha=.85;c.strokeStyle=ink;c.lineWidth=7;c.stroke();
+  c.globalAlpha=1;c.strokeStyle=rim;c.lineWidth=t.answer==='precise'?5:3.5;c.stroke();
+  c.globalAlpha=.7+pulse;c.fillStyle=color;cone(p,20);c.fill();
+  c.globalAlpha=.8;c.fillStyle='#ffe08a';cone(p*.8,9);c.fill();
  }else if(t.pattern.kind==='drain'){
   disc(heroX,62,p,true);
  }else if(t.pattern.kind==='flurry'){

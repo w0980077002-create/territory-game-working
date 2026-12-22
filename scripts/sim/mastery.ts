@@ -20,7 +20,7 @@ function fight(seed:number,heroClass:Hero,style:Style,stage:number,level:number,
  const r={win:b.phase==='victory',time:b.combatTime};b.stopped=true;b.unbind();restoreRandom();return r;
 }
 for(const hero of ['berserker','ranger','runologist'] as const)for(const [stage,level] of [[1,4],[10,14],[16,24],[20,26]] as const){
- const cell=(style:Style,on:boolean,speed:1|2=1)=>{Object.assign(mastery,on?live:{marks:Infinity,refund:0});let w=0,t=0;for(let s=1;s<=fights;s++){const r=fight(s*7919,hero,style,stage,level,speed);w+=+r.win;t+=r.time}return `${(100*w/fights).toFixed(0)}%/${(t/fights).toFixed(1)}s`};
+ const cell=(style:Style,on:boolean,speed:1|2=1)=>{Object.assign(mastery,on?live:{marks:Infinity,refund:0,named:0});let w=0,t=0;for(let s=1;s<=fights;s++){const r=fight(s*7919,hero,style,stage,level,speed);w+=+r.win;t+=r.time}return `${(100*w/fights).toFixed(0)}%/${(t/fights).toFixed(1)}s`};
  console.log(id.slice(0,8),hero.padEnd(10),`${stage}/${level}`.padEnd(6),'auto',cell('auto',false),'→',cell('auto',true),'| tap',cell('tap',false),'→',cell('tap',true),'| master',cell('master',false),'→',cell('master',true),'| ×2 tap',cell('tap',true,2),'master',cell('master',true,2));
 }
 process.exit(0);
