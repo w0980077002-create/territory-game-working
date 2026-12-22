@@ -84,7 +84,7 @@ export function AdDragon(){
   {offer==='ready'&&<CardDialog title="Дракон с подарком" onClose={()=>setOffer(undefined)} actions={<>
    <button type="button" className="action" disabled={busy} onClick={()=>void watch()}>{busy?'Проверяем просмотр…':'Смотреть рекламу'}</button>
    <button type="button" className="action secondary" onClick={()=>setOffer(undefined)}>Нет, спасибо</button></>}>
-   <div className="ad-dragon-offer"><DragonArt still/><p>Посмотрите короткую рекламу по желанию — дракон оставит {rewardText(adReward(useGame.getState().p,'dragon',1))}. Без просмотра награды нет. До 2 даров дракона в сутки.</p></div>
+   <div className="ad-dragon-offer"><DragonArt still/><p>Посмотрите короткую рекламу по желанию — дракон оставит {rewardText(adReward(useGame.getState().p,'dragon',1))}. Без просмотра награды нет. До 4 даров дракона в сутки.</p></div>
   </CardDialog>}
   {(offer==='closed'||offer==='checking')&&<CardDialog title="Дракон с подарком" onClose={()=>setOffer(undefined)} actions={
    <button type="button" className="action secondary" onClick={()=>setOffer(undefined)}>Понятно</button>}>
