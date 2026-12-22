@@ -11,6 +11,7 @@ import {freshPlayer,useGame} from '../src/core/store';
 import {sagaOf} from '../src/saga/save';
 import {lairReviveCost} from '../src/saga/lair';
 import {miniIds,bossIds} from '../src/data/catalog';
+import {floorBoss,newRealmRun,realmBox} from '../src/dark/realm';
 import {loadDictionary,translate} from '../src/i18n';
 import en from '../src/i18n/en.json';
 import polish from '../src/i18n/en.polish.json';
@@ -48,7 +49,7 @@ test('attack order depends on the phase and finished attacks only',()=>{
  assert.deepEqual(kinds(1),['smash','smash','flurry','smash','smash']);
  assert.deepEqual(kinds(2),['wave','flurry','wave','crush','wave']);
  assert.deepEqual(kinds(3),['crush','flurry','wave','crush','flurry']);
- assert.equal(nextPattern({...u,id:'minotaur_echo'}),undefined);
+ assert.equal(nextPattern({...u,id:'08_armored_boar'}),undefined);
  assert.equal(currentPattern({...u,ability:'Неизвестный удар'}),undefined);
 });
 
@@ -141,7 +142,7 @@ test('three marks stagger the boss: precise answers count twice, auto-battle ear
  const b=p('ranger');
  assert.ok(swing(b,.2).includes('КОНТРУДАР!'));assert.equal(b.perk.stagger,2);assert.equal(b.cooldowns[0],6-mastery.refund);
  assert.ok(validEncounter(JSON.parse(JSON.stringify(b.snapshot()))));assert.equal(b.snapshot().perk!.stagger,2,'marks survive a reload');
- assert.ok(swing(b,.8).includes('ОШЕЛОМЛЁН!'));assert.equal(b.perk.stagger,0);assert.equal(b.cooldowns[0],6);
+ assert.ok(swing(b,.8).includes('ОШЕЛОМЛЁН!'));assert.equal(b.perk.stagger,0);assert.equal(b.cooldowns[0],mastery.stagger,'the sword is ready when the boss comes to');
  assert.equal(b.stun,mastery.stagger);assert.ok(b.units[0].exposed!>=mastery.stagger);
  let hits=0;b.takeDamage=(()=>{hits++}) as typeof b.takeDamage;for(let t=0;t<mastery.stagger;t+=.02)b.update(.02);
  assert.equal(hits,0,'a staggered boss does not attack');close(b);
@@ -181,10 +182,35 @@ test('a fatal blow ends the series: a revived hero is not hit by its remainder',
  assert.equal(u.actionTime,0);assert.equal(b.phase,'fight');close(b);
 });
 
-test('scripts are limited to the Lair, which the server does not replay',()=>{
- for(const mode of ['campaign','farm','arena','darkness']){const b=lair();b.mode=mode;assert.equal(b.scripted,false,mode);close(b)}
- for(const id of Object.keys(bossPatterns)){assert.ok(miniIds.includes(id));assert.ok(!bossIds.includes(id))}
- assert.deepEqual(Object.keys(bossPatterns).sort(),[...miniIds].sort(),'every keeper has a script');
+test('scripts run in the Lair and the Dark Realm only: the server replays campaign fights',()=>{
+ assert.deepEqual(Object.keys(bossPatterns).sort(),[...miniIds,...bossIds].sort(),'every boss has a script');
+ for(const mode of ['campaign','arena','farm']){const b=lair();b.mode=mode;b.boss=true;assert.equal(b.scripted,false,mode);close(b)}
+ for(const id of bossIds){const b=lord(id);assert.equal(b.units[0].id,id);assert.equal(b.scripted,true);close(b)}
+});
+/** The final room of the first floor whose lord is `id`, or of his named floor with ultimates. */
+function lord(id:string,named=false){
+ const floor=named?[5,10,15,20].find(f=>floorBoss(f)===id)!:bossIds.indexOf(id)+1,p=freshPlayer();p.level=12;p.darkFloor=floor;
+ const run=newRealmRun(floor,'ward','test');run.r=6;run.stage='FINAL_BOSS';run.total=1;realmBox(p).run=run;
+ useGame.setState({p,auto:false,panel:null,selected:null,recoveryRequired:false,speed:1,notice:()=>{}});
+ const b=new Battle({getContext:()=>({})} as unknown as HTMLCanvasElement);b.mode='darkness';b.spawn();b.entryPaid=true;b.running=true;b.phase='fight';b.intro=0;return b;
+}
+test('the named blow of a realm lord is shown and can be answered, its rules stay',()=>{
+ for(const id of bossIds){
+  const b=duel(lord(id,true)),u=b.units[0];u.max=1e9;u.hp=.6e9;b.update(.01);
+  assert.ok(b.ultimate(u),id);assert.equal(currentPattern(u),undefined,'not a script of its own');
+  assert.ok(Math.abs(u.windup-2.1)<.02);assert.equal(b.swordAnswer(u),'none');
+  while(b.swordAnswer(u)==='none')b.update(.02);assert.equal(b.swordAnswer(u),'break');
+  const held=JSON.parse(JSON.stringify(b.snapshot()));assert.ok(validEncounter(held));
+  while(b.swordAnswer(u)==='break')b.update(.02);assert.equal(b.swordAnswer(u),'precise');
+  while(u.windup>0||u.actionTime>0)b.update(.02);assert.ok(b.hazard.remaining>2.5,'the field still follows');
+  // Broken by hand it brings two marks and half of the sword's recharge; by auto-battle nothing.
+  for(const automatic of [false,true]){
+   Object.assign(u,{ability:held.units[0].ability,windup:.7,castTotal:2.1,actionTime:0});b.cooldowns=[0,0,0];b.projectiles=[];b.perk.stagger=0;b.stun=0;
+   b.skill(0,automatic);for(let i=0;i<120&&u.windup>0;i++)b.stepProjectiles(.01);
+   assert.equal(u.windup,0);assert.equal(b.perk.stagger,automatic?0:2);assert.equal(b.cooldowns[0],automatic?6:6-mastery.named);
+  }
+  close(b);
+ }
 });
 
 test('new accents are bounded and short-lived; new words have English text',()=>{
