@@ -179,9 +179,9 @@ async function checkCard(page,label,lang){
    const box=page.getByPlaceholder('Имя, @username или ID');
    await box.fill('@bjorn');
    await page.getByRole('button',{name:'Найти',exact:true}).tap();
-   assert.ok(calls.some(c=>c.action==='admin_founders'&&c.body.kind==='find'&&c.body.query==='@bjorn'));
    const results=page.getByLabel('Найденные игроки');
    await results.waitFor();
+   assert.ok(calls.some(c=>c.action==='admin_founders'&&c.body.kind==='find'&&c.body.query==='@bjorn'));
    // Each result: avatar (Telegram picture or the first letter), name, @username · ID, red balance.
    const first=results.getByRole('button').first();
    assert.match(await first.innerText(),/Бьорн[\s\S]*@bjorn_iron · ID 92077[\s\S]*125\.5/);
