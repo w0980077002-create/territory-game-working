@@ -82,3 +82,10 @@ test('static origin inventory includes HTTPS/WSS only and never prints query or 
   const result=await auditGamePixDist(dir,{sdkUrl});
   assert.deepEqual(result.observedOrigins,['https://api.example.test','https://sdk.example.test','wss://arena.example.test:9443']);
 });
+test('official manual lifecycle configuration may precede SDK but arbitrary inline code may not',async t=>{
+  const config='<script>window.GamePixConfig = { lifecycle: \'manual\' };</script>';
+  const dir=await fixture(t,{'index.html':config+good,'assets/app.js':'void 0;'});
+  assert.equal((await auditGamePixDist(dir,{sdkUrl})).ok,true);
+  const invalid=await fixture(t,{'index.html':config.replace('</script>','localStorage.clear();</script>')+good,'assets/app.js':'void 0;'});
+  assert.ok(codes(await auditGamePixDist(invalid,{sdkUrl})).includes('sdk-order'));
+});
