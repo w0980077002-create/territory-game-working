@@ -43,6 +43,7 @@ jobs:
           done
           node scripts/qa/arena-mythic-regression.cjs
           node scripts/qa/w066-ui.cjs
+          node scripts/qa/faction-week-ui.cjs
           node scripts/qa/shop2-ui.cjs
           node scripts/qa/ad-places-ui.cjs
           node scripts/qa/treasure-chest-ui.cjs
@@ -56,6 +57,7 @@ jobs:
           node scripts/qa/game-red-ui.cjs
           node scripts/qa/founders-ui.cjs
           node scripts/qa/founders-1000-ui.cjs
+          node scripts/qa/growth-share-ui.cjs
       - name: Build the W066 Arena and Campaign Edge Functions
         run: |
           npm run arena:edge:build

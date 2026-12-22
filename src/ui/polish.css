@@ -321,7 +321,16 @@
 .treasure-shop .shop-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .treasure-shop .shop-tabs > button { font-size: 9.5px; letter-spacing: -.1px; hyphens: auto; }
 
-/* First start: the axes pulse until the very first fight begins. */
+/* First start: one clear action on the battlefield plus the existing axes. At 320×568 the 122 design pixels are at least 44 device pixels. */
+.game .battle-row.first-start-row { top: 798px; }
+.game .battle-row.first-start-row .battle-status.first-start {
+  width: 440px; flex: 0 1 440px; height: 122px; padding: 5px 12px; display: flex; flex-direction: column;
+  justify-content: center; align-items: center; gap: 3px; font-size: 38px; line-height: 1.05; white-space: normal;
+  background: linear-gradient(#704a1b, #38230e); border-color: #f4cd76; color: #fff8df;
+  box-shadow: inset 0 1px #ffe1a0, 0 3px 12px #120d06b0;
+}
+.game .battle-row.first-start-row .battle-status.first-start small { font-size: 27px; line-height: 1.05; font-weight: 600; color: #ffebba; }
+/* The axes pulse until the very first fight begins. */
 .bottom .central.first-start { animation: first-start-pulse 1.4s ease-in-out infinite; }
 @keyframes first-start-pulse { 0%,100% { filter: drop-shadow(0 0 0 rgba(255,214,120,0)); } 50% { filter: drop-shadow(0 0 14px rgba(255,214,120,.95)); } }
 @media (prefers-reduced-motion: reduce) { .bottom .central.first-start { animation: none; filter: drop-shadow(0 0 10px rgba(255,214,120,.9)); } }

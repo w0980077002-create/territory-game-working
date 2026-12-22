@@ -157,7 +157,12 @@ const slotNames={weapon:'Оружие',armor:'Доспех',helmet:'Шлем',sh
   const fresh=await state();assert.equal(fresh.level,1);
   const newHero=new URL(page.url()).searchParams.get('hero');
   const axes=page.locator('.bottom>.central');
-  await axes.tap();await page.waitForFunction(()=>window.__lootborn.battle.running);
+  const firstAction=page.locator('.battle-status.first-start');
+  await firstAction.waitFor();
+  const firstZone=await measure(firstAction,'first battle action');
+  if(height!==560)assert.ok(firstZone.height>=44&&firstZone.width>=44,'new player target at least 44px');
+  await firstAction.tap();await page.waitForFunction(()=>window.__lootborn.battle.running);
+  assert.equal(await firstAction.count(),0,'onboarding disappears while fighting');
   await axes.tap();await page.waitForFunction(()=>!window.__lootborn.battle.running);
   await page.waitForFunction(id=>!!localStorage.getItem('lootborn-codex-v1:test:'+id),newHero);
   // 5) the original hero is intact after reload and the new one is listed under «Мои герои»

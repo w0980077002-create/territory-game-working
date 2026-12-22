@@ -29,6 +29,8 @@ async function actor(browser,viewport,user,level=1,attack){
  const page=await context.newPage();
  const errors=[];
  page.on('pageerror',error=>errors.push(error.message));
+ // Install before the game creates timers. Signed two-player sessions use real time.
+ if(!user)await page.clock.install({time:new Date()});
  await page.goto(base+(user?'/?arenaLocal='+user:'/'));
  await button(page,'Арена').tap();
  await page.getByRole('heading',{name:'ТОП-50 Арены'}).waitFor();
@@ -62,8 +64,13 @@ async function layout(page,size,terminal=false){
 async function bots(browser,width,height,name,size){
  const {page,context,errors}=await actor(browser,{width,height});
  try{
-  await page.clock.install({time:new Date()});
-  await button(page,new RegExp('^'+name+' ')).tap();
+  try{
+   await button(page,new RegExp('^'+name+' ')).tap();
+  }catch(error){
+   console.error('Arena mode unavailable',width,name,errors,await page.locator('.vvr-mode-start').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label'))));
+   await page.screenshot({path:screenshots+'mode-failure-'+width+'.png'}).catch(()=>{});
+   throw error;
+  }
   await page.getByText(/Поиск ·/).waitFor();
   await page.clock.fastForward(20_500);
   await duel(page).waitFor();
