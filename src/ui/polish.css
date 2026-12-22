@@ -334,3 +334,8 @@
 .bottom .central.first-start { animation: first-start-pulse 1.4s ease-in-out infinite; }
 @keyframes first-start-pulse { 0%,100% { filter: drop-shadow(0 0 0 rgba(255,214,120,0)); } 50% { filter: drop-shadow(0 0 14px rgba(255,214,120,.95)); } }
 @media (prefers-reduced-motion: reduce) { .bottom .central.first-start { animation: none; filter: drop-shadow(0 0 10px rgba(255,214,120,.9)); } }
+
+/* A section that has just appeared for a newcomer. */
+.game .side-fresh .side-medal { animation: side-fresh 1.8s ease-in-out infinite; }
+@keyframes side-fresh { 0%, 100% { filter: none; } 50% { filter: drop-shadow(0 0 12px #ffd678) brightness(1.15); } }
+@media (prefers-reduced-motion: reduce) { .game .side-fresh .side-medal { animation: none; filter: drop-shadow(0 0 8px #ffd678); } }
