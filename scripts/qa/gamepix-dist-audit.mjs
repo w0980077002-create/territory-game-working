@@ -1,7 +1,7 @@
 // VVR #81 GP1: conservative static preflight. Does NOT replace the portal toolkit
 // or runtime/network inspection; only scans an exported, uncompressed build.
 import { readdir, readFile, lstat } from 'node:fs/promises';
-import { join, relative, resolve, extname } from 'node:path';
+import { join, relative, resolve, extname, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const TEXT_EXTENSIONS = new Set(['.html','.htm','.js','.mjs','.cjs','.css','.json','.map','.svg','.txt','.webmanifest']);
@@ -16,6 +16,15 @@ const BLOCKED = [
 ];
 const NON_EXECUTABLE = new Set(['application/json','application/ld+json','importmap','speculationrules']);
 
+function decodeAttribute(value) {
+  // Numeric references and scheme separators commonly seen in HTML attributes.
+  return value.replace(/&#(?:x([0-9a-f]+)|(\d+));?|&(colon|sol|bsol|Tab|NewLine|amp);/gi,(whole,hex,dec,named)=>{
+    if (named) return {colon:':',sol:'/',bsol:'\\',tab:'\t',newline:'\n',amp:'&'}[named.toLowerCase()]??whole;
+    const code = hex ? Number.parseInt(hex,16) : Number(dec);
+    return code>0&&code<=0x10ffff?String.fromCodePoint(code):whole;
+  });
+}
+
 function scriptTags(html) {
   const clean = html.replace(/<!--[^]*?-->/g, '');
   return Array.from(clean.matchAll(/<script\b([^>]*)>[^]*?<\/script\s*>/gi), match => {
@@ -23,7 +32,7 @@ function scriptTags(html) {
     // Match whole attributes, not data-src or words inside a quoted value.
     for (const [, name, double, single, bare] of match[1].matchAll(/([^\s=\/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) {
       const key = name.toLowerCase();
-      if (!(key in attrs)) attrs[key] = double ?? single ?? bare ?? '';
+      if (!(key in attrs)) attrs[key] = decodeAttribute(double ?? single ?? bare ?? '');
     }
     return attrs;
   });
@@ -36,14 +45,19 @@ function canonicalSdk(raw) {
   return url.href;
 }
 
-function isExternal(src) {
-  return /^(?:[a-z][a-z\d+.-]*:|\/\/|\\\\)/i.test(src.trim());
+function scriptUrl(src, file) {
+  return new URL(src.trim(),new URL(file,'https://bundle.invalid/'));
+}
+
+function isLocalScript(src,url) {
+  return url.origin==='https://bundle.invalid'&&!/^[a-z][a-z\d+.-]*:|^[\/\\]{2}/i.test(src.trim());
 }
 
 export async function auditGamePixDist(directory, { sdkUrl } = {}) {
   const expectedSdk = canonicalSdk(sdkUrl);
   const root = resolve(directory);
   const errors = [];
+  const origins = new Set();
   let textFiles = 0;
   const issue = (file, code, message) => errors.push({file, code, message});
   const rootInfo = await lstat(root);
@@ -70,26 +84,39 @@ export async function auditGamePixDist(directory, { sdkUrl } = {}) {
       textFiles++;
       // Normalize common JavaScript escaped slashes before checking URL markers.
       const normalized = content.replace(/\\\//g,'/').replace(/\\u002f/gi,'/').replace(/\\x2f/gi,'/');
+      // Static inventory for declaring backend domains; never output URL paths, query strings or credentials.
+      for (const match of normalized.matchAll(/\b(?:https?|wss?):\/\/[^\s"'<>`\\]+/gi)) {
+        try { const url=new URL(match[0]);if(!url.username&&!url.password) origins.add(url.origin); } catch { /* not a URL */ }
+      }
       for (const [code, pattern] of BLOCKED) {
         if (pattern.test(normalized)) issue(file,code,'Suspicious incompatible provider marker; remove it from the portal bundle or resolve explicitly before review.');
       }
       if (extension !== '.html' && extension !== '.htm') continue;
       const scripts = scriptTags(content).filter(s=>!NON_EXECUTABLE.has((s.type??'').trim().toLowerCase()));
       const matchesSdk = s => {
-        try { return isExternal(s.src??'') && new URL(s.src).href === expectedSdk; } catch { return false; }
+        try { return !!s.src && scriptUrl(s.src,file).href === expectedSdk; } catch { return false; }
       };
       if (file === 'index.html') {
         if (!scripts.length || !matchesSdk(scripts[0])) issue(file,'sdk-order','First executable script must be the explicitly approved GamePix SDK.');
         if (scripts.filter(matchesSdk).length !== 1) issue(file,'sdk-count','Exactly one approved SDK script is required in root index.html.');
         if (scripts[0]?.async !== undefined || scripts[0]?.defer !== undefined || scripts[0]?.type?.trim().toLowerCase()==='module') issue(file,'sdk-async','SDK must load before the game; do not mark it async, defer, or module.');
+        if (!scripts.some(s=>s.src && !matchesSdk(s) && (()=>{try{return isLocalScript(s.src,scriptUrl(s.src,file))}catch{return false}})())) issue(file,'missing-app','No local application script in root entry.');
       }
       for (const s of scripts) {
-        if (s.src && isExternal(s.src) && !matchesSdk(s)) issue(file,'external-script','Unapproved external script. Keep the portal build self-contained apart from the verified SDK.');
+        if (!s.src || matchesSdk(s)) continue;
+        let url;
+        try { url=scriptUrl(s.src,file); } catch { issue(file,'invalid-script','Invalid script URL.'); continue; }
+        if (!isLocalScript(s.src,url)) { issue(file,'external-script','Unapproved external script. Keep the portal build self-contained apart from the verified SDK.');continue; }
+        if (/^[\/\\]/.test(s.src.trim())) { issue(file,'absolute-script','Use relative local script paths for portal subdirectory hosting.');continue; }
+        try {
+          const target=resolve(root,'.'+decodeURIComponent(url.pathname));
+          if(!target.startsWith(root+sep) || !(await lstat(target)).isFile()) throw new Error('not a local file');
+        } catch { issue(file,'missing-script','Local script does not resolve to a regular file inside the build.'); }
       }
     }
   }
   await walk(root);
-  return { ok:errors.length===0, textFiles, errors };
+  return { ok:errors.length===0, textFiles, observedOrigins:[...origins].sort(), errors };
 }
 
 async function cli() {
