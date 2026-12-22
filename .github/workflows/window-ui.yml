@@ -150,33 +150,6 @@ jobs:
           cat /tmp/vite.log
           exit 1
       - run: node --import tsx scripts/qa/fixtures.ts
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: mobile-battle-screenshots
-          path: .tmp/window-qa/
-  # Battle checks run beside the windows ones: together they no longer fit one 20-minute job.
-  battle:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - name: Start isolated local game
-        run: |
-          npm run dev > /tmp/vite.log 2>&1 &
-          for attempt in $(seq 1 30); do
-            if curl -fsS http://localhost:5173/ > /dev/null; then exit 0; fi
-            sleep 1
-          done
-          cat /tmp/vite.log
-          exit 1
-      - run: node --import tsx scripts/qa/fixtures.ts
       - name: Verify the step-by-step battle screen of a newcomer
         run: BASE_URL=http://localhost:5173/ node scripts/qa/newcomer-ui.cjs
       - name: Verify paid Lair survives defeat and mode changes
