@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {installHeadless,seedRandom,restoreRandom} from '../scripts/sim/bot';
 installHeadless();
-import {answerAt,mastery,autoAnswers,bossPatterns,currentPattern,earlyStart,landed,nextPattern,ordinary,pauseShift,telegraphOf} from '../src/game/BossPatterns';
+import {answerAt,mastery,pace,autoAnswers,bossPatterns,currentPattern,earlyStart,landed,nextPattern,ordinary,pauseShift,telegraphOf} from '../src/game/BossPatterns';
 import {layoutLabels} from '../src/game/CombatLabels';
 import {CombatVfx} from '../src/game/CombatVfx';
 import {Battle} from '../src/game/Battle';
@@ -228,4 +228,41 @@ test('a key word shrinks instead of vanishing when the scene is crowded',()=>{
  const [placed]=layoutLabels([{...label,keep:true}],walls,measure);
  assert.ok(placed&&placed.size<28&&placed.size>=18);
  assert.equal(layoutLabels([{...label,keep:true}],[],measure)[0].size,28,'full size when there is room');
+});
+
+test('a boss far weaker than the hero still shows one attack of every phase when the player fights by hand',()=>{
+ for(const id of miniIds){
+  const b=duel(lair(id)),u=b.units[0],seen=new Set<number>();let dead=-1;
+  for(let i=0;i<900&&b.phase==='fight';i++){
+   if(u.hp>0)b.hit(u,1e9);
+   if(u.windup>0)seen.add(u.bossPhase);
+   b.update(1/30,1/30);if(u.hp<=0&&dead<0)dead=b.combatTime;
+  }
+  assert.deepEqual([...seen],[1,2,3],id);assert.ok(dead>4&&dead<14,`${id}: ${dead}`);close(b);
+ }
+});
+test('auto-battle, dangerous bosses and a wounded hero are never held',()=>{
+ const oneHit=(change:(b:Battle)=>void)=>{const b=duel(lair());change(b);const u=b.units[0];b.hit(u,1e9);const hp=u.hp;close(b);return hp};
+ assert.ok(oneHit(()=>{})>0);
+ assert.equal(oneHit(()=>useGame.setState({auto:true})),0);
+ assert.equal(oneHit(b=>{b.units[0].atk=1e9}),0);
+ assert.equal(oneHit(b=>{b.hp=b.maxHp*.4}),0);
+ for(const mode of ['arena','farm'])assert.equal(oneHit(b=>{b.mode=mode}),0,mode);
+ assert.equal(oneHit(b=>{b.plainBosses=true}),0,'the proof of the server');
+ const saved=duel(lair()),u=saved.units[0];saved.hit(u,1e9);assert.ok(Math.abs(u.hp/u.max-pace.before[0])<1e-9);assert.ok(validEncounter(saved.snapshot()));close(saved);
+});
+
+test('campaign bosses use scripts; the first boss is only marked; the proof of the server stays plain',()=>{
+ const fight=(stage:number,plain=false)=>{const b=duel(lair());b.plainBosses=plain;b.mode='campaign';useGame.getState().mutate(p=>{p.stage=stage;p.wave=5});b.spawn();b.running=true;b.phase='fight';b.intro=0;return b};
+ for(let stage=2;stage<=60;stage++){
+  const b=fight(stage),id=b.units[0].id;assert.equal(b.scripted,Object.hasOwn(bossPatterns,id),`${stage} ${id}`);close(b);
+  const proof=fight(stage,true);assert.equal(proof.scripted,false);close(proof);
+ }
+ const first=fight(1);assert.equal(first.scripted,false);assert.ok(first.chapterBoss());close(first);
+});
+test('in the campaign only a precise answer earns a mark, three of them stagger',()=>{
+ const b=duel(lair());b.mode='campaign';b.units[0].max=b.units[0].hp=1e9;assert.ok(b.scripted);
+ assert.ok(!swing(b,.8).includes('КОНТРУДАР!'));assert.equal(b.perk.stagger??0,0,'an early answer only breaks the attack');assert.equal(b.cooldowns[0],6);
+ for(const marks of [1,2]){assert.ok(swing(b,.2).includes('КОНТРУДАР!'));assert.equal(b.perk.stagger,marks);assert.equal(b.cooldowns[0],6,'the sword is not returned earlier')}
+ assert.ok(swing(b,.2).includes('ОШЕЛОМЛЁН!'));assert.equal(b.perk.stagger,0);assert.equal(b.stun,mastery.stagger);close(b);
 });

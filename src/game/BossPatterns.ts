@@ -23,7 +23,10 @@ export const ordinary={windup:1.15,action:.28} as const;
  * A break adds one mark, a precise one (in the last `window` real seconds before the blow) two; three marks stagger
  * the boss: he stands open and cannot attack. Mutable only so that the simulation can compare «with» and «without».
  */
-export const mastery={window:.5,marks:3,precise:2,refund:1.5,/** Named blows of a realm lord come about 5 s apart, the sword recharges in 6: breaking one leaves time for the other. */named:3,stagger:2.5,/** Campaign: marks for precise answers only, so that ordinary taps do not speed up the road through the stages. */campaign:1};
+/** `blows`: one attack of each phase, in shares of the boss's attack. `safe`: the hero must be able to take them all for
+ * this share of health. `before`/`after`: health the boss keeps until / once the attack of the phase has been seen. */
+export const pace={blows:1+1.25+1.6*1.55,safe:.25,before:[.65,.35,.02],after:[.5,.15,0]};
+export const mastery={window:.5,marks:3,precise:2,refund:1.5,/** Named blows of a realm lord come about 5 s apart, the sword recharges in 6: breaking one leaves time for the other. */named:3,stagger:2.5,/** Campaign: marks for precise answers only and no earlier sword, so that ordinary taps do not speed up the road through the stages. */campaign:1};
 /** The action clock value below which Battle.counterSkill no longer breaks a blow. */
 const TOO_LATE=.08;
 export type Answer='none'|'break'|'precise';

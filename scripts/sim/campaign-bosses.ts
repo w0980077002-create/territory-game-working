@@ -25,14 +25,14 @@ function fight(seed:number,style:Style,rules:Rules,stage:number,prep:number){
 /** Mean over the gear at which the fight is contested in either rule set: one gear level alone moves by whole blows. */
 const total:Record<string,number[]>={};
 for(const stage of stages){
- const gears=[...new Set([.3,.36,.42,.48,.54,.6,.66,.72,.8,.9,1,1.12].map(x=>Math.max(1,Math.round(stage*x))))];let id='';
+ const gears=[...new Set([.36,.48,.6,.72,.86,1].map(x=>Math.max(1,Math.round(stage*x))))];let id='';
  const cell=(style:Style)=>{
   const rows=gears.map(g=>(['old','scripts','marks'] as Rules[]).filter(r=>style!=='auto'||r!=='marks').map(rules=>{let w=0;for(let s=1;s<=fights;s++){const f=fight(s*7919,style,rules,stage,g);w+=+f.win;id=f.id+(f.affix?'/'+f.affix:'')}return 100*w/fights}))
    .filter(r=>{const m=r.reduce((a,b)=>a+b,0)/r.length;return m>4&&m<96});
   if(!rows.length)return '-';const mean=rows[0].map((_,i)=>rows.reduce((a,r)=>a+r[i],0)/rows.length);(total[style]??=[]).push(mean[mean.length-1]-mean[0]);
   return mean.map(x=>x.toFixed(0)).join('→')+` (${rows.length})`;
  };
- const a=cell('auto'),t=cell('tap'),m=cell('master');console.log(hero.padEnd(10),String(stage).padStart(3),id.padEnd(24),'auto',a.padEnd(12),'tap',t.padEnd(16),'master',m);
+ const a=cell('auto'),t=cell('tap'),m=process.argv[5]?cell('master'):'skipped';console.log(hero.padEnd(10),String(stage).padStart(3),id.padEnd(24),'auto',a.padEnd(12),'tap',t.padEnd(16),'master',m);
 }
 for(const [k,v] of Object.entries(total))console.log(hero,'mean change',k,(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1));
 process.exit(0);

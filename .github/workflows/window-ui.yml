@@ -111,6 +111,8 @@ jobs:
         run: BASE_URL=http://localhost:5173/ node scripts/qa/paid-lair.cjs
       - name: Verify Lair boss telegraphs, counters and series after reload
         run: BASE_URL=http://localhost:5173/ node scripts/qa/boss-patterns-ui.cjs
+      - name: Verify campaign bosses, the first boss marks and the next stage
+        run: BASE_URL=http://localhost:5173/ node scripts/qa/campaign-bosses-ui.cjs
       - name: Verify Dark Realm portal taps resume after reload
         run: BASE_URL=http://localhost:5173/ node scripts/qa/realm-portal-resume.cjs
       - name: Verify transactional healing, chapter rewards and Blessing
