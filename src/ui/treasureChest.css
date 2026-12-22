@@ -109,7 +109,7 @@
   .chest-ribbon span { font-size: 20px; }
   .chest-offers { gap: 4px; }
   .chest-offer h4 { font-size: 12px; }
-  .chest-offer .chest-part:nth-child(3) { display: none; }
+  .chest-offer > .chest-parts .chest-part:nth-child(3) { display: none; }
   .chest-gift { grid-template-columns: 60px minmax(0,1fr); }
   .chest-gift-art { width: 60px; height: 60px; }
 }
@@ -118,3 +118,16 @@
 .chest-frame .ad-offer-text { flex: 1 1 0; gap: 1px; font-size: 12px; line-height: 1.2; }
 .chest-frame .ad-offer-watch { width: auto; min-height: 40px; padding: 0 12px; border: 2px solid #fff0b0; border-radius: 10px;
   background: linear-gradient(#ffe07a,#e3a52a 55%,#b9781a); color: #3a1d05; font: 800 14px/1 system-ui,sans-serif; }
+/* The monthly card: a gold crown on green, apart from the bronze gifts. */
+.chest-offer[data-tier="monthly"] { border-color: #9fd884; background: radial-gradient(ellipse at 50% 35%,#7fd07a40,transparent 65%),linear-gradient(#1d3322,#101c12); }
+.chest-card-art { display: grid; place-items: center; width: 100%; max-width: 84px; aspect-ratio: 1; }
+.chest-card-art .icon { width: 92%; height: 92%; filter: drop-shadow(0 4px 3px #000a) drop-shadow(0 0 8px #ffcf5a88); }
+.chest-offer .chest-gift-done { width: 100%; min-height: 34px; padding: 0 4px; font-size: 12px; }
+@media (max-width: 359px), (max-height: 640px) {
+  .chest-card-art { max-width: 64px; }
+  .chest-gift { padding: 5px 7px; }
+  .chest-gift-text p { font-size: 11px; letter-spacing: -.01em; }
+  .chest-claim, .chest-gift .chest-gift-done { min-height: 32px; }
+  .chest-frame .ad-offer { padding: 4px 8px; }
+  .chest-frame .ad-offer-watch { min-height: 38px; }
+}

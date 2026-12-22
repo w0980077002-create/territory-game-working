@@ -24,7 +24,7 @@ const parse=t=>{const [h,m,s]=t.split(':').map(Number);return h*3600+m*60+s};
    // Monetag's stub notes whether a modal window still covered the page when the show began.
    await context.route('https://libtl.com/**',route=>route.fulfill({contentType:'text/javascript',
     body:'window.show_12389375=function(){window.__modalAtShow=document.querySelectorAll("dialog:modal").length;return Promise.resolve()}'}));
-   const receipts=[];
+   const receipts=[];let paid=false;
    await context.addInitScript(({initData,saveKey,seed})=>{
     window.Telegram={WebApp:{initData,ready(){},expand(){},openInvoice(link,cb){window.__invoice=link;setTimeout(()=>cb('cancelled'),50)}}};
     if(!localStorage.getItem(saveKey))localStorage.setItem(saveKey,JSON.stringify(seed));
@@ -35,7 +35,8 @@ const parse=t=>{const [h,m,s]=t.split(':').map(Number);return h*3600+m*60+s};
     const {action}=request.postDataJSON();
     let data={};
     if(action==='login')data={token:'chest-session'};
-    if(action==='assortment')data={open:true,adsReady:true,adTokens:0,owned:[],vipUntil:null,season:null,offers:[],stage:120,funds:[],
+    if(action==='assortment')data={open:true,adsReady:true,adTokens:0,owned:[],vipUntil:paid?new Date(Date.now()+30*86400000).toISOString():null,season:null,
+     offers:[{sku:'edition-vip',title:'VIP на 30 дней',stars:250}],stage:120,funds:[],
      caps:{seals:0,shards:0,maxSeals:200,maxShards:800},
      bundles:catalog.filter(b=>(b.weekday===null||b.weekday===dow)&&b.cadence!=='carnival'&&!b.fund).map(b=>({sku:b.sku,stars:b.stars,available:true}))};
     if(action==='stars_offers')data={open:true,admin:false,balance:0,offers:[]};
@@ -101,6 +102,7 @@ const parse=t=>{const [h,m,s]=t.split(':').map(Number);return h*3600+m*60+s};
    });
    assert.deepEqual(layout.bad,[],'offer cards readable');
    assert.equal(layout.overflowX,false,'no horizontal overflow');
+   if(process.env.QA_SHOTS)console.log(width,'shop bottom',Math.round(layout.shopBottom),'of',Math.round(layout.height*1.15));
    assert.ok(layout.shopBottom<=layout.height*1.15,'compact: «Вся Лавка» within about one screen '+JSON.stringify(layout));
    // A Stars invoice opens through the existing path; «Вся Лавка» opens the full Shop.
    await dialog.getByRole('button',{name:`Купить · ${middle.title} · 100 Stars`}).tap();
@@ -122,6 +124,27 @@ const parse=t=>{const [h,m,s]=t.split(':').map(Number);return h*3600+m*60+s};
    assert.ok(await page.evaluate(()=>window.__lootborn.useGame.getState().p.gold)>=goldBefore+300,'the bonus is given');
    await prize.getByRole('button',{name:'Забрать',exact:true}).tap();
    await prize.waitFor({state:'detached'});
+   // The monthly card takes the third place: full contents before the invoice; once active, the same card gives the daily gift.
+   await page.evaluate(()=>window.__lootborn.useGame.getState().open('treasure'));
+   const monthly=dialog.locator('[data-sku="edition-vip"]');
+   assert.equal(await dialog.locator('[data-sku="bundle-p-odin"]').count(),0,'no 5 000 Stars set in the chest');
+   await monthly.getByRole('button',{name:'Купить · Месячная карта · 250 Stars'}).tap();
+   const about=page.getByRole('dialog',{name:'Месячная карта'});
+   await about.getByText(/500 самоцветов письмом сразу, затем каждый день печать призыва/).waitFor();
+   if(process.env.QA_SHOTS)await page.screenshot({path:`${process.env.QA_SHOTS}/card-about-${width}.png`});
+   await about.getByRole('button',{name:'Купить · ⭐ 250'}).tap();
+   await page.waitForFunction(()=>window.__invoice?.includes('edition-vip'));
+   paid=true;
+   await page.evaluate(()=>window.__lootborn.useGame.getState().open(null));
+   await page.evaluate(()=>window.__lootborn.useGame.getState().open('treasure'));
+   const gemsNow=()=>page.evaluate(()=>window.__lootborn.useGame.getState().p.gems);
+   const gems=await gemsNow();
+   await page.waitForTimeout(400);
+   await monthly.getByRole('button',{name:'Забрать дар месячной карты'}).tap();
+   await monthly.getByText('✓ Получено').waitFor();
+   assert.equal(await gemsNow(),gems+30,'the daily gift of the card, once');
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'card fits');
+   if(process.env.QA_SHOTS)await page.screenshot({path:`${process.env.QA_SHOTS}/card-active-${width}.png`});
    assert.deepEqual(errors,[]);
    console.log(`${width} px: chest on the axis, real countdown, compact showcase: gift once, three offers, Stars invoice, full Shop`);
    await context.close();

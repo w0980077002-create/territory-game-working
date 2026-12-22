@@ -11,6 +11,9 @@ import {rewardParts} from './RewardArt';
 import {bundleArt,bundleFmt,bundleItems,bundleStatus,useBundleShop,type BundleItem,type BundleOffer} from './ShopBundles';
 import {openShopOn} from './TreasureShop';
 import {AdOffer} from './AdOffer';
+import {description} from './AssortmentPanel';
+import {CardDialog} from './SagaUI';
+import {claimVipGift,vipGiftReady,VIP_GIFT} from '../core/vip';
 import {offerSeen,shopOpened} from './shopMeasure';
 import './treasureChest.css';
 
@@ -55,7 +58,8 @@ function Parts({reward,n=3}:{reward:Reward;n?:number}){
   <Icon name={part.icon}/><b>{k(part.count)}</b></span>)}</span>;
 }
 
-/** Three offers of the current Shop, one per price tier: today's gift, a chest of the week (or carnival), a premium set. */
+/** Offers of the current Shop, one per price tier: today's gift, a chest of the week (or carnival), and the monthly card.
+ * The premium sets are in the Shop («Наборы»); one takes the third place only when the server lists no monthly card. */
 const tiers=(dow:number):string[][]=>[
  [`bundle-d${dow}-m`,`bundle-d${dow}-s`,`bundle-d${dow}-l`,'bundle-c-cup'],
  ['bundle-c-feast','bundle-c-treasury','bundle-starter','bundle-w-summon','bundle-w-relic','bundle-w-forge','bundle-c-skald'],
@@ -99,6 +103,33 @@ function OfferCard({item,offer,busy,open,buy}:{item:BundleItem;offer:BundleOffer
  </article>;
 }
 
+const MONTHLY='edition-vip',CARD_DAYS=30;
+/** Everything the card gives when the daily gift is claimed on all thirty days. */
+const cardTotal:Reward={gems:500+VIP_GIFT.gems!*CARD_DAYS,res:{seal:VIP_GIFT.res!.seal!*CARD_DAYS},horn:VIP_GIFT.horn!*CARD_DAYS};
+/** The monthly card (22.12.2026, owner): its full contents are shown before the invoice, and while it is active the same
+ * place gives today's gift, which would otherwise be easy to miss in «Привилегии». */
+function MonthlyCard({stars,vipUntil,busy,open,buy}:{stars?:number;vipUntil?:string|null;busy:boolean;open:boolean;buy:()=>void}){
+ const [detail,setDetail]=useState(false),title='Месячная карта';
+ const ready=useGame(s=>vipGiftReady(s.p,vipUntil));
+ return <article ref={vipUntil?undefined:offerSeen(MONTHLY,'chest')} className="chest-offer" data-sku={MONTHLY} data-tier="monthly">
+  <h4>Месячная карта</h4>
+  <span className="chest-card-art" aria-hidden="true"><Icon name="crown"/></span>
+  <Parts reward={vipUntil?VIP_GIFT:cardTotal}/>
+  {!vipUntil?<button type="button" className="chest-buy" disabled={busy||!open} aria-label={`Купить · ${title} · ${stars} Stars`}
+    onClick={()=>setDetail(true)}><span aria-hidden="true">⭐</span>{bundleFmt(stars!)}</button>
+   :ready?<button type="button" className="chest-buy" aria-label="Забрать дар месячной карты"
+    onClick={()=>useGame.getState().mutate(p=>{claimVipGift(p,vipUntil)})}>Забрать</button>
+   :<span className="chest-gift-done" role="status">✓ Получено</span>}
+  {detail&&<CardDialog title="Месячная карта" onClose={()=>setDetail(false)} actions={
+   <button type="button" className="action" disabled={busy||!open} onClick={()=>{setDetail(false);buy()}}>Купить · ⭐ {bundleFmt(stars!)}</button>}>
+   <p>{description[MONTHLY]}</p>
+   <p>Всего за 30 дней:</p>
+   <Parts reward={cardTotal}/>
+   <p className="hint">Дар нужно забирать каждый день: пропущенный день не возвращается.</p>
+  </CardDialog>}
+ </article>;
+}
+
 /** The chest showcase: a compact premium window with the free daily gift and three offers of the current Shop. */
 export function TreasureShowcase(){
  const open=useGame(s=>s.open);
@@ -109,7 +140,8 @@ export function TreasureShowcase(){
  useLayoutEffect(()=>{const dialog=ref.current!;dialog.showModal();return ()=>dialog.close()},[]);
  useEffect(()=>shopOpened('chest'),[]);
  const dow=((new Date().getUTCDay()+6)%7)+1,used=new Set<string>();
- const picks=state?tiers(dow).map(list=>pick(offers,used,list)).filter((sku):sku is string=>!!sku):[];
+ const monthly=state?.offers?.find(o=>o.sku===MONTHLY),card=!!state&&(!!monthly||!!state.vipUntil);
+ const picks=state?tiers(dow).slice(0,card?2:3).map(list=>pick(offers,used,list)).filter((sku):sku is string=>!!sku):[];
  return createPortal(<dialog ref={ref} className="chest-showcase" aria-labelledby="chest-title" data-panel="treasure"
   onCancel={e=>{e.preventDefault();close()}}>
   <div className="chest-frame">
@@ -122,7 +154,9 @@ export function TreasureShowcase(){
    <h3 className="chest-divider"><span>Выгодные предложения</span></h3>
    {!state&&<p className="chest-note">{message||'Загрузка предложений…'}</p>}
    {state&&<div className="chest-offers">{picks.map(sku=><OfferCard key={sku} item={bundleItems.get(sku)!} offer={offers.get(sku)!}
-    busy={busy} open={state.open} buy={buy}/>)}</div>}
+    busy={busy} open={state.open} buy={buy}/>)}
+    {card&&<MonthlyCard stars={monthly?.stars} vipUntil={state.vipUntil} busy={busy} open={state.open}
+     buy={()=>void buy({sku:MONTHLY,title:monthly!.title,stars:monthly!.stars,fund:null})}/>}</div>}
    {state&&!state.open&&<p className="chest-note">Продажи наборов скоро откроются</p>}
    {state&&message&&<p className="chest-note" role="status">{message}</p>}
    <button type="button" className="chest-shop" onClick={()=>{openShopOn('donate');open('shop')}}><Icon name="chest"/>Вся Лавка</button>
