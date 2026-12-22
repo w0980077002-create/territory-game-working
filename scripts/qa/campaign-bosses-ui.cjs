@@ -10,6 +10,8 @@ async function scenario(browser,width,height,lang,{stage,id,scripted,named}){
  const fixture={...strong,stage,wave:5,sound:false,encounter:undefined,preferences:{auto:false,speed:1,continueOnVictory:false,stopOnDeath:true}};
  await context.route('https://telegram.org/**',route=>route.abort());
  await context.addInitScript(({key,fixture,lang})=>{localStorage.setItem('vvr-lang',lang);if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(fixture))},{key,fixture,lang});
+ // Phones differ in fonts: lay the words out as if every letter were 20 % wider, as the CI font showed.
+ await context.addInitScript(k=>{const m=CanvasRenderingContext2D.prototype.measureText;CanvasRenderingContext2D.prototype.measureText=function(t){return {width:m.call(this,t).width*k}}},Number(process.env.WIDE_FONT||1.2));
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  const boot=()=>page.waitForFunction(()=>window.__lootborn?.battle);
  const freeze=()=>page.evaluate(()=>{const b=window.__lootborn.battle;cancelAnimationFrame(b.raf);b.frame=()=>{};for(let i=0;i<4000&&b.phase!=='fight';i++)b.update(.05);b.intro=0;b.hp=b.maxHp;b.brain.guard=99;b.compCd=[99,99];b.autoCd=99});
@@ -63,5 +65,5 @@ async function scenario(browser,width,height,lang,{stage,id,scripted,named}){
 }
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
- try{for(const c of cases)for(const lang of ['ru','en'])await Promise.all([[320,568],[360,780],[390,844],[430,932]].map(([w,h])=>scenario(browser,w,h,lang,c)))}finally{await browser.close()}
+ try{for(const c of cases.filter(c=>!process.env.STAGE||c.stage===+process.env.STAGE))for(const lang of ['ru','en'])await Promise.all([[320,568],[360,780],[390,844],[430,932]].map(([w,h])=>scenario(browser,w,h,lang,c)))}finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
