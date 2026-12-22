@@ -56,6 +56,7 @@ jobs:
           node scripts/qa/game-red-ui.cjs
           node scripts/qa/founders-ui.cjs
           node scripts/qa/founders-1000-ui.cjs
+          node scripts/qa/growth-share-ui.cjs
       - name: Build the W066 Arena and Campaign Edge Functions
         run: |
           npm run arena:edge:build
