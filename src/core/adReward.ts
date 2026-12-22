@@ -6,10 +6,10 @@ import {grant,regionMaterial,rewardText,type Reward} from '../saga/rewards';
 export const AD_PLACES=['privileges','dragon','daily','pve','forge','companions','horn','wings','dark'] as const;
 export type AdPlace=typeof AD_PLACES[number];
 /** Daily limits; the server holds the same numbers (vvr.ad_place_limit). */
-export const AD_LIMITS:Record<AdPlace,number>={privileges:10,dragon:2,daily:1,pve:2,forge:1,companions:1,horn:1,wings:1,dark:1};
+export const AD_LIMITS:Record<AdPlace,number>={privileges:10,dragon:4,daily:3,pve:5,forge:3,companions:3,horn:3,wings:3,dark:3};
 
-/** Value of a view ≈ 5–10 gems at Shop prices; all twenty views of a day together stay near half of the cheapest
- * 50 ⭐ daily gift, so ads are a convenience rather than a replacement for purchases. */
+/** Value of a view ≈ 5–10 gems at Shop prices; the bonus of a view is unchanged by the higher limits (22.12.2026, owner). All 37
+ * views of a day together are worth about one 50 ⭐ daily gift. */
 export function adReward(p:Player,place:AdPlace,n:number):Reward{
  const mats=(k:number)=>({[regionMaterial(p)]:k});
  switch(place){
@@ -40,7 +40,7 @@ export function applyAdReceipts(p:Player,receipts:readonly AdReceipt[],now=Date.
   given.push(rewardText(reward));
   rewards?.push(reward);
  }
- // The server lists confirmations of today and yesterday only (at most 2 × 20); older ad receipts are no longer needed.
+ // The server lists confirmations of today and yesterday only (at most 2 × 37); older ad receipts are no longer needed.
  const ads=p.claimed.filter(id=>id.startsWith('ad:'));
  if(ads.length>80){const drop=new Set(ads.slice(0,ads.length-80));p.claimed=p.claimed.filter(id=>!drop.has(id));}
  return given;

@@ -10,6 +10,7 @@ import {useUtcDay} from './useUtcDay';
 import {rewardParts} from './RewardArt';
 import {bundleArt,bundleFmt,bundleItems,bundleStatus,useBundleShop,type BundleItem,type BundleOffer} from './ShopBundles';
 import {openShopOn} from './TreasureShop';
+import {AdOffer} from './AdOffer';
 import {offerSeen,shopOpened} from './shopMeasure';
 import './treasureChest.css';
 
@@ -117,6 +118,7 @@ export function TreasureShowcase(){
    <h2 id="chest-title" className="chest-ribbon"><span>Сундук сокровищ</span></h2>
    <p className="chest-timer"><svg className="chest-clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.5" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M12 8.5V13l3 2M9.5 2.5h5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/></svg>Обновление через<time>{clock(left)}</time></p>
    <GiftCard/>
+   <AdOffer place="privileges" leave={close}/>
    <h3 className="chest-divider"><span>Выгодные предложения</span></h3>
    {!state&&<p className="chest-note">{message||'Загрузка предложений…'}</p>}
    {state&&<div className="chest-offers">{picks.map(sku=><OfferCard key={sku} item={bundleItems.get(sku)!} offer={offers.get(sku)!}

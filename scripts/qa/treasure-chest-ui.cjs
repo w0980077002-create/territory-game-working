@@ -21,6 +21,10 @@ const parse=t=>{const [h,m,s]=t.split(':').map(Number);return h*3600+m*60+s};
    const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
    const seed=require('./ui-fixture.cjs')(1,true);seed.daily='';
    await context.route('https://telegram.org/**',route=>route.abort());
+   // Monetag's stub notes whether a modal window still covered the page when the show began.
+   await context.route('https://libtl.com/**',route=>route.fulfill({contentType:'text/javascript',
+    body:'window.show_12389375=function(){window.__modalAtShow=document.querySelectorAll("dialog:modal").length;return Promise.resolve()}'}));
+   const receipts=[];
    await context.addInitScript(({initData,saveKey,seed})=>{
     window.Telegram={WebApp:{initData,ready(){},expand(){},openInvoice(link,cb){window.__invoice=link;setTimeout(()=>cb('cancelled'),50)}}};
     if(!localStorage.getItem(saveKey))localStorage.setItem(saveKey,JSON.stringify(seed));
@@ -31,11 +35,14 @@ const parse=t=>{const [h,m,s]=t.split(':').map(Number);return h*3600+m*60+s};
     const {action}=request.postDataJSON();
     let data={};
     if(action==='login')data={token:'chest-session'};
-    if(action==='assortment')data={open:true,adsReady:false,adTokens:0,owned:[],vipUntil:null,season:null,offers:[],stage:120,funds:[],
+    if(action==='assortment')data={open:true,adsReady:true,adTokens:0,owned:[],vipUntil:null,season:null,offers:[],stage:120,funds:[],
      caps:{seals:0,shards:0,maxSeals:200,maxShards:800},
      bundles:catalog.filter(b=>(b.weekday===null||b.weekday===dow)&&b.cadence!=='carnival'&&!b.fund).map(b=>({sku:b.sku,stars:b.stars,available:true}))};
     if(action==='stars_offers')data={open:true,admin:false,balance:0,offers:[]};
     if(action==='mail_inbox')data=[];
+    if(action==='rewarded_ad')data={status:'ok',attempt:'00000000-0000-4000-8000-000000000001',zone:'12389375',sdk:'https://libtl.com/sdk.js'};
+    if(action==='rewarded_done'){receipts.push({attempt:request.postDataJSON().body.attempt,day:'2026-12-22',place:'privileges',n:1});data={status:'given'}}
+    if(action==='rewarded_claims')data={status:'ok',receipts,left:{privileges:10-receipts.length}};
     if(action==='assortment_invoice')data={status:'ok',link:'https://t.me/$shop-'+request.postDataJSON().body.sku};
     await route.fulfill({json:data,headers});
    });
@@ -101,6 +108,20 @@ const parse=t=>{const [h,m,s]=t.split(':').map(Number);return h*3600+m*60+s};
    await dialog.getByRole('button',{name:'Вся Лавка'}).tap();
    await page.locator('[data-panel="shop"]').waitFor();
    await page.getByRole('region',{name:'Telegram Stars'}).getByRole('button',{name:'Особое',exact:true}).waitFor();  // «Донат» opens with the offers
+   // The voluntary view in the chest: the window leaves the top layer before the show, the reward comes once.
+   await page.evaluate(()=>window.__lootborn.useGame.getState().open('treasure'));
+   await dialog.waitFor();
+   const ad=dialog.locator('[data-ad-place="privileges"]');
+   await ad.getByText('Осталось сегодня: 10 из 10').waitFor();
+   const goldBefore=await page.evaluate(()=>window.__lootborn.useGame.getState().p.gold);
+   await ad.getByRole('button',{name:/^Смотреть рекламу/}).tap();
+   const prize=page.getByRole('dialog',{name:'Награда за просмотр'});
+   await prize.waitFor({timeout:20000});
+   assert.equal(await page.evaluate(()=>window.__modalAtShow),0,'no modal window over the ad');
+   assert.ok(await page.evaluate(()=>window.__lootborn.useGame.getState().p.claimed.filter(c=>c.startsWith('ad:')).length)===1,'one receipt');
+   assert.ok(await page.evaluate(()=>window.__lootborn.useGame.getState().p.gold)>=goldBefore+300,'the bonus is given');
+   await prize.getByRole('button',{name:'Забрать',exact:true}).tap();
+   await prize.waitFor({state:'detached'});
    assert.deepEqual(errors,[]);
    console.log(`${width} px: chest on the axis, real countdown, compact showcase: gift once, three offers, Stars invoice, full Shop`);
    await context.close();

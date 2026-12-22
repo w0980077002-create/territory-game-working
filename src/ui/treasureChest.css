@@ -113,3 +113,8 @@
   .chest-gift { grid-template-columns: 60px minmax(0,1fr); }
   .chest-gift-art { width: 60px; height: 60px; }
 }
+/* The voluntary ad under the free gift: one compact row, light text and a gold button on the dark walnut. */
+.chest-frame .ad-offer { flex-wrap: nowrap; margin: 0; padding: 6px 8px; color: #fff4d2; }
+.chest-frame .ad-offer-text { flex: 1 1 0; gap: 1px; font-size: 12px; line-height: 1.2; }
+.chest-frame .ad-offer-watch { width: auto; min-height: 40px; padding: 0 12px; border: 2px solid #fff0b0; border-radius: 10px;
+  background: linear-gradient(#ffe07a,#e3a52a 55%,#b9781a); color: #3a1d05; font: 800 14px/1 system-ui,sans-serif; }
