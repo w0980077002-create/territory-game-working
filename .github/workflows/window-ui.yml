@@ -153,6 +153,8 @@ jobs:
       - run: node --import tsx scripts/qa/fixtures.ts
       - name: Verify the step-by-step battle screen of a newcomer
         run: BASE_URL=http://localhost:5173/ node scripts/qa/newcomer-ui.cjs
+      - name: Verify the first finds are worn with one tap
+        run: BASE_URL=http://localhost:5173/ node scripts/qa/first-gear-ui.cjs
       - name: Verify paid Lair survives defeat and mode changes
         run: BASE_URL=http://localhost:5173/ node scripts/qa/paid-lair.cjs
       - name: Verify Lair boss telegraphs, counters and series after reload
