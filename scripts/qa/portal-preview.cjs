@@ -20,11 +20,18 @@ async function scenario(browser,width,height,mobile){
   window.Telegram={WebApp:{initData:'user=%7B%22id%22%3A42%7D&hash=fixture',ready(){throw Error('wrong platform')},expand(){}}};
  });
  try{
-  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  const page=await context.newPage();
+  page.on('pageerror',e=>{errors.push(e.message);console.error(target,width+' browser error:',e.message)});
+  page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.error(target,width+' console '+m.type()+':',m.text().slice(0,500))});
+  page.on('requestfailed',r=>console.error(target,width+' request failed:',new URL(r.url()).origin+new URL(r.url()).pathname,r.failure()?.errorText));
+  page.on('response',r=>{if(r.status()>=400)console.error(target,width+' HTTP '+r.status()+':',new URL(r.url()).pathname)});
   await page.goto(origin+'/__portal-host');
   const frame=await page.locator('iframe').elementHandle().then(el=>el.contentFrame());
   assert.ok(frame);
-  await frame.waitForFunction(()=>window.__VVR_PORTAL_TEST__?.().interactive,{},{timeout:45000});
+  // Fail with browser evidence instead of an opaque timeout.
+  try{await frame.waitForFunction(()=>window.__VVR_PORTAL_TEST__?.().interactive,{},{timeout:45000})}catch(e){
+   console.error('Startup diagnostics',await frame.evaluate(()=>({url:location.href,title:document.title,scripts:[...document.scripts].map(s=>s.src),root:document.querySelector('#root')?.childElementCount,central:!!document.querySelector('button.central'),canvas:!!document.querySelector('canvas'),state:window.__VVR_PORTAL_TEST__?.()})).catch(()=>null));throw e;
+  }
   const initial=await frame.evaluate(()=>window.__VVR_PORTAL_TEST__());
   assert.equal(initial.id,target);assert.equal(initial.target,target);assert.equal(initial.auth,null);
   assert.deepEqual(initial.payments,[]);assert.equal(initial.ads,null);
