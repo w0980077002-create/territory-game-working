@@ -1,6 +1,7 @@
+import {portalPreviewTarget} from '../platform/portalPreviewTarget';
 interface TG {onEvent?:(event:'activated',handler:()=>void)=>void;offEvent?:(event:'activated',handler:()=>void)=>void;ready:()=>void;expand:()=>void;openLink?:(url:string)=>void;openInvoice?:(url:string,callback?:(status:string)=>void)=>void;isVersionAtLeast?:(v:string)=>boolean;disableVerticalSwipes?:()=>void;enableClosingConfirmation?:()=>void;initData?:string;openTelegramLink?:(url:string)=>void;requestWriteAccess?:(callback?:(granted:boolean)=>void)=>void;shareToStory?:(mediaUrl:string,params:{text:string;widget_link?:{url:string;name:string}})=>void;CloudStorage?:{getItem:(k:string,cb:(err:unknown,v?:string)=>void)=>void;getItems?:(keys:string[],cb:(err:unknown,v?:Record<string,string>)=>void)=>void;setItem:(k:string,v:string,cb?:(err:unknown,stored?:boolean)=>void)=>void};HapticFeedback?:{impactOccurred:(s:string)=>void;selectionChanged:()=>void;notificationOccurred:(s:string)=>void}}
 declare global {interface Window {Telegram?:{WebApp?:TG}}}
-export const tg=()=>typeof window==='undefined'?undefined:window.Telegram?.WebApp;
+export const tg=()=>typeof window==='undefined'||portalPreviewTarget?undefined:window.Telegram?.WebApp;
 export function telegramAccountId(){
  const t=tg();
  if(!t?.initData)return undefined;

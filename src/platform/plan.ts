@@ -19,5 +19,7 @@ export const PLATFORM_PLAN:Readonly<Record<PlatformId,PlatformPlan>>={
  web:{auth:{live:null,planned:['web','telegram']},payments:{live:[],planned:[]},ads:{live:null,planned:['monetag']},cloud:{live:null}},
  android:{auth:{live:null,planned:['google_play','telegram']},payments:{live:[],planned:['google_play_billing']},ads:{live:null,planned:['admob']},cloud:{live:null}},
  ios:{auth:{live:null,planned:['apple','telegram']},payments:{live:[],planned:['app_store_iap']},ads:{live:null,planned:['admob']},cloud:{live:null}},
+ crazygames:{auth:{live:null,planned:['crazygames']},payments:{live:[],planned:[]},ads:{live:null,planned:[]},cloud:{live:null}},
+ gamepix:{auth:{live:null,planned:['gamepix']},payments:{live:[],planned:[]},ads:{live:null,planned:[]},cloud:{live:null}},
  playgama:{auth:{live:null,planned:['playgama','telegram']},payments:{live:[],planned:['playgama']},ads:{live:null,planned:['playgama']},cloud:{live:null}},
 };
