@@ -6,6 +6,8 @@ export const hudFrom={companions:2,treasure:2,events:3,collection:3,challenge:3,
 export type HudPart=keyof typeof hudFrom;
 /** A hero with an unusual save (many levels, a counted boss of a later stage) is not a newcomer whatever the stage says. */
 const reached=(p:Pick<Player,'stage'|'level'|'bosses'>)=>p.level>=12?Infinity:Math.max(p.stage,p.bosses+1);
+/** Stages 1–3: the hints for the very first steps are shown only here. */
+export const newcomer=(p:Pick<Player,'stage'|'level'|'bosses'>)=>reached(p)<=3;
 export const hudShown=(p:Pick<Player,'stage'|'level'|'bosses'>,part:HudPart)=>reached(p)>=hudFrom[part];
 /** Glows during the whole stage at which it appeared. */
 export const hudNew=(p:Pick<Player,'stage'|'level'|'bosses'>,part:HudPart)=>reached(p)===hudFrom[part];
