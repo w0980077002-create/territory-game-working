@@ -7,7 +7,7 @@ const encode=(player:string|null,language:'en'|'ru'|null=null)=>JSON.stringify({
 function fake(initial:string|null=null){
  let stored=initial;const writes:string[]=[];
  return {writes,get stored(){return stored},change(value:string|null){stored=value},sdk:{
-  async get(keys:string[]){assert.deepEqual(keys,[PLAYGAMA_TEST_PROGRESS_KEY]);return [stored]},
+  async get(keys:string[],tryParseJson?:boolean){assert.deepEqual(keys,[PLAYGAMA_TEST_PROGRESS_KEY]);assert.equal(tryParseJson,false,'disable automatic JSON parsing');return [stored]},
   async set(keys:string[],values:string[]){assert.deepEqual(keys,[PLAYGAMA_TEST_PROGRESS_KEY]);writes.push(values[0]);stored=values[0]}
  }};
 }

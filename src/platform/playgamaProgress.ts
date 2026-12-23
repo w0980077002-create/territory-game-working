@@ -1,7 +1,7 @@
 /**
  * SDK test only: one serializable checkpoint, no direct browser storage.
  * The game's synchronous commit stages a draft in RAM; only SDK set + exact
- * readback advances the confirmed snapshot. No automatic conflict overwrite.
+ * raw readback advances the SDK-visible confirmed snapshot (not remote cloud acknowledgement). No automatic conflict overwrite.
  */
 export const PLAYGAMA_TEST_PROGRESS_KEY='vvr_sdk_test_progress_v1';
 export const PLAYGAMA_TEST_GAME_KEY='lootborn-portal-sdk-test-v1:playgama';
@@ -11,7 +11,7 @@ export type PlaygamaLanguage='ru'|'en';
 type Snapshot={version:1;player:string|null;language:PlaygamaLanguage|null};
 type Phase='locked'|'ready'|'pending'|'saved'|'failed'|'conflict';
 export interface ProgressSdk{
- get(keys:string[]):Promise<unknown>;
+ get(keys:string[],tryParseJson?:boolean):Promise<unknown>;
  set(keys:string[],data:string[]):Promise<unknown>;
 }
 export function decodeProgress(raw:string|null,maxBytes=PLAYGAMA_TEST_MAX_BYTES):Snapshot{
@@ -90,11 +90,11 @@ export function createPlaygamaProgress(sdk:ProgressSdk,initial:string|null,optio
    try{
     while(revision!==acknowledged&&!stopped()){
      const next={...draft},generation=revision,encoded=JSON.stringify(next);
-     const current=readProgressResult(await bounded(()=>sdk.get([PLAYGAMA_TEST_PROGRESS_KEY])));
+     const current=readProgressResult(await bounded(()=>sdk.get([PLAYGAMA_TEST_PROGRESS_KEY],false)));
      if(current!==confirmed){stop('conflict','Bridge checkpoint changed elsewhere; no overwrite attempted');return false}
      const result=await bounded(()=>sdk.set([PLAYGAMA_TEST_PROGRESS_KEY],[encoded]));
      if(result===false)throw Error('Bridge rejected checkpoint');
-     const observed=readProgressResult(await bounded(()=>sdk.get([PLAYGAMA_TEST_PROGRESS_KEY])));
+     const observed=readProgressResult(await bounded(()=>sdk.get([PLAYGAMA_TEST_PROGRESS_KEY],false)));
      if(observed!==encoded){stop('conflict','Bridge readback differed; no retry attempted');return false}
      confirmed=encoded;base=next;acknowledged=generation;confirmedWrites++;
      phase=revision===acknowledged?'saved':'pending';emit();
