@@ -17,7 +17,8 @@ import {WorldLife,type LifeEnv} from './WorldLife';
 import {scenery,contactShadow,paintedFire,fallenShield} from './WorldArt';
 import {useWorld,type WorldCard} from './worldUi';
 import {audio} from './AudioDirector';
-import {haptic} from '../core/telegram';
+import {platform} from '../platform';
+const haptic=(success?:boolean)=>platform().lifecycle.haptic(success);
 type State='none'|'approach'|'decide'|'act'|'after';
 const decideSeconds:Record<EventKind,number>={cache:6,caravan:6,altar:9,ambush:6,omen:0};
 /** The very first walk of a new player: the find is offered on the move, so the first enemy is met sooner. */

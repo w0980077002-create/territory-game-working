@@ -1,7 +1,7 @@
 /** Opt-in Telegram reminders: the bot writes when ships return, the Horn is full or a world boss appears. */
 import {community} from './client';
 import {SAVE_KEY,useGame} from '../core/store';
-import {tg} from '../core/telegram';
+import {platform} from '../platform';
 import {hornFullAt,shipsReturnAt} from '../core/reminders';
 
 const key=SAVE_KEY+':reminders';
@@ -13,9 +13,9 @@ export function setReminders(on:boolean){
   try{localStorage.setItem(key,value?'1':'0')}catch{/* the server keeps the choice */}
   return community<{enabled?:boolean}>('reminders',{enabled:value}).then(r=>r.enabled===value).catch(()=>false);
  };
- const app=tg();
- if(!on||!app?.requestWriteAccess)return save(on);
- return new Promise<boolean>(done=>app.requestWriteAccess!(granted=>{void (granted?save(true):Promise.resolve(false)).then(done)}));
+ const ask=platform().lifecycle.requestMessages;
+ if(!on||!ask)return save(on);
+ return new Promise<boolean>(done=>ask(granted=>{void (granted?save(true):Promise.resolve(false)).then(done)}));
 }
 
 /** On leaving the game: tell the server when there is something to come back for. */

@@ -5,7 +5,7 @@
  * same letter once, keyed by event and kind, so a retried claim can never double the reward.
  */
 import type {Player} from '../core/types';
-import {tg} from '../core/telegram';
+import {platform} from '../platform';
 import {communityEnabled,directGatewayEnabled,directOrEdge,CommunityError,type DirectAction} from '../community/client';
 import {grant,type Reward} from '../saga/rewards';
 import {boxOf,peekBox} from '../saga/save';
@@ -37,7 +37,7 @@ export const worldBossEnabled=()=>!!worldBossUrl();
 
 let cachedInit:string|undefined;
 async function initData(){
- const telegram=tg()?.initData;if(telegram)return telegram;
+ const telegram=platform().auth.credential()?.initData;if(telegram)return telegram;
  if(cachedInit)return cachedInit;
  if(!localQa())throw new Error('world_boss_auth_required');
  const q=new URLSearchParams(location.search);

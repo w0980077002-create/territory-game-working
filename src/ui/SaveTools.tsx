@@ -3,7 +3,7 @@ import {communityEnabled,CommunityError,readW066Snapshot,storeW066Snapshot} from
 import {stageLabel} from '../core/formulas';
 import {LEGACY_SAVE_KEY, telegramProfile} from '../core/profile';
 import {acknowledgeCloud, exportSave, isolatedProfile, parseSave, SAVE_KEY, unreadableSave, useGame} from '../core/store';
-import {readCloud} from '../core/telegram';
+import {platform} from '../platform';
 import type {Player} from '../core/types';
 import {DialogShell} from './SagaUI';
 
@@ -52,7 +52,7 @@ export function SaveTools() {
   };
   const previewCloud = async () => {
     const id=beginPreview();
-    const result=await readCloud();
+    const result=await platform().storage.read();
     if(!current(id))return;
     if(result.status!=='found'){
       notice(result.status==='empty'?'В Telegram пока нет резервной копии':result.status==='damaged'?'Копия Telegram повреждена · новая копия будет записана при следующем сохранении':'Копия Telegram недоступна · попробуйте ещё раз');

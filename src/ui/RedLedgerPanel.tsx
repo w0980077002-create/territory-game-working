@@ -3,7 +3,7 @@ import {communityEnabled,requestRedLedger} from '../community/client';
 import {applyRedReceipt,RED_CATALOG,redFleet,redText,type RedSku} from '../core/redLedger';
 import type {Ship} from '../core/shipyard';
 import {useGame} from '../core/store';
-import {tg} from '../core/telegram';
+import {platform} from '../platform';
 import {Action} from './SagaUI';
 
 type State={status:string;minimum?:string;available?:string;held?:string;requestsOpen?:boolean;walletVerified?:boolean;
@@ -24,7 +24,7 @@ export function RedLedgerPanel({ships}:{ships:readonly Ship[]}){
   if(next.status==='ok')setReport(await requestRedLedger<Report>({kind:'report',fleet:JSON.parse(fleet)}));
  }
  useEffect(()=>{
-  if(!communityEnabled||!tg()?.initData)return;
+  if(!communityEnabled||!platform().auth.signed())return;
   load().catch(()=>setState(undefined));
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[fleet]);

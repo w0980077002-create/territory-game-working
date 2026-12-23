@@ -1,8 +1,9 @@
 import {arenaStaging} from '../arena/staging';
-import {telegramAccountId,tg} from './telegram';
+import {telegramAccountId} from './telegram';
+import {platform} from '../platform';
 
 const params=new URLSearchParams(typeof window==='undefined'?'':window.location?.search??'');
-const launch=new URLSearchParams(tg()?.initData).get('start_param');
+const launch=platform().auth.startParam();
 const acceptanceLaunch=/^carnival_acceptance_([1-8])$/.exec(launch??'');
 const requested=params.get('hero')??params.get('testProfile')
   ??(launch==='mail_acceptance'?'mail-acceptance':acceptanceLaunch?'carnival-acceptance':null);
