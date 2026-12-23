@@ -1,0 +1,63 @@
+name: CrazyGames actual gameplay refresh (no deployment)
+on:
+  pull_request:
+    branches: [codex/worldwide-cg-readable-20261223]
+permissions:
+  contents: read
+jobs:
+  capture:
+    if: github.head_ref == 'codex/worldwide-cg-video-refresh-20261223'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        format: [landscape, portrait]
+    env:
+      VVR_PORTAL_PREVIEW: crazygames
+      VVR_CAPTURE_FORMAT: ${{ matrix.format }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Build isolated CrazyGames SDK candidate
+        run: |
+          npx vite build --config vite.portal-real.config.ts
+          node scripts/qa/portal-real-audit.cjs
+      - name: Install free browser and encoder
+        run: |
+          npx playwright install --with-deps chromium
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+      - name: Record actual first combat on the revised interface
+        run: |
+          python3 -m http.server 18796 --bind 127.0.0.1 --directory ".tmp/portal-real/$VVR_PORTAL_PREVIEW" &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18796/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/qa/crazygames-gameplay-refresh.cjs
+          cd ".tmp/gameplay-record/$VVR_CAPTURE_FORMAT"
+          start=$(node -p "require('./evidence.json').trimStartSeconds")
+          duration=$(node -p "require('./evidence.json').durationSeconds")
+          ffmpeg -hide_banner -loglevel error -y -ss "$start" -i raw.webm -t "$duration" -an -c:v libx264 -preset fast -crf 20 -pix_fmt yuv420p -r 30 -movflags +faststart "VVR-CrazyGames-$VVR_CAPTURE_FORMAT-gameplay-QA.mp4"
+          ffprobe -v error -show_entries stream=codec_name,width,height:format=duration -of json "VVR-CrazyGames-$VVR_CAPTURE_FORMAT-gameplay-QA.mp4" > video-info.json
+          node -e "const i=require('./video-info.json'),e=require('./evidence.json');if(i.streams[0].codec_name!=='h264'||i.streams[0].width!==e.frame.width||i.streams[0].height!==e.frame.height||Number(i.format.duration)<20)process.exit(1)"
+          ffmpeg -hide_banner -loglevel error -y -i "VVR-CrazyGames-$VVR_CAPTURE_FORMAT-gameplay-QA.mp4" -vf "fps=1/5,scale=320:-2,tile=5x1" -frames:v 1 contact-sheet.jpg
+          sha256sum ./*.mp4 > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VVR-CG-${{ matrix.format }}-GAMEPLAY-REFRESH
+          path: |
+            .tmp/gameplay-record/${{ matrix.format }}/*.mp4
+            .tmp/gameplay-record/${{ matrix.format }}/*.png
+            .tmp/gameplay-record/${{ matrix.format }}/*.jpg
+            .tmp/gameplay-record/${{ matrix.format }}/*.json
+            .tmp/gameplay-record/${{ matrix.format }}/SHA256SUMS.txt
+          retention-days: 3
+          if-no-files-found: error
