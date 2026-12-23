@@ -1,6 +1,7 @@
 /** SDK-test-only entry. The classic preloader gates the unchanged static game module graph. */
 import {portalPreviewTarget} from './platform/portalPreviewTarget';
 import {setPortalHold,setPortalMute,portalHeld} from './platform/realPortalGate';
+import {createPortalSuspension,type PortalHoldReason} from './platform/portalSuspension';
 import {platform} from './platform';
 import {playgamaProgress} from './platform/playgamaProgressRuntime';
 import type {CrazyGamesLifecycleSdk} from './platform/crazygamesLifecycle';
@@ -26,7 +27,8 @@ export function startPortalReal(hooks:Hooks){
  const target=portalPreviewTarget,w=window as Globals,boot=w.__VVR_SDK_BOOT__;
  if(!target||!boot||boot.target!==target||!boot.initialized||boot.error)throw Error('Real SDK bootstrap required');
  const root=document.getElementById('root')!,cg=w.CrazyGames?.SDK,gp=w.GamePix,pg=w.bridge;
- let interactive=false,disposed=false,started=false,playing=false,resumeAfterHold=false;
+ let interactive=false,disposed=false,started=false,playing=false;
+ const suspension=createPortalSuspension();
  const handlers:(()=>void)[]=[];
  let progress:ReturnType<typeof playgamaProgress>|undefined;
  let storageBanner:HTMLElement|undefined;
@@ -36,16 +38,22 @@ export function startPortalReal(hooks:Hooks){
   w.__VVR_PORTAL_LOADING__?.fail();
   console.error('Real SDK runtime:',boot!.error);
  }
- function setPaused(paused:boolean){
-  if(disposed||boot!.error||portalHeld()===paused)return;
-  if(paused){resumeAfterHold=hooks.read().running&&!document.hidden;setPortalHold(true);root.inert=true;hooks.pause()}
-  else{setPortalHold(false);root.inert=!interactive;const resume=resumeAfterHold;resumeAfterHold=false;if(resume&&interactive&&!document.hidden&&!hooks.read().panel)hooks.resume()}
-  hooks.audio();if(paused)void progress?.flush();
+ function setHold(reason:PortalHoldReason,enabled:boolean){
+  if(disposed||boot!.error)return;
+  const next=suspension.set(reason,enabled,hooks.read().running);
+  if(next.changed){
+   setPortalHold(next.held);root.inert=next.held||!interactive;
+   if(next.held){hooks.pause();void progress?.flush()}
+   else if(next.resume&&interactive&&!document.hidden&&!hooks.read().panel)hooks.resume();
+  }
+  // A hidden page no longer receives normal audio frames. Update immediately.
+  hooks.audio();play();
  }
+ const setPaused=(paused:boolean)=>setHold('sdk',paused);
  function setMuted(muted:boolean){if(disposed)return;setPortalMute(muted);hooks.audio()}
  function play(){
-  if(disposed||!interactive||document.hidden||boot!.error)return;
-  const s=hooks.read(),active=s.running&&!s.panel&&!portalHeld();
+  if(disposed||!interactive||boot!.error)return;
+  const s=hooks.read(),active=s.running&&!s.panel&&!portalHeld()&&!document.hidden;
   try{
    if(target==='crazygames'&&active!==playing){
     if(active)cg!.game.gameplayStart();else cg!.game.gameplayStop();
@@ -82,9 +90,6 @@ export function startPortalReal(hooks:Hooks){
    if(state.error&&!boot!.error)fail(state.error);
   };
   handlers.push(progress.subscribe(updateStorage));updateStorage();
-  const flushHidden=()=>{if(document.hidden)queueMicrotask(()=>{void progress?.flush()})};
-  document.addEventListener('visibilitychange',flushHidden);
-  handlers.push(()=>document.removeEventListener('visibilitychange',flushHidden));
   const pause=(value:boolean)=>setPaused(value),audio=(enabled:boolean)=>setMuted(!enabled);
   for(const [event,callback] of [[pg.EVENT_NAME.PAUSE_STATE_CHANGED,pause],[pg.EVENT_NAME.AUDIO_STATE_CHANGED,audio]] as const){
    if(!event)throw Error('Playgama platform event name unavailable');
@@ -93,6 +98,11 @@ export function startPortalReal(hooks:Hooks){
   }
   setMuted(pg.platform.isAudioEnabled===false);if(pg.platform.isPaused===true)setPaused(true);
  }
+ // Do not treat iframe focus loss as document hiding (GamePix host controls remain usable).
+ const visibility=()=>setHold('visibility',document.hidden);
+ document.addEventListener('visibilitychange',visibility);
+ handlers.push(()=>document.removeEventListener('visibilitychange',visibility));
+ visibility();
  // React renders dialogs in document.body, not in #root. Gate input there as well.
  const guard=(event:Event)=>{if(portalHeld()){event.preventDefault();event.stopImmediatePropagation()}};
  const guarded=['click','pointerdown','keydown','touchstart'] as const;
