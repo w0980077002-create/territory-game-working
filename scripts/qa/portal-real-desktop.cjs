@@ -16,8 +16,10 @@ async function layout(frame,width,height){
   const style=getComputedStyle(shell),n=value=>parseFloat(value)||0;
   const w=shell.clientWidth-n(style.paddingLeft)-n(style.paddingRight);
   const h=shell.clientHeight-n(style.paddingTop)-n(style.paddingBottom);
-  const scale=Math.min(w/864,h/1536),g=game.getBoundingClientRect(),b=button.getBoundingClientRect();
-  return Math.abs(g.width-864*scale)<=1&&Math.abs(g.height-1536*scale)<=1
+  const landscape=window.__VVR_SDK_BOOT__?.target==='crazygames'&&matchMedia('(min-aspect-ratio: 4/3)').matches;
+  const logicalW=landscape?1728:864,logicalH=landscape?960:1536;
+  const scale=Math.min(w/logicalW,h/logicalH),g=game.getBoundingClientRect(),b=button.getBoundingClientRect();
+  return Math.abs(g.width-logicalW*scale)<=1&&Math.abs(g.height-logicalH*scale)<=1
    &&b.width>0&&b.height>0&&b.x>=-1&&b.y>=-1&&b.right<=width+1&&b.bottom<=height+1
    &&button.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
  },{width,height},{timeout:2000});
@@ -98,9 +100,33 @@ async function layout(frame,width,height){
     await frame.waitForFunction(()=>{const s=window.__VVR_PORTAL_TEST__();return !s.paused&&s.running&&!s.error},{},{timeout:10000});
     if(target==='crazygames')assert.equal(await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().events.at(-1)),'gameplayStart');
     console.log(target,'controlled document visibility pause/resume with real SDK PASS');
-    for(const [width,height] of [[1024,768],[390,844],[640,480]]){
+    for(const [width,height] of (target==='crazygames'?[[800,450],[907,510],[1216,684],[1280,720],[1024,768],[390,844],[640,480]]:[[1024,768],[390,844],[640,480]])){
+
      await page.locator('iframe').evaluate((el,{width,height})=>{el.style.width=width+'px';el.style.height=height+'px'},{width,height});
      await layout(frame,width,height);
+     if(target==='crazygames'&&width===800&&height===450){
+      const measurements=await frame.evaluate(()=>{
+       const game=document.querySelector('.game'),scale=game.getBoundingClientRect().width/game.offsetWidth;
+       const selectors=['.currency b','.stage h1','.stage h1 strong','.side>span:last-child','.hud-mail>span','.battle-status','.hp-track>b','.gear-face>span','.mission b','.mission span','.bottom>button>span','.horn-counter small'];
+       const results=[];
+       for(const selector of selectors)for(const e of document.querySelectorAll(selector)){
+        if(!e.textContent.trim()||!e.getClientRects().length||getComputedStyle(e).visibility==='hidden')continue;
+        const font=parseFloat(getComputedStyle(e).fontSize)*scale,rect=e.getBoundingClientRect();
+        results.push({selector,text:e.textContent.trim().slice(0,80),font:Math.round(font*100)/100,within:rect.left>=0&&rect.top>=0&&rect.right<=innerWidth+1&&rect.bottom<=innerHeight+1});
+       }
+       return {scale,results,gearCount:document.querySelectorAll('.equipment .gear').length};
+      });
+      console.log('CG_READABILITY '+JSON.stringify(measurements));
+      require('node:fs').mkdirSync('.tmp/crazygames-layout',{recursive:true});
+      await page.locator('iframe').screenshot({path:'.tmp/crazygames-layout/800x450.png'});
+      assert.ok(measurements.results.length>=20,'Readability audit missing HUD text');
+      assert.ok(measurements.results.every(x=>x.font>=10.99&&x.within),'HUD text below 11px or outside iframe');
+      assert.equal(measurements.gearCount,13,'All twelve equipment slots and wings must remain');
+      await frame.locator('button.side-menu').click();
+      await frame.locator('[data-panel="menu"]').waitFor();
+      await page.locator('iframe').screenshot({path:'.tmp/crazygames-layout/800x450-menu.png'});
+      await frame.locator('[data-panel="menu"] button.close').click();
+     }
      assert.ok(await frame.evaluate(kills=>window.__VVR_PORTAL_TEST__().kills>=kills,kills),'Resize reset progress');
     }
     if(await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().running))await frame.locator('button.central').click();

@@ -24,6 +24,7 @@ export default mergeConfig(standard,defineConfig({
   name:'vvr-real-sdk-local-test-entry',enforce:'pre',
   transform(code,id){
    if(id.endsWith('/src/main.tsx')){
+    if(target==='crazygames')code=exact(code,"import './ui/pveSideSize.css';","import './ui/pveSideSize.css';\nimport './ui/crazygamesLayout.css';");
     if(cabinet){
      const begin=code.indexOf('// Test hook for isolated');
      const end=code.indexOf("createRoot(document.getElementById('root')!).render(<App/>);");
@@ -66,6 +67,7 @@ export default mergeConfig(standard,defineConfig({
     "const tg=telegramLanguage();","const sdkLang=(window as unknown as {__VVR_SDK_BOOT__?:{language?:string}}).__VVR_SDK_BOOT__?.language;\n if(sdkLang)return /^ru(?:[-_]|$)/i.test(sdkLang)?'ru':'en';\n const tg=undefined as string|undefined;");
    }
    if(id.endsWith('/src/ui/App.tsx')){
+    if(target==='crazygames')code=exact(code,'return Math.min(width/864,height/1536);','return window.matchMedia("(min-aspect-ratio: 4/3)").matches?Math.min(width/1728,height/960):Math.min(width/864,height/1536);');
     code=exact(code,"<Side icon=\"handshake\" label=\"Приглашение\" panel=\"invite\" style={{left:0,top:514}}/>","");
     code=exact(code," {(panel==='friends'||panel==='invite')&&<><PanelIntro icon=\"handshake\" title=\"Боевое братство\">Отправьте ссылку другу, чтобы он открыл игру в Telegram.</PanelIntro><ReferralPanel mode={panel}/></>}","");
     code=exact(code," return <>\n  <Suspense fallback={null}><OnlineArena player={p}/></Suspense>\n  {onArena&&<details className=\"saga-disclosure\"><summary>Предыдущий одиночный поединок</summary>{solo}</details>}\n </>;"," return solo;");
@@ -99,6 +101,9 @@ export default mergeConfig(standard,defineConfig({
      code=exact(code,"    <p className=\"hint\">Прогресс сохраняется автоматически. {isolatedProfile?'Дополнительный герой хранится локально.':telegramProfile?'Прогресс Telegram хранится отдельно. Играйте на одном устройстве за раз. При расхождении копий выберите нужную вручную.':'Прогресс браузера хранится на этом устройстве.'} Для переноса используйте экспорт.</p>","    <p className=\"hint\">Прогресс сохраняется через Playgama Bridge. Дождитесь подтверждения записи перед закрытием игры. Экспорт содержит текущий черновик, а не подтверждение записи.</p>");
     }
     return code;
+   }
+   if(target==='crazygames'&&id.endsWith('/src/game/Battle.ts')){
+    code=exact(code,'labels.map(f=>({...f,text:tr(f.text)}))','labels.map(f=>({...f,text:tr(f.text),size:Math.max(f.size,Math.ceil(11*864/Math.max(1,this.canvas.getBoundingClientRect().width)))}))');
    }
    if(id.endsWith('/src/game/Battle.ts'))return "import {portalHeld} from '../platform/realPortalGate';\n"+exact(exact(exact(code,
     "toggle(){if(useGame.getState().recoveryRequired)return;","toggle(){if(portalHeld()||useGame.getState().recoveryRequired)return;"),

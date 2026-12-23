@@ -1,7 +1,7 @@
 name: Real SDK local candidates (not moderation)
 on:
   pull_request:
-    branches: [codex/worldwide-offline-preview-20261223, codex/worldwide-real-sdk-20261223, codex/worldwide-review-ui-20261223, codex/playgama-bridge-progress-20261223, codex/worldwide-qa-preflight-20261223, codex/worldwide-loader-20261223, codex/worldwide-cabinet-packages-20261223]
+    branches: [codex/worldwide-offline-preview-20261223, codex/worldwide-real-sdk-20261223, codex/worldwide-review-ui-20261223, codex/playgama-bridge-progress-20261223, codex/worldwide-qa-preflight-20261223, codex/worldwide-loader-20261223, codex/worldwide-cabinet-packages-20261223, codex/worldwide-visibility-20261223]
 permissions:
   contents: read
 concurrency:
@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   sdk:
-    if: github.head_ref == 'codex/worldwide-real-sdk-20261223' || github.head_ref == 'codex/worldwide-review-ui-20261223' || github.head_ref == 'codex/playgama-bridge-progress-20261223' || github.head_ref == 'codex/worldwide-qa-preflight-20261223' || github.head_ref == 'codex/worldwide-loader-20261223' || github.head_ref == 'codex/worldwide-cabinet-packages-20261223' || github.head_ref == 'codex/worldwide-visibility-20261223'
+    if: github.head_ref == 'codex/worldwide-real-sdk-20261223' || github.head_ref == 'codex/worldwide-review-ui-20261223' || github.head_ref == 'codex/playgama-bridge-progress-20261223' || github.head_ref == 'codex/worldwide-qa-preflight-20261223' || github.head_ref == 'codex/worldwide-loader-20261223' || github.head_ref == 'codex/worldwide-cabinet-packages-20261223' || github.head_ref == 'codex/worldwide-visibility-20261223' || github.head_ref == 'codex/worldwide-cg-readable-20261223'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -54,8 +54,16 @@ jobs:
             sleep 1
           done
           node scripts/qa/portal-real-desktop.cjs
+      - name: Archive CrazyGames readability screenshots
+        if: always() && matrix.target == 'crazygames' && github.head_ref == 'codex/worldwide-cg-readable-20261223'
+        uses: actions/upload-artifact@v4
+        with:
+          name: VVR-CG-READABILITY-QA
+          path: .tmp/crazygames-layout/*.png
+          retention-days: 3
+          if-no-files-found: warn
       - name: Build separate vendor cabinet QA package (no deployment)
-        if: github.head_ref == 'codex/worldwide-cabinet-packages-20261223' || github.head_ref == 'codex/worldwide-visibility-20261223'
+        if: github.head_ref == 'codex/worldwide-cabinet-packages-20261223' || github.head_ref == 'codex/worldwide-visibility-20261223' || github.head_ref == 'codex/worldwide-cg-readable-20261223'
         env:
           VVR_PORTAL_MODE: cabinet
         run: |
@@ -63,7 +71,7 @@ jobs:
           npx vite build --config vite.portal-real.config.ts
           python3 scripts/qa/portal-cabinet-package.py
       - name: Archive audited cabinet QA ZIP
-        if: github.head_ref == 'codex/worldwide-cabinet-packages-20261223' || github.head_ref == 'codex/worldwide-visibility-20261223'
+        if: github.head_ref == 'codex/worldwide-cabinet-packages-20261223' || github.head_ref == 'codex/worldwide-visibility-20261223' || github.head_ref == 'codex/worldwide-cg-readable-20261223'
         uses: actions/upload-artifact@v4
         with:
           name: VVR-${{ matrix.target }}-CABINET-QA-ONLY

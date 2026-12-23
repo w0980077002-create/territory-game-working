@@ -3,13 +3,13 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs');
 const code=fs.readFileSync('scripts/portal-sdk-bootstrap.js','utf8');
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-async function run({target='crazygames',host='preview.crazygames.com',protocol='https:',search='',mode='cabinet',embedded=true,cgEnv='crazygames',pgId='qa_tool'}={}){
+async function run({target='crazygames',host='preview.crazygames.com',protocol='https:',search='',mode='cabinet',embedded=true,cgEnv='crazygames',pgId='qa_tool',locale,browserLang='ru-RU'}={}){
  const scripts=[],root={setAttribute(){},inert:true},overlay={dataset:{}},message={setAttribute(){}};
- const window={CrazyGames:{SDK:{environment:cgEnv,init:async()=>{},game:{loadingStart(){}}}},
+ const window={CrazyGames:{SDK:{environment:cgEnv,init:async()=>{},user:{systemInfo:{locale}},game:{loadingStart(){}}}},
  GamePixConfig:{lifecycle:'manual'},GamePix:{lifecycle:{loading:n=>n},events:{},lang:()=>'en'},
  bridge:{initialize:async()=>{},setGameLoadingProgress(){},platform:{id:pgId,language:'en'},storage:{get:async()=>[null],set:async()=>true}}};
  window.top=embedded?{}:window;
- const context={window,location:{hostname:host,protocol,search},navigator:{language:'en'},URLSearchParams,
+ const context={window,location:{hostname:host,protocol,search},navigator:{language:browserLang},URLSearchParams,
  document:{currentScript:{dataset:{mode,target,entry:'./assets/game.js',sdk:'https://sdk.example.invalid/sdk.js'}},
  getElementById:id=>id==='root'?root:id==='vvr-portal-loading'?overlay:message,
  createElement:()=>({remove(){}}),head:{appendChild(s){scripts.push(s);if(s.type!=='module')queueMicrotask(()=>s.onload())}}},
@@ -37,5 +37,11 @@ test('guard control paths accept expected fake QA contexts (unit only, not real 
  for(const settings of [{},{target:'gamepix',host:'preview.gamepix.com'},{target:'playgama',host:'qa.playgama.com'},
  {target:'playgama',host:'playgama.com',pgId:'playgama_sandbox',search:'?platform_id=playgama_sandbox'}]){
  const r=await run(settings);assert.equal(r.status.error,null);assert.equal(r.scripts.length,2);assert.equal(r.scripts[1].type,'module');
+ }
+});
+
+test('CrazyGames SDK locale selects Russian only when supported; absent or unsupported falls back to English',async()=>{
+ for(const [locale,browserLang,expected] of [['ru-RU','en-US','ru'],['en-US','ru-RU','en'],['de-DE','ru-RU','en'],[undefined,'ru-RU','en'],[null,'ru-RU','en'],[42,'ru-RU','en']]){
+  const r=await run({locale,browserLang});assert.equal(r.status.error,null);assert.equal(r.status.language,expected);
  }
 });
