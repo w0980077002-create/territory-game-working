@@ -1,6 +1,7 @@
 import {tg} from '../core/telegram';
 import {CommunityError,createDirectGateway,restBaseOf,type DirectAction} from './direct';
 import {rememberFounders} from './founders';
+import {dropSession,keepSession,savedSession} from './session';
 
 const endpoint=import.meta.env.VITE_VVR_COMMUNITY_URL as string|undefined;
 export const communityEnabled=!!endpoint;
@@ -45,19 +46,29 @@ export function connectCommunity(){
  if(!initData)return Promise.reject(new CommunityError(401));
  session=request<{token:string;founders?:unknown}>('login',{initData},undefined,AbortSignal.timeout?.(7500)).then(reply=>{
   rememberFounders(reply.founders);
+  keepSession(initData,reply.token);
   return reply.token;
  }).catch(error=>{
+  // The page was reloaded after the signature had aged: go on with the session this launch already has.
+  const saved=error instanceof CommunityError&&error.status===401?savedSession(initData):undefined;
+  if(saved)return saved;
   session=undefined;
   throw error;
  });
  return session;
 }
 
+/** A session the server refused is not offered again. */
+async function forget(refused:Promise<string>){
+ session=undefined;
+ try{dropSession(await refused)}catch{/* the login itself failed: there is no token */}
+}
+
 async function authenticated<T>(action:string,body:object,signal?:AbortSignal,path='',keepalive=false){
  const current=connectCommunity();
  try{return await request<T>(action,body,await current,signal,path,keepalive);}
  catch(error){
-  if(error instanceof CommunityError&&error.status===401&&session===current)session=undefined;
+  if(error instanceof CommunityError&&error.status===401&&session===current)await forget(current);
   throw error;
  }
 }
@@ -149,7 +160,7 @@ async function requestW066Function<T>(slug:string,body:object,timeout:number):Pr
   body:JSON.stringify(body),
  });
  if(!response.ok){
-  if(response.status===401)session=undefined;
+  if(response.status===401&&session)await forget(session);
   throw new CommunityError(response.status);
  }
  return response.json() as Promise<T>;

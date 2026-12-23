@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {community} from '../community/client';
+import {community,CommunityError} from '../community/client';
 import {giftReward,type AdminGift} from '../saga/gift';
 import {useGame} from '../core/store';
 import {platform} from '../platform';
@@ -53,7 +53,7 @@ export function useBundleShop(onPaid?:()=>void){
  const load=useCallback((signal?:AbortSignal)=>community<ShopState>('assortment',{},signal??AbortSignal.timeout(8000)).then(setState),[]);
  useEffect(()=>{
   const controller=new AbortController();
-  void load(controller.signal).catch(()=>setMessage('Лавка временно недоступна'));
+  void load(controller.signal).catch(error=>setMessage(error instanceof CommunityError&&error.status===401?'Вход устарел: закройте игру и откройте её снова в Telegram':'Лавка временно недоступна'));
   return ()=>controller.abort();
  },[load]);
  async function buy(item:Pick<Item,'sku'|'title'|'stars'|'fund'>){
