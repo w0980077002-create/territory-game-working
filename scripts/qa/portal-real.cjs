@@ -1,5 +1,6 @@
 // Fetch the official SDK over HTTPS. No fake globals.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const {budget}=require('./portal-real-budget.cjs');
 const target=process.env.VVR_PORTAL_PREVIEW;
 const urls={crazygames:'https://sdk.crazygames.com/crazygames-sdk-v3.js',gamepix:'https://integration.gamepix.com/sdk/v3/gamepix.sdk.js',playgama:'https://bridge.playgama.com/v2/stable/playgama-bridge.js'};
 const base='http://127.0.0.1:18796/',origin=new URL(base).origin,sdkUrl=urls[target],sdkOrigin=new URL(sdkUrl).origin;
@@ -21,6 +22,7 @@ const base='http://127.0.0.1:18796/',origin=new URL(base).origin,sdkUrl=urls[tar
    blocked.push(url.origin);return route.abort();
   });
   const page=await context.newPage();
+  const measure=budget(page,base,target,sdkUrl);
   page.on('response',r=>{if(r.url()===sdkUrl)responses.push(r.status())});
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
   page.on('console',m=>{if(['error','warning'].includes(m.type()))console.error(m.type(),m.text().slice(0,500))});
@@ -51,6 +53,7 @@ const base='http://127.0.0.1:18796/',origin=new URL(base).origin,sdkUrl=urls[tar
    await page.locator('button.central').click();
    await page.waitForFunction(()=>window.__VVR_PORTAL_TEST__().running,{},{timeout:10000});
    if(target!=='playgama')await page.waitForFunction(event=>window.__VVR_PORTAL_TEST__().events.includes(event),target==='gamepix'?'gameStart':'gameplayStart');
+   measure('mobile 390x844 first gameplay (includes menu/shop smoke)');
    await page.waitForFunction(()=>window.__VVR_PORTAL_TEST__().kills>0,{},{timeout:90000});
    if(target==='playgama'){
     const key='vvr_sdk_test_progress_v1',gameKey='lootborn-portal-sdk-test-v1:playgama';
