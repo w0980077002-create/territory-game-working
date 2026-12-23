@@ -33,8 +33,13 @@
   }else if(target==='playgama'){
    const sdk=window.bridge;
    if(!sdk)throw Error('Playgama Bridge v2 CDN unavailable');
+   if(['hero','testProfile','carnivalDay'].some(k=>new URLSearchParams(location.search).has(k)))throw Error('Alternative test profiles are disabled for Bridge storage');
    await timeout(sdk.initialize());
    status.events.push('initialize');sdk.setGameLoadingProgress(0);status.events.push('loading:0');status.language=sdk.platform.language;
+   if(!sdk.storage?.get||!sdk.storage?.set)throw Error('Actual Playgama storage unavailable');
+   const stored=await timeout(sdk.storage.get(['vvr_sdk_test_progress_v1'],false));
+   if(!Array.isArray(stored)||stored.length!==1||!(stored[0]===null||(typeof stored[0]==='string'&&stored[0].length>0)))throw Error('Bridge storage returned invalid result');
+   window.__VVR_PLAYGAMA_STORAGE_INITIAL__=stored[0];status.events.push('storage:read');
   }else throw Error('Unknown portal');
   status.initialized=true;
   const mod=document.createElement('script');

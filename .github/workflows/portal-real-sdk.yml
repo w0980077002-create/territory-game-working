@@ -1,7 +1,7 @@
 name: Real SDK local candidates (not moderation)
 on:
   pull_request:
-    branches: [codex/worldwide-offline-preview-20261223, codex/worldwide-real-sdk-20261223]
+    branches: [codex/worldwide-offline-preview-20261223, codex/worldwide-real-sdk-20261223, codex/worldwide-review-ui-20261223]
 permissions:
   contents: read
 concurrency:
@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   sdk:
-    if: github.head_ref == 'codex/worldwide-real-sdk-20261223' || github.head_ref == 'codex/worldwide-review-ui-20261223'
+    if: github.head_ref == 'codex/worldwide-real-sdk-20261223' || github.head_ref == 'codex/worldwide-review-ui-20261223' || github.head_ref == 'codex/playgama-bridge-progress-20261223'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -27,7 +27,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npx tsc -b
-      - run: npx tsx --test tests/portal-real-gate.test.ts tests/portal-preview-target.test.ts tests/mock-portal-runtime.test.ts tests/crazygames-lifecycle.test.ts tests/gamepix-lifecycle.test.ts tests/playgama-lifecycle.test.ts
+      - run: npx tsx --test tests/playgama-progress.test.ts tests/portal-real-gate.test.ts tests/portal-preview-target.test.ts tests/mock-portal-runtime.test.ts tests/crazygames-lifecycle.test.ts tests/gamepix-lifecycle.test.ts tests/playgama-lifecycle.test.ts
       - name: Build real SDK candidate and check output
         run: |
           npx vite build --config vite.portal-real.config.ts

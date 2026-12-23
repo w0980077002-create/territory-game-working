@@ -34,7 +34,7 @@ const base='http://127.0.0.1:18796/',origin=new URL(base).origin,sdkUrl=urls[tar
    assert.equal(state.game.auth,null);assert.deepEqual(state.game.payments,[]);assert.equal(state.game.ads,null);
    assert.equal(state.game.saveKey,'lootborn-portal-sdk-test-v1:'+target);
    assert.ok(!state.game.events.includes('gameplayStart')&&!state.game.events.includes('gameStart'));
-   if(target==='playgama')assert.deepEqual(state.game.events,['initialize','loading:0','loading:100','game_ready']);
+   if(target==='playgama')assert.deepEqual(state.game.events,['initialize','loading:0','storage:read','loading:100','game_ready']);
    // Keep portal UI free of Telegram referrals and payments; the regular in-game shop remains.
    assert.equal(await page.locator('button.side').filter({hasText:/Приглашение|Invite/i}).count(),0);
    await page.locator('button.side-menu').click();const menuPanel=page.locator('[data-panel="menu"]');
@@ -52,6 +52,43 @@ const base='http://127.0.0.1:18796/',origin=new URL(base).origin,sdkUrl=urls[tar
    await page.waitForFunction(()=>window.__VVR_PORTAL_TEST__().running,{},{timeout:10000});
    if(target!=='playgama')await page.waitForFunction(event=>window.__VVR_PORTAL_TEST__().events.includes(event),target==='gamepix'?'gameStart':'gameplayStart');
    await page.waitForFunction(()=>window.__VVR_PORTAL_TEST__().kills>0,{},{timeout:90000});
+   if(target==='playgama'){
+    const key='vvr_sdk_test_progress_v1',gameKey='lootborn-portal-sdk-test-v1:playgama';
+    if(await page.evaluate(()=>window.__VVR_PORTAL_TEST__().running))await page.locator('button.central').click();
+    await page.waitForFunction(()=>{const s=window.__VVR_PORTAL_TEST__();return s.storage?.phase==='saved'&&!s.storage.pending&&s.storage.confirmedKills>=s.kills&&s.kills>0},{},{timeout:30000});
+    const stored=await page.evaluate(async({key,gameKey})=>({wire:(await window.bridge.storage.get([key],false))[0],direct:localStorage.getItem(gameKey)}),{key,gameKey});
+    assert.equal(stored.direct,null,'game save must not be written directly to browser localStorage');
+    const snapshot=JSON.parse(stored.wire),saved=JSON.parse(snapshot.player);
+    assert.ok(saved.kills>0);
+    await page.reload();
+    await page.waitForFunction(()=>window.__VVR_PORTAL_TEST__?.().interactive||window.__VVR_SDK_BOOT__?.error,{},{timeout:45000});
+    const restored=await page.evaluate(()=>window.__VVR_PORTAL_TEST__());
+    assert.equal(restored.kills,saved.kills);assert.equal(restored.storage.confirmedKills,saved.kills);assert.equal(restored.storage.loaded,true);
+    // Real user setting is committed to Bridge before reload.
+    await page.locator('button.side-menu').click();
+    await Promise.all([page.waitForEvent('load',{timeout:30000}),page.locator('[data-panel="menu"] .menu-settings button').nth(2).click()]);
+    await page.waitForFunction(()=>window.__VVR_PORTAL_TEST__?.().interactive||window.__VVR_SDK_BOOT__?.error,{},{timeout:45000});
+    const after=await page.evaluate(async key=>({state:window.__VVR_PORTAL_TEST__(),wire:(await window.bridge.storage.get([key],false))[0]}),key);
+    const setting=JSON.parse(after.wire);assert.ok(['ru','en'].includes(setting.language));
+    assert.equal(after.state.kills,saved.kills);assert.equal(JSON.parse(setting.player).kills,saved.kills);
+    console.log('playgama real Bridge progress + language confirmed and restored after reload');
+    // Simulate another writer visible to the same REAL SDK (fresh isolated browser context only).
+    const other=JSON.stringify({...setting,language:setting.language==='ru'?'en':'ru'});
+    await page.evaluate(async({key,other})=>window.bridge.storage.set([key],[other]),{key,other});
+    await page.locator('button.central').click();
+    await page.waitForFunction(()=>window.__VVR_PORTAL_TEST__?.().storage?.phase==='conflict'||window.__VVR_SDK_BOOT__?.error,{},{timeout:30000});
+    const conflict=await page.evaluate(async key=>({state:window.__VVR_PORTAL_TEST__(),wire:(await window.bridge.storage.get([key],false))[0]}),key);
+    assert.equal(conflict.state.storage.phase,'conflict');assert.equal(conflict.state.interactive,false);assert.equal(conflict.wire,other);
+    console.log('playgama SDK-visible external change preserved, further gameplay blocked');
+    // Invalid stored player must never start a fresh mutable save.
+    const damaged=JSON.stringify({version:1,player:'{}',language:null});
+    await page.evaluate(async({key,damaged})=>window.bridge.storage.set([key],[damaged]),{key,damaged});
+    await page.reload();
+    await page.waitForFunction(()=>window.__VVR_SDK_BOOT__?.error,{},{timeout:30000});
+    assert.equal(await page.locator('canvas').count(),0);
+    assert.equal(await page.evaluate(async key=>(await window.bridge.storage.get([key],false))[0],key),damaged);
+    console.log('playgama corrupt checkpoint retained, game boot blocked');
+   }
    assert.deepEqual(errors,[],'unhandled game/SDK exceptions');
    assert.deepEqual(blocked,[],'unexpected external requests must be reviewed before packaging');
    console.log(target,'real SDK HTTP, lifecycle and first battle completed locally; not portal QA or moderation');

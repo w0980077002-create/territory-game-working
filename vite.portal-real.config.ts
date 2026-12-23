@@ -21,13 +21,24 @@ export default mergeConfig(standard,defineConfig({
    if(id.endsWith('/src/main.tsx')){
     const start="createRoot(document.getElementById('root')!).render(<App/>);";
     return exact(exact(exact(code,
-     "import {useGame,isolatedProfile} from './core/store';","import {useGame,isolatedProfile,SAVE_KEY} from './core/store';"),
+     "import {useGame,isolatedProfile} from './core/store';","import {useGame,isolatedProfile,SAVE_KEY,parseSave} from './core/store';"),
      "import {startCampaignProof} from './community/campaignProof';","import {startCampaignProof} from './community/campaignProof';\nimport {startPortalReal} from './portalRealMain';"),
-     start,"startPortalReal({read:()=>{const s=useGame.getState();return {running:s.battle.running,panel:s.panel,kills:s.p.kills,recoveryRequired:s.recoveryRequired}},subscribe:handler=>useGame.subscribe(handler),saveKey:SAVE_KEY,pause:()=>{battle?.pause()},resume:()=>{battle?.resume()},audio:()=>{battle?.audioFrame()}});\n"+start);
+     start,"if(startPortalReal({read:()=>{const s=useGame.getState();return {running:s.battle.running,panel:s.panel,kills:s.p.kills,recoveryRequired:s.recoveryRequired}},subscribe:handler=>useGame.subscribe(handler),saveKey:SAVE_KEY,pause:()=>{battle?.pause()},resume:()=>{battle?.resume()},audio:()=>{battle?.audioFrame()},validateSave:raw=>!!parseSave(raw,true)}))\n"+start);
    }
    if(id.endsWith('/src/core/profile.ts'))return exact(exact(code,"'lootborn-portal-preview-v1:'","'lootborn-portal-sdk-test-v1:'"),"'portal-preview:'","'portal-sdk-test:'");
-   if(id.endsWith('/src/i18n/index.ts'))return exact(exact(code,"const KEY='vvr-lang';","const KEY='vvr-sdk-test-lang:"+target+"';"),
+   if(target==='playgama'&&id.endsWith('/src/core/store.ts'))
+    return "import {playgamaGameStorage} from '../platform/playgamaProgressRuntime';\n"+code.replace(/\blocalStorage\b/g,'playgamaGameStorage');
+   if(target==='playgama'&&id.endsWith('/src/core/lootStorage.ts'))
+    return "export function observeLootSave(_raw:string,_replaced=false){}\nexport function lootStorageNotice(){return undefined}";
+   if(id.endsWith('/src/i18n/index.ts')){
+    if(target==='playgama')code="import {getPlaygamaLanguage,commitPlaygamaLanguage} from '../platform/playgamaProgressRuntime';\n"+exact(exact(code,
+     "try{const saved=localStorage.getItem(KEY);if(saved==='ru'||saved==='en')return saved}catch{/* storage blocked */}",
+     "const saved=getPlaygamaLanguage();if(saved)return saved;"),
+     "try{localStorage.setItem(KEY,next)}catch{/* storage blocked */}\n location.reload();",
+     "void commitPlaygamaLanguage(next).then(ok=>{if(ok)location.reload()});");
+    return exact(exact(code,"const KEY='vvr-lang';","const KEY='vvr-sdk-test-lang:"+target+"';"),
     "const tg=telegramLanguage();","const sdkLang=(window as unknown as {__VVR_SDK_BOOT__?:{language?:string}}).__VVR_SDK_BOOT__?.language;\n if(sdkLang)return /^ru(?:[-_]|$)/i.test(sdkLang)?'ru':'en';\n const tg=undefined as string|undefined;");
+   }
    if(id.endsWith('/src/ui/App.tsx')){
     code=exact(code,"<Side icon=\"handshake\" label=\"Приглашение\" panel=\"invite\" style={{left:0,top:514}}/>","");
     code=exact(code," {(panel==='friends'||panel==='invite')&&<><PanelIntro icon=\"handshake\" title=\"Боевое братство\">Отправьте ссылку другу, чтобы он открыл игру в Telegram.</PanelIntro><ReferralPanel mode={panel}/></>}","");
@@ -51,6 +62,10 @@ export default mergeConfig(standard,defineConfig({
    }
    if(id.endsWith('/src/ui/SaveTools.tsx')){
     code=exact(code,"Резервная копия скопирована · сохраните её в «Избранном» Telegram или в заметках","Резервная копия скопирована · сохраните её в надёжном месте");
+    if(target==='playgama'){
+     code=exact(code,"    <div className=\"save-actions\">\n      <button type=\"button\" className=\"action\" onClick={()=>file.current?.click()}>Импорт сохранения</button>\n      <button type=\"button\" className=\"action secondary\" aria-expanded={pasteOpen} onClick={()=>setPasteOpen(open=>!open)}>Вставить резервную копию</button>\n      {telegramProfile&&<>\n        <button type=\"button\" className=\"action secondary\" onClick={previewCloud}>Открыть копию из Telegram</button>\n        <button type=\"button\" className=\"action secondary\" onClick={()=>previewLocal(LEGACY_SAVE_KEY,'На этом устройстве нет прежнего сохранения',true)}>Открыть прежнее сохранение на устройстве</button>\n      </>}\n      <button type=\"button\" className=\"action secondary\" onClick={()=>previewLocal(SAVE_KEY+':before-import','Резервной копии пока нет',false)}>Предыдущая резервная копия</button>\n    </div>\n    {communityEnabled&&telegramProfile&&<div className=\"save-actions\">\n      <button type=\"button\" className=\"action secondary\" disabled={serverBusy} onClick={()=>void previewServer(false)}>Открыть облачную копию</button>\n      <button type=\"button\" className=\"action secondary\" disabled={serverBusy} onClick={()=>void previewServer(true)}>Предыдущая облачная копия</button>\n      {serverRevision!==undefined&&!useGame.getState().recoveryRequired&&<button type=\"button\" className=\"action secondary\"\n        disabled={serverBusy} onClick={()=>void saveServer()}>Сохранить в облаке</button>}\n    </div>}\n    {pasteOpen&&<label>Текст резервной копии\n      <textarea ref={paste} rows={3} spellCheck={false} autoComplete=\"off\"/>\n      <button type=\"button\" className=\"action\" onClick={previewText}>Проверить копию</button>\n    </label>}\n    <input ref={file} type=\"file\" accept=\"application/json\" hidden onChange={event=>void previewFile(event.currentTarget)}/>\n    {candidate&&<div className=\"import-preview\" ref={reveal}>\n      <h3>Восстановить сохранение?</h3>\n      <p>Уровень {candidate.player.level} · этап {stageLabel(candidate.player.stage)} · волна {candidate.player.wave}/5<br/>\n        Предметов: {candidate.player.inventory.length} · золото {number.format(candidate.player.gold)}<br/>\n        Самоцветы {number.format(candidate.player.gems)} · Хаосит {number.format(candidate.player.chaosite)}</p>\n      <p>Текущий прогресс сначала сохранится в резервную копию на этом устройстве.</p>\n      <button type=\"button\" className=\"action\" onClick={restore}>Восстановить этот прогресс</button>\n      <button type=\"button\" className=\"action secondary\" onClick={()=>setCandidate(undefined)}>Отмена</button>\n    </div>}\n","");
+     code=exact(code,"    <p className=\"hint\">Прогресс сохраняется автоматически. {isolatedProfile?'Дополнительный герой хранится локально.':telegramProfile?'Прогресс Telegram хранится отдельно. Играйте на одном устройстве за раз. При расхождении копий выберите нужную вручную.':'Прогресс браузера хранится на этом устройстве.'} Для переноса используйте экспорт.</p>","    <p className=\"hint\">Прогресс сохраняется через Playgama Bridge. Дождитесь подтверждения записи перед закрытием игры. Экспорт содержит текущий черновик, а не подтверждение записи.</p>");
+    }
     return code;
    }
    if(id.endsWith('/src/game/Battle.ts'))return "import {portalHeld} from '../platform/realPortalGate';\n"+exact(exact(exact(code,
