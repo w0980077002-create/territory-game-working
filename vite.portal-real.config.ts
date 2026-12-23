@@ -78,12 +78,13 @@ export default mergeConfig(standard,defineConfig({
   },
   transformIndexHtml:{order:'pre',handler(html){
    const telegram='<script src="https://telegram.org/js/telegram-web-app.js"></script>';
-   const scripts=(target==='gamepix'?'<script src="./vvr-gamepix-config.js"></script>':'')+'<script src="'+urls[target]+'"></script>';
-   return exact(exact(html,telegram,''),'<head>','<head><meta http-equiv="Content-Security-Policy" content="'+policy+'">'+scripts)
+   const configScript=target==='gamepix'?'<script defer src="./vvr-gamepix-config.js"></script>':'';
+   return exact(exact(html,telegram,''),'<head>','<head><meta http-equiv="Content-Security-Policy" content="'+policy+'">'+configScript)
     .replace('<title>','<title>REAL SDK LOCAL TEST ONLY · '+target+' · ');
   }},
   generateBundle(){
    this.emitFile({type:'asset',fileName:'vvr-sdk-bootstrap.js',source:readFileSync(new URL('./scripts/portal-sdk-bootstrap.js',import.meta.url),'utf8')});
+   this.emitFile({type:'asset',fileName:'vvr-portal-loading.css',source:readFileSync(new URL('./scripts/portal-loading.css',import.meta.url),'utf8')});
    if(target==='gamepix')this.emitFile({type:'asset',fileName:'vvr-gamepix-config.js',source:"window.GamePixConfig={lifecycle:'manual'};\n"});
    if(target==='playgama')this.emitFile({type:'asset',fileName:'playgama-bridge-config.json',source:'{}\n'});
   },
@@ -93,7 +94,10 @@ export default mergeConfig(standard,defineConfig({
    const pattern=/<script\b(?=[^>]*type="module")(?=[^>]*src="([^"]+)")[^>]*><\/script>/g;
    const found=[...html.matchAll(pattern)];if(found.length!==1)throw Error('Expected one built static game module, found '+found.length);
    const entry=found[0][1];if(!entry.startsWith('./assets/'))throw Error('Unexpected built module path: '+entry);
-   return html.replace(pattern,'').replace('</body>','<script src="./vvr-sdk-bootstrap.js" data-target="'+target+'" data-entry="'+entry+'"></script></body>');
+   const loader='<div id="vvr-portal-loading" class="vvr-portal-loading" data-phase="sdk"><div class="vvr-portal-loading-inner"><h1>VIKING VS ROME</h1><div class="vvr-portal-spinner" aria-hidden="true"></div><p id="vvr-portal-loading-message" role="status" aria-live="polite">Loading game services…</p></div></div>';
+   return html.replace(pattern,'').replace('</head>','<link rel="stylesheet" href="./vvr-portal-loading.css"></head>')
+    .replace('<div id="root"></div>',loader+'<div id="root" inert aria-busy="true"></div>')
+    .replace('</body>','<script defer src="./vvr-sdk-bootstrap.js" data-target="'+target+'" data-sdk="'+urls[target]+'" data-entry="'+entry+'"></script></body>');
   }},
  }],
 }));

@@ -1,0 +1,10 @@
+/* Only the three isolated local real-SDK candidates. No game or production CSS changes. */
+.vvr-portal-loading{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:20px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 35%,#263b45 0%,#10242e 48%,#09161e 100%);color:#f6e8cb;text-align:center;font-family:Georgia,serif}
+.vvr-portal-loading[hidden]{display:none!important}
+.vvr-portal-loading-inner{display:grid;justify-items:center;gap:18px;max-width:420px}
+.vvr-portal-loading h1{margin:0;font-size:clamp(24px,5vw,48px);letter-spacing:.05em;text-shadow:0 2px 0 #000}
+.vvr-portal-loading p{margin:0;font:500 15px/1.6 system-ui,sans-serif;color:#e3dbc8}
+.vvr-portal-spinner{width:40px;height:40px;border:3px solid #6b6150;border-top-color:#f2c66c;border-radius:50%;box-sizing:border-box;animation:vvr-portal-spin .9s linear infinite}
+.vvr-portal-loading[data-phase="failed"] .vvr-portal-spinner{display:none}
+@keyframes vvr-portal-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.vvr-portal-spinner{animation:none;border-color:#f2c66c}}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {hudFrom,hudNew,hudShown,type HudPart} from '../src/core/newcomer';
+import {hudFrom,hudNew,hudShown,newcomer,type HudPart} from '../src/core/newcomer';
 import {freshPlayer} from '../src/core/store';
 const parts=Object.keys(hudFrom) as HudPart[],shown=(change:object)=>parts.filter(part=>hudShown({...freshPlayer(),...change},part));
 test('a newcomer meets the sections step by step, from stage 4 the whole screen is there',()=>{
@@ -14,4 +14,8 @@ test('experienced heroes never lose a button',()=>{
  assert.deepEqual(shown({stage:1,level:12}),parts);assert.deepEqual(shown({stage:1,bosses:9}),parts);
  assert.equal(hudNew({...freshPlayer(),stage:2},'companions'),true);assert.equal(hudNew({...freshPlayer(),stage:3},'companions'),false);
  assert.equal(hudNew({...freshPlayer(),stage:1,level:12},'arena'),false);
+});
+test('the hints for the first steps end with stage 3',()=>{
+ const hint=(change:object)=>newcomer({...freshPlayer(),...change});
+ assert.deepEqual([{},{stage:3,bosses:2},{stage:4,bosses:3},{stage:2,bosses:1,level:12},{stage:1,bosses:9}].map(hint),[true,true,false,false,false]);
 });
