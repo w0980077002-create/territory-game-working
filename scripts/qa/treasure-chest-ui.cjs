@@ -36,7 +36,7 @@ const parse=t=>{const [h,m,s]=t.split(':').map(Number);return h*3600+m*60+s};
     let data={};
     if(action==='login')data={token:'chest-session'};
     if(action==='assortment')data={open:true,adsReady:true,adTokens:0,owned:[],vipUntil:paid?new Date(Date.now()+30*86400000).toISOString():null,season:null,
-     offers:[{sku:'edition-vip',title:'VIP на 30 дней',stars:250}],stage:120,funds:[],
+     offers:[{sku:'edition-vip',title:'Месячная карта · 30 дней',stars:250}],stage:120,funds:[],
      caps:{seals:0,shards:0,maxSeals:200,maxShards:800},
      bundles:catalog.filter(b=>(b.weekday===null||b.weekday===dow)&&b.cadence!=='carnival'&&!b.fund).map(b=>({sku:b.sku,stars:b.stars,available:true}))};
     if(action==='stars_offers')data={open:true,admin:false,balance:0,offers:[]};
