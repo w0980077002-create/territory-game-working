@@ -11,10 +11,23 @@ export default mergeConfig(standard,defineConfig({
  define:{__VVR_PORTAL_PREVIEW__:JSON.stringify(target),__ARENA_STAGING__:false,__WORLD_BOSS_URL__:JSON.stringify('')},
  plugins:[{
   name:'vvr-offline-portal-preview-entry',
+  enforce:'pre',
+  transform(code,id){
+   // Reuse the original static game entry. Splitting its cyclic store/battle graph via a
+   // dynamic secondary entry caused initialization-order errors in the iframe.
+   if(!id.endsWith('/src/main.tsx'))return;
+   const importMarker="import {startCampaignProof} from './community/campaignProof';";
+   const startMarker="createRoot(document.getElementById('root')!).render(<App/>);";
+   const storeMarker="import {useGame,isolatedProfile} from './core/store';";
+   if(!code.includes(importMarker)||!code.includes(startMarker)||!code.includes(storeMarker))throw Error('Game entry changed; review portal test hook');
+   return code.replace(storeMarker,"import {useGame,isolatedProfile,SAVE_KEY} from './core/store';")
+    .replace(importMarker,importMarker+"\nimport {startPortalPreview} from './portalPreviewMain';")
+    .replace(startMarker,"await startPortalPreview({read:()=>{const s=useGame.getState();return {running:s.battle.running,panel:s.panel,kills:s.p.kills,recoveryRequired:s.recoveryRequired}},subscribe:handler=>useGame.subscribe(handler),saveKey:SAVE_KEY});\n"+startMarker);
+  },
   transformIndexHtml:{order:'pre',handler(html){
    const telegram='<script src="https://telegram.org/js/telegram-web-app.js"></script>';
    if(!html.includes(telegram)||!html.includes('/src/main.tsx'))throw Error('Entry changed; review offline isolation');
-   return html.replace(telegram,'').replace('/src/main.tsx','/src/portalPreviewMain.ts')
+   return html.replace(telegram,'')
     .replace('<head>','<head><meta http-equiv="Content-Security-Policy" content="'+policy+'">')
     .replace('<title>','<title>OFFLINE TEST ONLY · '+target+' · ');
   }},

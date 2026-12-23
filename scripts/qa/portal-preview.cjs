@@ -21,7 +21,7 @@ async function scenario(browser,width,height,mobile){
  });
  try{
   const page=await context.newPage();
-  page.on('pageerror',e=>{errors.push(e.message);console.error(target,width+' browser error:',e.message)});
+  page.on('pageerror',e=>{errors.push(e.message);console.error(target,width+' browser error:',e.stack??e.message)});
   page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.error(target,width+' console '+m.type()+':',m.text().slice(0,500))});
   page.on('requestfailed',r=>console.error(target,width+' request failed:',new URL(r.url()).origin+new URL(r.url()).pathname,r.failure()?.errorText));
   page.on('response',r=>{if(r.status()>=400)console.error(target,width+' HTTP '+r.status()+':',new URL(r.url()).pathname)});
