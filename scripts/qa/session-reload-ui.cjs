@@ -33,7 +33,7 @@ const expired={ru:'Вход устарел: закройте игру и отк�
     if(!allowed){refused.push(action);await route.fulfill({status:401,json:{error:'session_required'},headers});return;}
     let data={};
     if(action==='login')data={token};
-    if(action==='assortment')data={open:true,adsReady:false,adTokens:0,owned:[],vipUntil:null,season:null,offers:[{sku:'edition-vip',title:'VIP на 30 дней',stars:250}],
+    if(action==='assortment')data={open:true,adsReady:false,adTokens:0,owned:[],vipUntil:null,season:null,offers:[{sku:'edition-vip',title:'Месячная карта · 30 дней',stars:250}],
      stage:120,funds:[],caps:{seals:0,shards:0,maxSeals:200,maxShards:800},bundles:catalog.filter(b=>b.cadence!=='carnival'&&!b.fund).map(b=>({sku:b.sku,stars:b.stars,available:true}))};
     if(action==='mail_inbox')data=[];
     if(action==='assortment_invoice')data={status:'ok',link:'https://t.me/$shop-'+body.sku};
