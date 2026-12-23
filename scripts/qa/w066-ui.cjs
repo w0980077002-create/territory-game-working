@@ -215,6 +215,7 @@ const rewards={
       if(!adminUnlocked){await route.fulfill({status:403,json:{error:'admin_request_rejected'},headers});return;}
       data={role:'owner',flags:{arena_ranked:true,arena_team:true,auction_trade:true,chat:true,world_boss:true,premium_shop:false},history:[]};
      }
+     if(action==='faction_week')data={enabled:false};
      if(action==='ranking')data={season:{name:'Северный сезон'},seasons:[],rows:[{rank:1,name:'Алиса',points:70,mine:true}]};
      await route.fulfill({json:data,headers});
     });

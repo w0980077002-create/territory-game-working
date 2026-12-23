@@ -1,7 +1,7 @@
 /** Short-lived, purely cosmetic combat accents: slashes, critical flares, skill shapes and boss
  * entrance/defeat. Nothing here touches damage, timers or saves; everything is bounded and
  * scales down with the battle's adaptive quality and reduced motion. */
-type Kind='slash'|'crit'|'hurt'|'cry'|'bolt'|'whirl'|'bossIn'|'bossOut';
+type Kind='slash'|'crit'|'hurt'|'cry'|'bolt'|'whirl'|'bossIn'|'bossOut'|'phase'|'parry'|'evade';
 interface Fx {kind:Kind;x:number;y:number;t:number;life:number;color:string;size:number;seed:number;x2?:number;y2?:number}
 
 /** Low-end Android heuristic (Telegram WebView): fewer cores or little memory → lighter effects from the start. */
@@ -33,6 +33,11 @@ export class CombatVfx {
   if(index===1)this.push({kind:'cry',x,y,life:.85,color:'#ffd86b',size:190});
  }
  bolt(x:number,top:number,ground:number){this.push({kind:'bolt',x,y:top,x2:x,y2:ground,life:.32,color:'#bff8ff',size:1})}
+ /** A wounded boss changes its rhythm. */
+ phase(x:number,y:number,phase:number){this.push({kind:'phase',x,y,life:.9,color:phase>2?'#ff4a35':'#ff9d45',size:260})}
+ /** The hero broke an announced attack; a precise answer flares brighter. */
+ parry(x:number,y:number,precise:boolean){this.push({kind:'parry',x,y,life:precise?.5:.34,color:precise?'#fff0a8':'#a9f7ff',size:precise?125:85})}
+ evade(x:number,y:number){this.push({kind:'evade',x,y,life:.4,color:'#b2ecff',size:90})}
  /** Called every frame; starts the entrance once per boss encounter and the defeat once. */
  watchBoss(id:string,boss:boolean,fighting:boolean,alive:boolean,x:number,y:number){
   if(!boss)return;
@@ -104,6 +109,30 @@ export class CombatVfx {
       c.globalAlpha=fade*.5;c.beginPath();c.arc(f.x+Math.cos(a)*d,f.y+Math.sin(a)*d*.2-30*k*rnd(f.seed,i+80),6+10*k,0,Math.PI*2);c.fill()}
      if(!reduced&&k<.5){c.globalAlpha=(.5-k)*.5;const g=c.createRadialGradient(432,470,180,432,470,620);g.addColorStop(0,'#00000000');g.addColorStop(1,'#1a0d08');c.fillStyle=g;c.fillRect(0,0,864,940)}
      break;
+    }
+    case 'phase':{
+     // Two shockwaves along the ground and a column of heat behind the boss.
+     c.save();c.translate(f.x,f.y);c.scale(1,.2);c.strokeStyle=f.color;
+     for(const lag of [0,.22]){const q=Math.max(0,k-lag)/(1-lag);if(q<=0)continue;c.globalAlpha=(1-q)*.9;c.lineWidth=12*(1-q)+2;c.beginPath();c.arc(0,0,f.size*(.2+.8*q),0,Math.PI*2);c.stroke()}
+     c.restore();
+     if(!reduced){const g=c.createLinearGradient(0,f.y-250,0,f.y);g.addColorStop(0,f.color+'00');g.addColorStop(1,f.color+'77');c.globalAlpha=fade;c.fillStyle=g;c.fillRect(f.x-75,f.y-250,150,250)}
+     break;
+    }
+    case 'parry':{
+     // Crossed sparks at the broken weapon.
+     const r=f.size*(.3+.7*Math.min(1,k*2.5));
+     c.translate(f.x,f.y);c.globalAlpha=fade;c.strokeStyle=f.color;c.lineCap='round';
+     c.lineWidth=5*fade+1;c.beginPath();c.arc(0,0,r*.55,0,Math.PI*2);c.stroke();
+     const rays=quality>.6?8:5;c.lineWidth=4*fade+1;c.beginPath();
+     for(let i=0;i<rays;i++){const a=f.seed+i*Math.PI*2/rays;c.moveTo(Math.cos(a)*r*.6,Math.sin(a)*r*.6);c.lineTo(Math.cos(a)*r,Math.sin(a)*r)}
+     c.stroke();break;
+    }
+    case 'evade':{
+     // Wind trails behind the hero who slipped the blow.
+     c.globalAlpha=fade*.8;c.strokeStyle=f.color;c.lineCap='round';c.lineWidth=4*fade+1;
+     const slip=reduced?0:k*46;c.beginPath();
+     for(let i=0;i<3;i++){const y=f.y-60-i*42;c.moveTo(f.x-30-slip,y);c.lineTo(f.x-30-slip-f.size*(.5+.15*i),y)}
+     c.stroke();break;
     }
     case 'bossOut':{
      // Victory burst: turning light rays and drifting gold motes.

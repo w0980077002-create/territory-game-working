@@ -16,7 +16,7 @@ type Cadence='day'|'week'|'days14'|'days30'|'account'|'carnival';
 interface Item {sku:string;title:string;stars:number;tab:string;cadence:Cadence;weekday:number|null;art:string;value:number;
  cosmetics:string[];fund:number|null;vip_days:number;min_stage:number|null;max_stage:number|null;gift:AdminGift}
 interface Offer {sku:string;stars:number;available:boolean;reason?:string;availableAt?:string;stage?:number;cap?:'seals'|'shards'|'both'}
-export interface ShopState {open:boolean;stage?:number;funds?:number[];bundles?:Offer[];caps?:{seals:number;shards:number;maxSeals:number;maxShards:number}}
+export interface ShopState {open:boolean;vipUntil?:string|null;offers?:{sku:string;title:string;stars:number}[];stage?:number;funds?:number[];bundles?:Offer[];caps?:{seals:number;shards:number;maxSeals:number;maxShards:number}}
 
 const items=new Map((catalog as Item[]).map(item=>[item.sku,item]));
 const art=(name:string)=>`${import.meta.env.BASE_URL}art/shop/${name}.webp`;
@@ -56,7 +56,7 @@ export function useBundleShop(onPaid?:()=>void){
   void load(controller.signal).catch(()=>setMessage('Лавка временно недоступна'));
   return ()=>controller.abort();
  },[load]);
- async function buy(item:Item){
+ async function buy(item:Pick<Item,'sku'|'title'|'stars'|'fund'>){
   const openInvoice=platform().payments.openInvoice;
   if(busy||!gate.current.enter())return;
   if(!openInvoice){gate.current.leave();setMessage('Оплата Stars доступна в приложении Telegram');return}

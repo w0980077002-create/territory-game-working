@@ -21,6 +21,8 @@ async function scenario(browser,width,height){
     page.on('pageerror',error=>errors.push(error.message));
     await page.clock.setFixedTime(utc(12,1));
     await page.goto(base+'?hero=carnival-ui');
+    // This hero has finished the newcomer steps: the whole battle screen is there.
+    await page.waitForFunction(()=>window.__lootborn?.battle);await page.evaluate(()=>window.__lootborn.useGame.getState().mutate(p=>{p.bosses=3;p.mission=3}));
     let dlg=await carnival(page);
     const taskReward=dlg.getByRole('button',{name:'Забрать · Зайти в игру',exact:true});
     assert.match(await dlg.getByRole('timer').innerText(),/Осталось/);
@@ -105,6 +107,7 @@ async function scenario(browser,width,height){
     const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
     await page.clock.setFixedTime(utc(11,19));
     await page.goto(base+'?hero=carnival-acceptance&carnivalDay=7');
+    await page.waitForFunction(()=>window.__lootborn?.battle);await page.evaluate(()=>window.__lootborn.useGame.getState().mutate(p=>{p.bosses=3;p.mission=3}));
     const dlg=await carnival(page);
     assert.match(await dlg.getByRole('timer').innerText(),/Осталось/);
     assert.equal(await dlg.getByRole('tab',{name:/День 7/}).getAttribute('aria-selected'),'true');

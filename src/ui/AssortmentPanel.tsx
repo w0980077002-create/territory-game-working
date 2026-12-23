@@ -14,7 +14,7 @@ import './assortment.css';
 type Offer = {sku:string;title:string;stars:number};
 type State = {open:boolean;adsReady:boolean;adTokens:number;owned:string[];vipUntil:string|null;
   season:null|{id?:string;participation?:number;title:string;endsAt:string;freeGoal:boolean;pass:boolean};offers:Offer[]};
-const description:Record<string,string> = {
+export const description:Record<string,string> = {
   'edition-north':'Ледяная тема: рамка героя, знамя силы, окна и гавань в северных цветах',
   'edition-rome':'Имперская тема: пурпур и золото на рамке героя, знамени силы, окнах и гавани',
   'edition-vip':'Месячная карта, 30 дней: 500 самоцветов письмом сразу, затем каждый день печать призыва, 30 самоцветов и 2 заряда Рога; планировщик рейсов. Новая карта продлевает действующую. Без боевых бонусов',

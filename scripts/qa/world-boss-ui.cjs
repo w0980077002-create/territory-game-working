@@ -13,6 +13,22 @@ const init=async(id,name)=>(await (await fetch(`${server}/local/init?id=${id}&na
  assert.equal(s.event.active,true);
  // Four other heroes strike the shared HP through the real API.
  for(const id of [2,3,4,5])await post({action:'attack',initData:await init(id,'Ярл '+id),requestId:crypto.randomUUID()});
+ // The Battle of factions stands under the boss, where its points are earned; closed, it leaves no trace.
+ for(const [W,H,lang] of [[320,568,'ru'],[430,932,'en']])for(const enabled of [false,true]){
+  const context=await browser.newContext({viewport:{width:W,height:H},isMobile:true,hasTouch:true}),errors=[];
+  await context.route('https://telegram.org/**',r=>r.abort());
+  await context.addInitScript(({lang,initData})=>{localStorage.setItem('vvr-lang',lang);window.Telegram={WebApp:{initData,ready(){},expand(){}}}},{lang,initData:await init(7,'QA')});
+  await context.route('**/functions/v1/vvr-community',r=>{const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type,authorization'};
+   if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});const {action}=r.request().postDataJSON();
+   return r.fulfill(action==='login'?{headers,json:{token:'qa'}}:action==='faction_week'?{headers,json:enabled?{enabled:true,weekStart:'2026-12-21',weekEnd:'2026-12-28',faction:null,eligible:true,qualified:false,viking:3,rome:4,selection:'ok',last:{viking:5,rome:3}}:{enabled:false}}:{status:503,headers,json:{}})});
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));const asked=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('vvr-community')&&r.request().postDataJSON().action==='faction_week');
+  await page.goto(`${base}?hero=wb-faction-${W}-${enabled}&wb=local&wbUser=1&wbName=QA`);await page.waitForFunction(()=>window.__lootborn?.battle);
+  await page.evaluate(()=>window.__lootborn.useGame.getState().open('worldboss'));await page.locator('.wb-attack').waitFor();await asked;
+  if(enabled){await page.locator('.world-boss .faction-last').scrollIntoViewIfNeeded();assert.match(await page.locator('.world-boss .faction-last').innerText(),lang==='en'?/Vikings won · 5 : 3/:/победили Викинги · 5 : 3/);
+   const box=await page.locator('.faction-week').evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&e.scrollWidth<=e.clientWidth+1});assert.ok(box,W+' faction card fits');await page.screenshot({path:`${out}/faction-${W}.png`})}
+  else{await page.waitForTimeout(300);assert.equal(await page.locator('.faction-week').count(),0)}
+  assert.deepEqual(errors,[]);await context.close();
+ }
  const results=[];
  for(const [W,H] of [[320,568],[360,740],[390,844],[430,932]]){
   const page=await browser.newPage({viewport:{width:W,height:H}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
