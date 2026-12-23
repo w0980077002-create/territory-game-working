@@ -78,4 +78,5 @@ function guestPlatform(id:Exclude<PlatformId,'telegram'>):Platform{
 
 export const guestPlatforms={
  web:guestPlatform('web'),android:guestPlatform('android'),ios:guestPlatform('ios'),playgama:guestPlatform('playgama'),
+ crazygames:guestPlatform('crazygames'),gamepix:guestPlatform('gamepix'),
 } as const;

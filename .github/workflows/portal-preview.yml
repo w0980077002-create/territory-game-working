@@ -1,0 +1,47 @@
+name: Offline portal preview (not submission)
+on:
+  pull_request:
+    branches: [codex-build]
+    paths: ['vite.portal-preview.config.ts', 'src/portalPreviewMain.ts', 'src/platform/**', 'scripts/qa/portal-preview.cjs', '.github/workflows/portal-preview.yml']
+permissions:
+  contents: read
+concurrency:
+  group: portal-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    # Only the dedicated integration PR may run the new matrix. No deploy or credentials.
+    if: github.head_ref == 'codex/worldwide-offline-preview-20261223'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [crazygames, gamepix, playgama]
+    env:
+      VVR_PORTAL_PREVIEW: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - name: Target and provider tests
+        run: npx tsx --test tests/portal-preview-target.test.ts tests/mock-portal-runtime.test.ts tests/crazygames-lifecycle.test.ts tests/gamepix-lifecycle.test.ts tests/playgama-lifecycle.test.ts
+      - run: npx tsc -b
+      - name: Build standalone mock preview and test in a local iframe
+        run: |
+          npx vite build --config vite.portal-preview.config.ts
+          npx playwright install --with-deps chromium
+          npx vite preview --config vite.portal-preview.config.ts --host 127.0.0.1 --port 18795 --strictPort &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18795/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/qa/portal-preview.cjs
+      - name: Report unpacked size (not measured initial download)
+        run: du -sh ".tmp/portal-preview/$VVR_PORTAL_PREVIEW"

@@ -2,10 +2,10 @@
 // Every platform shares the same game core, the same W066 server, the same player uuid, progress and economy;
 // only these entry points differ. Nothing here is a second economy, save format or account system.
 
-export type PlatformId='telegram'|'web'|'android'|'ios'|'playgama';
+export type PlatformId='telegram'|'web'|'android'|'ios'|'playgama'|'crazygames'|'gamepix';
 
 /** How a player proves who they are to W066. Telegram is live; the others are planned and refused by the server today. */
-export type AuthProvider='telegram'|'web'|'google_play'|'apple'|'playgama';
+export type AuthProvider='telegram'|'web'|'google_play'|'apple'|'playgama'|'crazygames'|'gamepix';
 /** Where a purchase is paid. The server order journal stays one; each provider is only a way to pay it. */
 export type PaymentProvider='telegram_stars'|'ton'|'google_play_billing'|'app_store_iap'|'playgama';
 /** Who shows rewarded ads. The server reward receipt stays one (rewarded_ad_receipts). */
