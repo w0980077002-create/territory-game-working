@@ -1,0 +1,110 @@
+/** SDK-test-only entry. The classic preloader gates the unchanged static game module graph. */
+import {portalPreviewTarget} from './platform/portalPreviewTarget';
+import {setPortalHold,setPortalMute,portalHeld} from './platform/realPortalGate';
+import {platform} from './platform';
+import type {CrazyGamesLifecycleSdk} from './platform/crazygamesLifecycle';
+import type {GamePixLifecycleSdk} from './platform/gamepixLifecycle';
+import type {PlaygamaLifecycleSdk} from './platform/playgamaLifecycle';
+
+type Status={target:string;initialized:boolean;events:string[];error:string|null};
+type PlaygamaSdk=PlaygamaLifecycleSdk&{
+ setGameLoadingProgress(n:number):void;
+ EVENT_NAME:{PAUSE_STATE_CHANGED:string;AUDIO_STATE_CHANGED:string};
+ platform:PlaygamaLifecycleSdk['platform']&{
+  on(event:string,handler:(value:boolean)=>void):unknown;
+  off?(event:string,handler:(value:boolean)=>void):unknown;
+  isPaused?:boolean;
+ };
+};
+type Globals=Window&{__VVR_SDK_BOOT__?:Status;CrazyGames?:{SDK:CrazyGamesLifecycleSdk};GamePix?:GamePixLifecycleSdk;bridge?:PlaygamaSdk};
+type PreviewState={running:boolean;panel:string|null;kills:number;recoveryRequired:boolean};
+type Hooks={read:()=>PreviewState;subscribe:(handler:()=>void)=>()=>void;saveKey:string;
+ pause:()=>void;resume:()=>void;audio:()=>void};
+
+export function startPortalReal(hooks:Hooks){
+ const target=portalPreviewTarget,w=window as Globals,boot=w.__VVR_SDK_BOOT__;
+ if(!target||!boot||boot.target!==target||!boot.initialized||boot.error)throw Error('Real SDK bootstrap required');
+ const root=document.getElementById('root')!,cg=w.CrazyGames?.SDK,gp=w.GamePix,pg=w.bridge;
+ let interactive=false,disposed=false,started=false,playing=false,resumeAfterHold=false;
+ const handlers:(()=>void)[]=[];
+ function fail(error:unknown){
+  boot!.error=String(error instanceof Error?error.message:error);
+  interactive=false;setPortalHold(true);root.inert=true;hooks.pause();hooks.audio();
+  const notice=document.createElement('p');notice.textContent='SDK test failed: '+boot!.error;document.body.appendChild(notice);
+  console.error('Real SDK runtime:',boot!.error);
+ }
+ function setPaused(paused:boolean){
+  if(disposed||portalHeld()===paused)return;
+  if(paused){resumeAfterHold=hooks.read().running&&!document.hidden;setPortalHold(true);root.inert=true;hooks.pause()}
+  else{setPortalHold(false);root.inert=!interactive;const resume=resumeAfterHold;resumeAfterHold=false;if(resume&&interactive&&!document.hidden&&!hooks.read().panel)hooks.resume()}
+  hooks.audio();
+ }
+ function setMuted(muted:boolean){if(disposed)return;setPortalMute(muted);hooks.audio()}
+ function play(){
+  if(disposed||!interactive||document.hidden||boot!.error)return;
+  const s=hooks.read(),active=s.running&&!s.panel&&!portalHeld();
+  try{
+   if(target==='crazygames'&&active!==playing){
+    if(active)cg!.game.gameplayStart();else cg!.game.gameplayStop();
+    playing=active;boot!.events.push(active?'gameplayStart':'gameplayStop');
+   }
+   if(target==='gamepix'&&active&&!started){
+    if(gp!.lifecycle.gameStart()!==true)throw Error('GamePix did not acknowledge first gameStart');
+    started=true;boot!.events.push('gameStart');
+   }
+  }catch(e){fail(e)}
+ }
+ if(target==='gamepix'){
+  if(!gp)throw Error('Actual GamePix SDK unavailable');
+  for(const [event,callback] of [['pause',()=>setPaused(true)],['resume',()=>setPaused(false)]] as const){
+   const off=gp.events.on(event,callback);
+   if(typeof off==='function')handlers.push(off);
+   else if(gp.events.off)handlers.push(()=>gp.events.off?.(event,callback));
+   else throw Error('GamePix event registration failed');
+  }
+ }
+ if(target==='playgama'){
+  if(!pg)throw Error('Actual Playgama Bridge unavailable');
+  const pause=(value:boolean)=>setPaused(value),audio=(enabled:boolean)=>setMuted(!enabled);
+  for(const [event,callback] of [[pg.EVENT_NAME.PAUSE_STATE_CHANGED,pause],[pg.EVENT_NAME.AUDIO_STATE_CHANGED,audio]] as const){
+   if(!event)throw Error('Playgama platform event name unavailable');
+   pg.platform.on(event,callback);
+   handlers.push(()=>pg.platform.off?.(event,callback));
+  }
+  setMuted(pg.platform.isAudioEnabled===false);if(pg.platform.isPaused===true)setPaused(true);
+ }
+ const unsubscribe=hooks.subscribe(play);
+ async function ready(){
+  if(disposed||interactive||boot!.error)return;
+  try{
+   if(target==='crazygames'){cg!.game.loadingStop();boot!.events.push('loadingStop')}
+   if(target==='gamepix'){
+    if(gp!.lifecycle.loading(100)!==100)throw Error('GamePix rejected final progress');
+    boot!.events.push('loading:100');await gp!.lifecycle.loaded();boot!.events.push('loaded');
+   }
+   if(target==='playgama'){
+    pg!.setGameLoadingProgress(100);boot!.events.push('loading:100');
+    await pg!.platform.sendMessage('game_ready');boot!.events.push('game_ready');
+   }
+   if(disposed)return;
+   interactive=true;root.inert=portalHeld();play();
+  }catch(e){fail(e)}
+ }
+ const markFrame=()=>{
+  if(!root.querySelector('button.central')||!root.querySelector('canvas'))return;
+  observer.disconnect();requestAnimationFrame(()=>requestAnimationFrame(()=>{void ready()}));
+ };
+ const observer=new MutationObserver(markFrame);
+ observer.observe(root,{childList:true,subtree:true});markFrame();
+ window.addEventListener('pagehide',()=>{
+  disposed=true;observer.disconnect();unsubscribe();
+  for(const off of handlers)try{off()}catch{/* page is closing */}
+  if(playing&&target==='crazygames')try{cg!.game.gameplayStop()}catch{/* page is closing */}
+ },{once:true});
+ Object.assign(window,{__VVR_PORTAL_TEST__:()=>{
+  const s=hooks.read(),p=platform();
+  return {target,id:p.id,auth:p.auth.provider,payments:p.payments.providers,ads:p.ads.provider,
+   saveKey:hooks.saveKey,interactive,events:[...boot.events],error:boot.error,kills:s.kills,running:s.running,
+   recoveryRequired:s.recoveryRequired,realSdk:true,paused:portalHeld()};
+ }});
+}

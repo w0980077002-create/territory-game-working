@@ -1,0 +1,46 @@
+name: Real SDK local candidates (not moderation)
+on:
+  pull_request:
+    branches: [codex/worldwide-offline-preview-20261223]
+permissions:
+  contents: read
+concurrency:
+  group: real-portal-sdk-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  sdk:
+    if: github.head_ref == 'codex/worldwide-real-sdk-20261223'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [crazygames, gamepix, playgama]
+    env:
+      VVR_PORTAL_PREVIEW: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc -b
+      - run: npx tsx --test tests/portal-real-gate.test.ts tests/portal-preview-target.test.ts tests/mock-portal-runtime.test.ts tests/crazygames-lifecycle.test.ts tests/gamepix-lifecycle.test.ts tests/playgama-lifecycle.test.ts
+      - name: Build real SDK candidate and check output
+        run: |
+          npx vite build --config vite.portal-real.config.ts
+          node scripts/qa/portal-real-audit.cjs
+          du -sh ".tmp/portal-real/$VVR_PORTAL_PREVIEW"
+      - name: Run official CDN and first battle acceptance (no mock fallback)
+        run: |
+          npx playwright install --with-deps chromium
+          python3 -m http.server 18796 --bind 127.0.0.1 --directory ".tmp/portal-real/$VVR_PORTAL_PREVIEW" &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18796/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/qa/portal-real.cjs
