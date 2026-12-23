@@ -1,31 +1,57 @@
-// Dedicated local-only real SDK candidate. Production Vite config and offline preview untouched.
+// Dedicated real SDK candidates. Cabinet QA is separate from loopback tests and production.
 import {defineConfig,mergeConfig} from 'vite';
-import {readFileSync} from 'node:fs';
+import {readFileSync,rmSync} from 'node:fs';
 import standard from './vite.config';
 import {isPortalPreviewTarget} from './src/platform/portalPreviewTarget';
 
 const target=process.env.VVR_PORTAL_PREVIEW;
 if(!isPortalPreviewTarget(target))throw Error('Set VVR_PORTAL_PREVIEW to crazygames, gamepix or playgama');
+const mode=process.env.VVR_PORTAL_MODE??'local';
+if(mode!=='local'&&mode!=='cabinet')throw Error('Unknown portal build mode');
+const cabinet=mode==='cabinet',namespace=cabinet?'portal-cabinet-v1':'portal-sdk-test-v1';
+const outDir='.tmp/'+(cabinet?'portal-cabinet':'portal-real')+'/'+target;
 const urls={crazygames:'https://sdk.crazygames.com/crazygames-sdk-v3.js',gamepix:'https://integration.gamepix.com/sdk/v3/gamepix.sdk.js',playgama:'https://bridge.playgama.com/v2/stable/playgama-bridge.js'} as const;
 const provider=new URL(urls[target]).origin;
 // Deliberately strict in local tests. Additional provider endpoints require separate review.
-const policy="default-src 'self'; script-src 'self' "+provider+"; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: "+provider+"; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' "+provider+"; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'";
+const sdkOrigins=provider+(cabinet&&target==='playgama'?' https://playgama.com':'');
+const policy="default-src 'self'; script-src 'self' "+sdkOrigins+"; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: "+sdkOrigins+"; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' "+sdkOrigins+"; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'";
 function exact(code:string,from:string,to:string){if(!code.includes(from))throw Error('SDK test entry changed: '+from);return code.replace(from,to)}
 export default mergeConfig(standard,defineConfig({
  envPrefix:'VVR_REAL_TEST_UNUSED_',
  define:{__VVR_PORTAL_PREVIEW__:JSON.stringify(target),__ARENA_STAGING__:false,__WORLD_BOSS_URL__:JSON.stringify('')},
- build:{outDir:'.tmp/portal-real/'+target,emptyOutDir:true,modulePreload:false},
+ build:{outDir,emptyOutDir:true,modulePreload:false},
  plugins:[{
   name:'vvr-real-sdk-local-test-entry',enforce:'pre',
   transform(code,id){
    if(id.endsWith('/src/main.tsx')){
+    if(cabinet){
+     const begin=code.indexOf('// Test hook for isolated');
+     const end=code.indexOf("createRoot(document.getElementById('root')!).render(<App/>);");
+     if(begin<0||end<begin)throw Error('Main test hook changed');
+     code=code.slice(0,begin)+code.slice(end);
+     const onlineBegin=code.indexOf('// Open the Arena session');
+     const onlineEnd=code.indexOf('startCollectionTracking();',onlineBegin);
+     if(onlineBegin<0||onlineEnd<onlineBegin)throw Error('Main online startup changed');
+     code=code.slice(0,onlineBegin)+code.slice(onlineEnd);
+    }
     const start="createRoot(document.getElementById('root')!).render(<App/>);";
     return exact(exact(exact(code,
      "import {useGame,isolatedProfile} from './core/store';","import {useGame,isolatedProfile,SAVE_KEY,parseSave} from './core/store';"),
      "import {startCampaignProof} from './community/campaignProof';","import {startCampaignProof} from './community/campaignProof';\nimport {startPortalReal} from './portalRealMain';"),
      start,"if(startPortalReal({read:()=>{const s=useGame.getState();return {running:s.battle.running,panel:s.panel,kills:s.p.kills,recoveryRequired:s.recoveryRequired}},subscribe:handler=>useGame.subscribe(handler),saveKey:SAVE_KEY,pause:()=>{battle?.pause()},resume:()=>{battle?.resume()},audio:()=>{battle?.audioFrame()},validateSave:raw=>!!parseSave(raw,true)}))\n"+start);
    }
-   if(id.endsWith('/src/core/profile.ts'))return exact(exact(code,"'lootborn-portal-preview-v1:'","'lootborn-portal-sdk-test-v1:'"),"'portal-preview:'","'portal-sdk-test:'");
+   if(id.endsWith('/src/core/profile.ts')){
+    code=exact(exact(code,"'lootborn-portal-preview-v1:'",JSON.stringify('lootborn-'+namespace+':')),"'portal-preview:'",JSON.stringify(namespace+':'));
+    if(cabinet)code=exact(code,"const requested=params.get('hero')??params.get('testProfile')\n  ??(launch==='mail_acceptance'?'mail-acceptance':acceptanceLaunch?'carnival-acceptance':null);","const requested=null as string|null;");
+    return code;
+   }
+   if(cabinet&&id.endsWith('/src/platform/playgamaProgress.ts'))return exact(exact(code,"'vvr_sdk_test_progress_v1'","'vvr_cabinet_progress_v1'"),"'lootborn-portal-sdk-test-v1:playgama'","'lootborn-portal-cabinet-v1:playgama'");
+   if(cabinet&&id.endsWith('/src/portalRealMain.ts')){
+    const begin=code.indexOf(' Object.assign(window,{__VVR_PORTAL_TEST__');
+    const end=code.indexOf(' return true;',begin);
+    if(begin<0||end<begin)throw Error('SDK test hook changed');
+    return code.slice(0,begin)+code.slice(end);
+   }
    if(target==='playgama'&&id.endsWith('/src/core/store.ts'))
     return "import {playgamaGameStorage} from '../platform/playgamaProgressRuntime';\n"+code.replace(/\blocalStorage\b/g,'playgamaGameStorage');
    if(target==='playgama'&&id.endsWith('/src/core/lootStorage.ts'))
@@ -36,7 +62,7 @@ export default mergeConfig(standard,defineConfig({
      "const saved=getPlaygamaLanguage();if(saved)return saved;"),
      "try{localStorage.setItem(KEY,next)}catch{/* storage blocked */}\n location.reload();",
      "void commitPlaygamaLanguage(next).then(ok=>{if(ok)location.reload()});");
-    return exact(exact(code,"const KEY='vvr-lang';","const KEY='vvr-sdk-test-lang:"+target+"';"),
+    return exact(exact(code,"const KEY='vvr-lang';","const KEY='vvr-"+(cabinet?'cabinet':'sdk-test')+"-lang:"+target+"';"),
     "const tg=telegramLanguage();","const sdkLang=(window as unknown as {__VVR_SDK_BOOT__?:{language?:string}}).__VVR_SDK_BOOT__?.language;\n if(sdkLang)return /^ru(?:[-_]|$)/i.test(sdkLang)?'ru':'en';\n const tg=undefined as string|undefined;");
    }
    if(id.endsWith('/src/ui/App.tsx')){
@@ -45,6 +71,12 @@ export default mergeConfig(standard,defineConfig({
     code=exact(code," return <>\n  <Suspense fallback={null}><OnlineArena player={p}/></Suspense>\n  {onArena&&<details className=\"saga-disclosure\"><summary>Предыдущий одиночный поединок</summary>{solo}</details>}\n </>;"," return solo;");
     code=exact(code,"  {isolatedProfile&&<Action kind=\"secondary\" onClick={mainHero}>Вернуться к основному герою</Action>}\n  <details className=\"saga-disclosure menu-heroes\" open={confirmHero||undefined}>\n   <summary>Другие герои на этом устройстве</summary>\n   <SavedHeroes onOpen={openHero}/>\n   <p className=\"hint\">Новый герой начинает с первого похода в отдельном слоте; текущий прогресс не меняется.</p>\n   <Action onClick={()=>setConfirmHero(true)}>Новый герой · первый поход</Action>\n   {confirmHero&&<div className=\"import-preview new-hero-confirm\" ref={revealOnMount}>\n    <h3>Начать нового героя?</h3>\n    <p>Текущий герой не удаляется: уровень {p.level} · этап {stageLabel(p.stage)} · предметов {p.inventory.length}. Новый герой хранится отдельно на этом устройстве.</p>\n    <p>Вернуться можно в любой момент: Меню → «Вернуться к основному герою»{isolatedProfile?' → «Другие герои на этом устройстве»':''}.</p>\n    <Action onClick={newHero}>Начать нового героя</Action>\n    <Action kind=\"secondary\" onClick={()=>setConfirmHero(false)}>Отмена</Action>\n   </div>}\n  </details>","");
     code=exact(code,"import {ReferralPanel} from './ReferralPanel';","");
+    if(cabinet){
+     code=exact(code,"import {TonWallet} from './TonWallet';","");
+     code=exact(code,"  {Community&&<TonWallet/>}","");
+     code=exact(code,"const Community=communityEnabled?lazy(()=>import('./CommunityPanel').then(module=>({default:module.CommunityPanel}))):null;","const Community=null;");
+     code=exact(code,"const OnlineArena=lazy(()=>import('./OnlineArena').then(module=>({default:module.OnlineArena})));","");
+    }
     return code;
    }
    if(id.endsWith('/src/ui/TreasureShop.tsx')){
@@ -80,8 +112,9 @@ export default mergeConfig(standard,defineConfig({
    const telegram='<script src="https://telegram.org/js/telegram-web-app.js"></script>';
    const configScript=target==='gamepix'?'<script defer src="./vvr-gamepix-config.js"></script>':'';
    return exact(exact(html,telegram,''),'<head>','<head><meta http-equiv="Content-Security-Policy" content="'+policy+'">'+configScript)
-    .replace('<title>','<title>REAL SDK LOCAL TEST ONLY · '+target+' · ');
+    .replace('<title>','<title>'+(cabinet?'CABINET QA ONLY':'REAL SDK LOCAL TEST ONLY')+' · '+target+' · ');
   }},
+  closeBundle(){if(cabinet){for(const file of ['tonconnect-manifest.json','tonconnect-icon.png'])rmSync(outDir+'/'+file,{force:true});}},
   generateBundle(){
    this.emitFile({type:'asset',fileName:'vvr-sdk-bootstrap.js',source:readFileSync(new URL('./scripts/portal-sdk-bootstrap.js',import.meta.url),'utf8')});
    this.emitFile({type:'asset',fileName:'vvr-portal-loading.css',source:readFileSync(new URL('./scripts/portal-loading.css',import.meta.url),'utf8')});
@@ -97,7 +130,7 @@ export default mergeConfig(standard,defineConfig({
    const loader='<div id="vvr-portal-loading" class="vvr-portal-loading" data-phase="sdk"><div class="vvr-portal-loading-inner"><h1>VIKING VS ROME</h1><div class="vvr-portal-spinner" aria-hidden="true"></div><p id="vvr-portal-loading-message" role="status" aria-live="polite">Loading game services…</p></div></div>';
    return html.replace(pattern,'').replace('</head>','<link rel="stylesheet" href="./vvr-portal-loading.css"></head>')
     .replace('<div id="root"></div>',loader+'<div id="root" inert aria-busy="true"></div>')
-    .replace('</body>','<script defer src="./vvr-sdk-bootstrap.js" data-target="'+target+'" data-sdk="'+urls[target]+'" data-entry="'+entry+'"></script></body>');
+    .replace('</body>','<script defer src="./vvr-sdk-bootstrap.js" data-target="'+target+'" data-mode="'+mode+'" data-sdk="'+urls[target]+'" data-entry="'+entry+'"></script></body>');
   }},
  }],
 }));

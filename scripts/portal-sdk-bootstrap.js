@@ -1,8 +1,9 @@
 /* Classic script, generated only into dedicated SDK test output. No game code is
- * loaded before the selected real SDK is available/initialized. Never use as a release. */
+ * loaded before the selected real SDK is available/initialized. Cabinet QA only, not a release. */
 (function(){
  const script=document.currentScript;
  const target=script.dataset.target, entry=script.dataset.entry, sdkUrl=script.dataset.sdk;
+ const mode=script.dataset.mode||'local';
  const root=document.getElementById('root');
  const overlay=document.getElementById('vvr-portal-loading'),message=document.getElementById('vvr-portal-loading-message');
  const status={target,initialized:false,events:[],error:null};
@@ -37,7 +38,16 @@
   }catch(e){provider.remove();throw e}
  }
  async function boot(){
-  if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname))throw Error('SDK TEST ONLY: not a submission or production build');
+  if(!['local','cabinet'].includes(mode))throw Error('Unknown portal build mode');
+  if(mode==='local'){
+   if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname))throw Error('SDK TEST ONLY: not a submission or production build');
+  }else{
+   const domains={crazygames:'crazygames.com',gamepix:'gamepix.com',playgama:'playgama.com'};
+   const domain=domains[target],host=location.hostname.toLowerCase(),params=new URLSearchParams(location.search);
+   if(!domain||location.protocol!=='https:'||!(host===domain||host.endsWith('.'+domain))||window.top===window)throw Error('CABINET QA ONLY: verified vendor iframe required');
+   if(['hero','testProfile','carnivalDay','useLocalSdk','mock'].some(k=>params.has(k)))throw Error('Test overrides are forbidden in cabinet QA');
+   if(params.has('platform_id')&&(target!=='playgama'||!['qa_tool','playgama_sandbox'].includes(params.get('platform_id'))))throw Error('Unverified platform override');
+  }
   root.inert=true;
   if(!['crazygames','gamepix','playgama'].includes(target))throw Error('Unknown portal');
   if(target==='gamepix'&&window.GamePixConfig?.lifecycle!=='manual')throw Error('GamePix manual lifecycle config unavailable');
@@ -46,7 +56,7 @@
    const sdk=window.CrazyGames?.SDK;
    if(!sdk)throw Error('CrazyGames v3 CDN unavailable');
    await timeout(sdk.init());
-   if(sdk.environment!=='local'&&sdk.environment!=='crazygames')throw Error('CrazyGames SDK environment is '+sdk.environment);
+   if(mode==='cabinet'?sdk.environment!=='crazygames':sdk.environment!=='local'&&sdk.environment!=='crazygames')throw Error('CrazyGames SDK environment is '+sdk.environment);
    status.events.push('init');status.language=navigator.language;sdk.game.loadingStart();status.events.push('loadingStart');
   }else if(target==='gamepix'){
    const sdk=window.GamePix;
@@ -58,9 +68,10 @@
    if(!sdk)throw Error('Playgama Bridge v2 CDN unavailable');
    if(['hero','testProfile','carnivalDay'].some(k=>new URLSearchParams(location.search).has(k)))throw Error('Alternative test profiles are disabled for Bridge storage');
    await timeout(sdk.initialize());
+   if(mode==='cabinet'&&!['qa_tool','playgama_sandbox'].includes(sdk.platform?.id))throw Error('Playgama QA platform not confirmed');
    status.events.push('initialize');sdk.setGameLoadingProgress(0);status.events.push('loading:0');status.language=sdk.platform.language;
    if(!sdk.storage?.get||!sdk.storage?.set)throw Error('Actual Playgama storage unavailable');
-   const stored=await timeout(sdk.storage.get(['vvr_sdk_test_progress_v1'],false));
+   const stored=await timeout(sdk.storage.get([mode==='cabinet'?'vvr_cabinet_progress_v1':'vvr_sdk_test_progress_v1'],false));
    if(!Array.isArray(stored)||stored.length!==1||!(stored[0]===null||(typeof stored[0]==='string'&&stored[0].length>0)))throw Error('Bridge storage returned invalid result');
    window.__VVR_PLAYGAMA_STORAGE_INITIAL__=stored[0];status.events.push('storage:read');
   }else throw Error('Unknown portal');
