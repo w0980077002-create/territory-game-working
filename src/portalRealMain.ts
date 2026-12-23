@@ -17,7 +17,7 @@ type PlaygamaSdk=PlaygamaLifecycleSdk&{
   isPaused?:boolean;
  };
 };
-type Globals=Window&{__VVR_SDK_BOOT__?:Status;CrazyGames?:{SDK:CrazyGamesLifecycleSdk};GamePix?:GamePixLifecycleSdk;bridge?:PlaygamaSdk};
+type Globals=Window&{__VVR_PORTAL_LOADING__?:{finish:()=>void;fail:()=>void};__VVR_SDK_BOOT__?:Status;CrazyGames?:{SDK:CrazyGamesLifecycleSdk};GamePix?:GamePixLifecycleSdk;bridge?:PlaygamaSdk};
 type PreviewState={running:boolean;panel:string|null;kills:number;recoveryRequired:boolean};
 type Hooks={read:()=>PreviewState;subscribe:(handler:()=>void)=>()=>void;saveKey:string;
  pause:()=>void;resume:()=>void;audio:()=>void;validateSave:(raw:string)=>boolean};
@@ -33,7 +33,7 @@ export function startPortalReal(hooks:Hooks){
  function fail(error:unknown){
   boot!.error=String(error instanceof Error?error.message:error);
   interactive=false;setPortalHold(true);root.inert=true;hooks.pause();hooks.audio();
-  const notice=document.createElement('p');notice.textContent='SDK test failed: '+boot!.error;document.body.appendChild(notice);
+  w.__VVR_PORTAL_LOADING__?.fail();
   console.error('Real SDK runtime:',boot!.error);
  }
  function setPaused(paused:boolean){
@@ -110,7 +110,8 @@ export function startPortalReal(hooks:Hooks){
     pg!.setGameLoadingProgress(100);boot!.events.push('loading:100');
     await pg!.platform.sendMessage('game_ready');boot!.events.push('game_ready');
    }
-   if(disposed)return;
+   if(disposed||boot!.error)return;
+   w.__VVR_PORTAL_LOADING__?.finish();
    interactive=true;root.inert=portalHeld();play();
   }catch(e){fail(e)}
  }

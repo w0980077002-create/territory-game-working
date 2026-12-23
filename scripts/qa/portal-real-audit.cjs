@@ -6,8 +6,12 @@ assert.ok(html.includes('REAL SDK LOCAL TEST ONLY'));assert.ok(html.includes('Co
 for(const [id,url] of Object.entries(urls))if(id!==target)assert.ok(!html.includes(url));
 assert.ok(!html.includes('telegram.org'));assert.ok(!html.includes('type="module"'));
 const entry=/data-entry="([^"]+)"/.exec(html)?.[1];assert.ok(entry?.startsWith('./assets/'));assert.ok(fs.existsSync(path.join(dir,entry)));
-assert.ok(html.indexOf(urls[target])<html.indexOf('vvr-sdk-bootstrap.js'));
-if(target==='gamepix')assert.ok(html.indexOf('vvr-gamepix-config.js')<html.indexOf(urls[target]));
+assert.ok(html.includes('data-sdk="'+urls[target]+'"'),'SDK URL must be declared in bootstrap data, not parser-blocking');
+assert.ok(!html.includes('src="'+urls[target]+'"'),'SDK must load asynchronously after loader markup');
+assert.ok(html.indexOf('id="vvr-portal-loading"')<html.indexOf('vvr-sdk-bootstrap.js'));
+assert.ok(html.includes('id="root" inert aria-busy="true"'));
+assert.ok(fs.existsSync(path.join(dir,'vvr-portal-loading.css')));
+if(target==='gamepix')assert.ok(html.indexOf('vvr-gamepix-config.js')<html.indexOf('vvr-sdk-bootstrap.js'));
 if(target==='playgama')assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir,'playgama-bridge-config.json'),'utf8')),{});
 const boot=fs.readFileSync(path.join(dir,'vvr-sdk-bootstrap.js'),'utf8');
 assert.ok(boot.includes('SDK TEST ONLY: not a submission or production build'));

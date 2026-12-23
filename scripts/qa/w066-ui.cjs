@@ -183,7 +183,7 @@ const rewards={
      if(action==='rewarded_ad')data={status:'ok',attempt:'0f8e5a2c-1111-4222-8333-444455556666',zone:'123456',sdk:'https://sdk.qa.invalid/monetag.js'};
      if(action==='rewarded_claims')data={status:'ok',receipts:adShown?[{attempt:'0f8e5a2c-1111-4222-8333-444455556666',day:'2026-11-29',n:1}]:[]};
      if(action==='assortment')data=process.env.QA_STARS_OPEN?{open:true,adsReady:true,adTokens:0,owned:['edition-flag'],vipUntil:null,season:null,
-      offers:[['edition-north','Северный набор',150],['edition-rome','Римский набор',150],['edition-vip','VIP на 30 дней',250],['edition-pass','Сезонный пропуск',500],['edition-flag','Флаг морехода',100]]
+      offers:[['edition-north','Северный набор',150],['edition-rome','Римский набор',150],['edition-vip','Месячная карта · 30 дней',250],['edition-pass','Сезонный пропуск',500],['edition-flag','Флаг морехода',100]]
        .map(([sku,title,stars])=>({sku,title,stars}))}:{open:false,adsReady:false,adTokens:0,owned:[],vipUntil:null,season:null,offers:[]};
      if(action==='shipyard_paid')data={status:'ok',open:!!process.env.QA_STARS_OPEN,ship:null,blue:0,gold:0,materials:0,seals:0};
      if(action.startsWith('admin_'))adminCalls.push(action);
@@ -538,7 +538,7 @@ const rewards={
       await stars.getByRole('button',{name:'Самоцветы',exact:true}).tap();
       await stars.getByRole('button',{name:/Купить · gems-100 · 50 Stars/}).waitFor();
       await stars.getByRole('button',{name:'Привилегии',exact:true}).tap();
-      await stars.getByRole('button',{name:/Купить · VIP на 30 дней · 250 Stars/}).waitFor();
+      await stars.getByRole('button',{name:/Купить · Месячная карта · 30 дней · 250 Stars/}).waitFor();
       await stars.getByRole('button',{name:'Корабль за 250 Stars · открыть Верфь'}).waitFor();
       await stars.getByRole('button',{name:'▶ Смотреть'}).waitFor();
       await page.screenshot({path:`.tmp/donate-${width}.png`});

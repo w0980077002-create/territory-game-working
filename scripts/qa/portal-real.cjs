@@ -13,11 +13,15 @@ const base='http://127.0.0.1:18796/',origin=new URL(base).origin,sdkUrl=urls[tar
   await down.waitForFunction(()=>window.__VVR_SDK_BOOT__?.error,{},{timeout:30000});
   assert.equal(await down.locator('canvas').count(),0);
   assert.equal(await down.evaluate(()=>window.__VVR_PORTAL_TEST__),undefined);
+  assert.equal(await down.locator('#vvr-portal-loading[data-phase="failed"]').isVisible(),true);
+  assert.equal(await down.locator('#vvr-portal-loading-message').getAttribute('role'),'alert');
   console.log(target,'missing SDK fails closed');await denied.close();
   const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   const blocked=[],errors=[],responses=[];
-  await context.route('**/*',route=>{
+  let allowSdk;const sdkBarrier=new Promise(resolve=>allowSdk=resolve);
+  await context.route('**/*',async route=>{
    const url=new URL(route.request().url());
+   if(url.href===sdkUrl)await sdkBarrier;
    if(url.origin===origin||url.origin===sdkOrigin)return route.continue();
    blocked.push(url.origin);return route.abort();
   });
@@ -27,12 +31,23 @@ const base='http://127.0.0.1:18796/',origin=new URL(base).origin,sdkUrl=urls[tar
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
   page.on('console',m=>{if(['error','warning'].includes(m.type()))console.error(m.type(),m.text().slice(0,500))});
   page.on('requestfailed',r=>console.error('request failed:',new URL(r.url()).origin+new URL(r.url()).pathname,r.failure()?.errorText));
-  await page.goto(base+'?useLocalSdk=true',{timeout:60000});
   try{
+   // Hold the real network request (no mocked response) to prove the on-screen loader
+   // exists while the official SDK has not arrived; release before testing actual gameplay.
+   try{
+    await page.goto(base+'?useLocalSdk=true',{waitUntil:'domcontentloaded',timeout:60000});
+    await page.locator('#vvr-portal-loading[data-phase="sdk"]').waitFor({state:'visible',timeout:10000});
+    assert.equal(await page.locator('canvas').count(),0);
+    assert.equal(await page.locator('#root').getAttribute('inert'),'');
+    console.log(target,'visible initial loading screen before official CDN response');
+   }finally{allowSdk()}
+
    await page.waitForFunction(()=>window.__VVR_PORTAL_TEST__?.().interactive||window.__VVR_SDK_BOOT__?.error,{},{timeout:45000});
    const state=await page.evaluate(()=>({boot:window.__VVR_SDK_BOOT__,game:window.__VVR_PORTAL_TEST__?.()}));
    assert.ok(responses.some(s=>s>=200&&s<300),'Real official CDN script HTTP success required');
    assert.equal(state.boot.error,null);assert.equal(state.game.realSdk,true);assert.equal(state.game.target,target);
+   assert.equal(await page.locator('#vvr-portal-loading').isHidden(),true);
+   assert.equal(await page.locator('#root').getAttribute('aria-busy'),'false');
    assert.equal(state.game.auth,null);assert.deepEqual(state.game.payments,[]);assert.equal(state.game.ads,null);
    assert.equal(state.game.saveKey,'lootborn-portal-sdk-test-v1:'+target);
    assert.ok(!state.game.events.includes('gameplayStart')&&!state.game.events.includes('gameStart'));
@@ -89,6 +104,7 @@ const base='http://127.0.0.1:18796/',origin=new URL(base).origin,sdkUrl=urls[tar
     await page.reload();
     await page.waitForFunction(()=>window.__VVR_SDK_BOOT__?.error,{},{timeout:30000});
     assert.equal(await page.locator('canvas').count(),0);
+    assert.equal(await page.locator('#vvr-portal-loading[data-phase="failed"]').isVisible(),true);
     assert.equal(await page.evaluate(async key=>(await window.bridge.storage.get([key],false))[0],key),damaged);
     console.log('playgama corrupt checkpoint retained, game boot blocked');
    }
