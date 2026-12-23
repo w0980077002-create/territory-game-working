@@ -39,7 +39,7 @@ test('achievements unlock once and pay once',()=>{
  settle(p,{...planLeg(undefined,1,1)!,leg:legOf(9,1),stage:1},'act');assert.equal(p.world!.feats.filter(f=>f==='pathfinder').length,1);
 });
 test('road event holds the party, Auto never answers, the reward survives reload without repeating',()=>{
- useGame.setState({auto:true});let b=scene();b.toggle();walkTo(b,'decide');assert.equal(b.director.ev!.kind,'cache');const at=b.journey.worldX,gold=g().p.gold;
+ useGame.setState({auto:true,p:{...freshPlayer(),wave:2}});let b=scene();b.toggle();walkTo(b,'decide');assert.equal(b.director.ev!.kind,'caravan');const at=b.journey.worldX,gold=g().p.gold;
  for(let n=0;n<100;n++)b.update(.02);assert.equal(b.director.state,'decide');assert.equal(b.journey.worldX,at);assert.equal(g().p.gold,gold);
  b=reload(b);assert.equal(b.director.state,'decide');assert.equal(b.journey.worldX,at);assert.ok(Math.abs(b.director.t-2)<.05,'the decision timer is restored, not reset');
  b.director.choose('act');b.director.choose('act');const paid=g().p.gold;assert.ok(paid>gold);assert.equal(b.running,false,'answering while paused does not start the game');
@@ -47,7 +47,7 @@ test('road event holds the party, Auto never answers, the reward survives reload
  b.toggle();for(let n=0;n<1500&&b.phase==='walk';n++)b.update(.02);assert.equal(b.phase,'fight');assert.equal(g().p.gold,paid);b.destroy();
 });
 test('an unanswered event times out in real seconds, x2 does not shorten it, pause freezes it',()=>{
- useGame.setState({speed:2});const b=scene();b.toggle();walkTo(b,'decide');const gold=g().p.gold;
+ useGame.setState({speed:2,p:{...freshPlayer(),wave:2}});const b=scene();b.toggle();walkTo(b,'decide');const gold=g().p.gold;
  for(let n=0;n<200;n++)b.update(.04,.02);assert.equal(b.director.state,'decide');b.toggle();const frozen=b.snapshot();b.update(60,60);assert.deepEqual(b.snapshot(),frozen);b.toggle();
  for(let n=0;n<300&&b.director.state==='decide';n++)b.update(.04,.02);assert.equal(b.director.state,'after');assert.equal(b.director.choice,'pass');assert.equal(g().p.gold,gold);
  for(let n=0;n<800&&b.phase==='walk';n++)b.update(.04,.02);assert.equal(b.phase,'fight');b.destroy();

@@ -20,6 +20,9 @@ import {audio} from './AudioDirector';
 import {haptic} from '../core/telegram';
 type State='none'|'approach'|'decide'|'act'|'after';
 const decideSeconds:Record<EventKind,number>={cache:6,caravan:6,altar:9,ambush:6,omen:0};
+/** The very first walk of a new player: the find is offered on the move, so the first enemy is met sooner. */
+const FIRST_LEG=legOf(1,1),firstDecideSeconds=4;
+const decideTime=(ev:LegPlan)=>ev.leg===FIRST_LEG?firstDecideSeconds:decideSeconds[ev.kind];
 const actSeconds:Record<EventKind,number>={cache:2.6,caravan:3.2,altar:1.5,ambush:1,omen:0};
 const INK='#1b2b44';
 const raiders:Record<string,string[]>={sled:['03_pirate_bandit','04_club_raider'],courier:['02_roman_spearman','01_sword_shield_veteran'],boar:['08_armored_boar']};
@@ -61,10 +64,13 @@ export class WorldDirector {
   const j=this.b.journey;
   if(this.ev&&this.ev.kind!=='omen'&&(this.state==='approach'||this.state==='decide'||this.state==='act')){
    const real=j.targetX;j.targetX=Math.max(j.worldX,this.stopX());stepJourney(j,dt);const reached=j.worldX>=j.targetX-.01;j.targetX=real;
-   if(reached&&this.state==='approach'){this.state='decide';this.t=0;this.sfx(this.ev.kind==='ambush'?'growl':this.ev.kind==='altar'?'rune':this.ev.kind==='caravan'?'alarm':'bark');haptic();this.publish(true);this.b.checkpoint()}
+   if(reached&&this.state==='approach')this.ask(this.ev);
    return false;
   }
   return stepJourney(j,dt);
+ }
+ private ask(ev:LegPlan){
+  this.state='decide';this.t=0;this.sfx(ev.kind==='ambush'?'growl':ev.kind==='altar'?'rune':ev.kind==='caravan'?'alarm':'bark');haptic();this.publish(true);this.b.checkpoint();
  }
  /** Player's answer from the card. Valid while paused too: the reward is settled immediately, the scene plays on resume. */
  choose(id:string){
@@ -90,7 +96,8 @@ export class WorldDirector {
   if(b.phase==='walk'&&this.life.flock>.25&&this.life.flock<.4&&this.saluted!==Math.floor(b.clock/47)){this.saluted=Math.floor(b.clock/47);b.brain.emote('goose','♪',1.6);this.sfx('honk')}
   if(b.phase!=='walk'&&(this.state==='approach'||this.state==='decide')){this.state='none';this.ev=null;this.open=false}
   const ev=this.ev;if(!ev){this.publish();return}
-  if(this.state==='approach'){
+  if(this.state==='approach'&&ev.leg===FIRST_LEG){b.brain.emote('dog','?',1.6);this.ask(ev)}
+  else if(this.state==='approach'){
    const near=this.stopX()-j.worldX<260||ev.kind==='omen'&&this.x-j.worldX<520;
    if(near&&!this.signaled){this.signaled=true;
     if(ev.kind==='ambush'){this.life.scatter(j.cameraX);b.brain.emote('dog','!',1.6);b.brain.play('dog','growl',1.2)}
@@ -103,8 +110,10 @@ export class WorldDirector {
     this.life.scatter(j.cameraX);b.brain.emote('goose','!',1.6);b.brain.play('goose','cower',1.4);b.brain.play('dog','growl',1.2);this.sfx('alarm');this.publish(true);
    }
   }else if(this.state==='decide'){
-   this.t+=realDt;if(this.t>=decideSeconds[ev.kind])this.choose('pass');
+   this.t+=realDt;if(this.t>=decideTime(ev))this.choose('pass');
   }else if(this.state==='act'){
+   // Answered on the move: the digging starts at the find, not on the way to it.
+   if(ev.leg===FIRST_LEG&&j.worldX<this.stopX()-1){this.publish();return}
    this.t+=dt;this.act(ev);
    if(this.t>=actSeconds[ev.kind]){this.state='after';this.t=0;this.reward(ev)}
   }else if(this.state==='after')this.t+=dt;
@@ -174,7 +183,7 @@ export class WorldDirector {
  private publish(force=false){
   const b=this.b,j=b.journey,ev=this.ev,p=useGame.getState().p;if(!force&&b.clock-this.cardAt<.2&&b.clock>=this.cardAt)return;this.cardAt=b.clock;
   let card:WorldCard|null=null;
-  if(ev&&this.state==='decide')card={key:ev.leg+':'+ev.kind,kind:ev.kind,tag:eventNames[ev.kind].toUpperCase(),title:ev.variant.title,text:ev.variant.text,pass:ev.kind==='ambush'?'Идти как есть':'Пройти мимо',left:Math.max(0,decideSeconds[ev.kind]-this.t),total:decideSeconds[ev.kind],options:ev.kind==='altar'?ev.options.map(id=>{const boon=boonById(id)!;return {id,label:boon.name,detail:boon.short,color:boon.color}}):[{id:'act',label:ev.variant.act,detail:ev.variant.actDetail}]};
+  if(ev&&this.state==='decide')card={key:ev.leg+':'+ev.kind,kind:ev.kind,tag:eventNames[ev.kind].toUpperCase(),title:ev.variant.title,text:ev.variant.text,pass:ev.kind==='ambush'?'Идти как есть':'Пройти мимо',left:Math.max(0,decideTime(ev)-this.t),total:decideTime(ev),options:ev.kind==='altar'?ev.options.map(id=>{const boon=boonById(id)!;return {id,label:boon.name,detail:boon.short,color:boon.color}}):[{id:'act',label:ev.variant.act,detail:ev.variant.actDetail}]};
   else if(ev&&ev.kind==='omen'&&this.state==='after'&&this.t<3.6&&b.phase==='walk'&&j.targetX-j.worldX>330)card={key:ev.leg+':omen',kind:'omen',tag:'ПРЕДВЕСТНИК',title:ev.variant.title,text:ev.variant.text,pass:'',left:0,total:0,options:[]};
   const boon=boonById(p.world?.boon?.id),key=(card?card.key+Math.ceil(card.left*2):'')+'|'+(boon?.id??'')+'|'+!!p.world?.gift+'|'+this.weather;
   if(key===this.cardKey)return;this.cardKey=key;
