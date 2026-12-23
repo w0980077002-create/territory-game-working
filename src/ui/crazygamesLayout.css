@@ -17,7 +17,8 @@
  }
  .game .battle-canvas {width:864px;height:940px}
  .game .hud {left:0;right:auto;width:864px}
- .game .side-right,.game .side-menu {right:864px!important}
+ .game .side-right {left:738px!important;right:auto!important}
+ .game .side-menu {position:absolute!important;left:738px!important;right:auto!important;top:205px!important;bottom:auto!important;z-index:6}
  .game .hud-mail {right:calc(960px - var(--hud-mail-size) / 2)!important}
  .game .treasure-chest {right:864px!important}
  .game .stage {left:235px}

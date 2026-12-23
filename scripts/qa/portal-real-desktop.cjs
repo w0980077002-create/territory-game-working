@@ -114,7 +114,9 @@ async function layout(frame,width,height){
         const font=parseFloat(getComputedStyle(e).fontSize)*scale,rect=e.getBoundingClientRect();
         results.push({selector,text:e.textContent.trim().slice(0,80),font:Math.round(font*100)/100,within:rect.left>=0&&rect.top>=0&&rect.right<=innerWidth+1&&rect.bottom<=innerHeight+1});
        }
-       return {scale,results,gearCount:document.querySelectorAll('.equipment .gear').length};
+       const controls=['.side-menu','.hud-mail','.orb.blue','.orb.red','.bottom .central',...Array.from(document.querySelectorAll('.equipment .gear'),e=>'.equipment .'+Array.from(e.classList).find(s=>/^gear-/.test(s)))];
+       const hits=controls.map(selector=>{const e=document.querySelector(selector);const r=e?.getBoundingClientRect();return {selector,hit:!!r&&r.width>0&&r.height>0&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}});
+       return {scale,results,hits,gearCount:document.querySelectorAll('.equipment .gear').length};
       });
       console.log('CG_READABILITY '+JSON.stringify(measurements));
       require('node:fs').mkdirSync('.tmp/crazygames-layout',{recursive:true});
@@ -122,6 +124,7 @@ async function layout(frame,width,height){
       assert.ok(measurements.results.length>=20,'Readability audit missing HUD text');
       assert.ok(measurements.results.every(x=>x.font>=10.99&&x.within),'HUD text below 11px or outside iframe');
       assert.equal(measurements.gearCount,13,'All twelve equipment slots and wings must remain');
+      assert.ok(measurements.hits.every(x=>x.hit),'A primary control is covered or inaccessible');
       await frame.locator('button.side-menu').click();
       await frame.locator('[data-panel="menu"]').waitFor();
       await page.locator('iframe').screenshot({path:'.tmp/crazygames-layout/800x450-menu.png'});
