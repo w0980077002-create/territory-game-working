@@ -1,0 +1,49 @@
+// Fetch the official SDK over HTTPS. No fake globals.
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const target=process.env.VVR_PORTAL_PREVIEW;
+const urls={crazygames:'https://sdk.crazygames.com/crazygames-sdk-v3.js',gamepix:'https://integration.gamepix.com/sdk/v3/gamepix.sdk.js',playgama:'https://bridge.playgama.com/v2/stable/playgama-bridge.js'};
+const base='http://127.0.0.1:18796/',origin=new URL(base).origin,sdkUrl=urls[target],sdkOrigin=new URL(sdkUrl).origin;
+(async()=>{
+ const browser=await chromium.launch({args:['--no-sandbox']});
+ try{
+  const denied=await browser.newContext();
+  await denied.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  const down=await denied.newPage();await down.goto(base);
+  await down.waitForFunction(()=>window.__VVR_SDK_BOOT__?.error,{},{timeout:30000});
+  assert.equal(await down.locator('canvas').count(),0);
+  assert.equal(await down.evaluate(()=>window.__VVR_PORTAL_TEST__),undefined);
+  console.log(target,'missing SDK fails closed');await denied.close();
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  const blocked=[],errors=[],responses=[];
+  await context.route('**/*',route=>{
+   const url=new URL(route.request().url());
+   if(url.origin===origin||url.origin===sdkOrigin)return route.continue();
+   blocked.push(url.origin);return route.abort();
+  });
+  const page=await context.newPage();
+  page.on('response',r=>{if(r.url()===sdkUrl)responses.push(r.status())});
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
+  page.on('console',m=>{if(['error','warning'].includes(m.type()))console.error(m.type(),m.text().slice(0,500))});
+  page.on('requestfailed',r=>console.error('request failed:',new URL(r.url()).origin+new URL(r.url()).pathname,r.failure()?.errorText));
+  await page.goto(base+'?useLocalSdk=true',{timeout:60000});
+  try{
+   await page.waitForFunction(()=>window.__VVR_PORTAL_TEST__?.().interactive||window.__VVR_SDK_BOOT__?.error,{},{timeout:45000});
+   const state=await page.evaluate(()=>({boot:window.__VVR_SDK_BOOT__,game:window.__VVR_PORTAL_TEST__?.()}));
+   assert.ok(responses.some(s=>s>=200&&s<300),'Real official CDN script HTTP success required');
+   assert.equal(state.boot.error,null);assert.equal(state.game.realSdk,true);assert.equal(state.game.target,target);
+   assert.equal(state.game.auth,null);assert.deepEqual(state.game.payments,[]);assert.equal(state.game.ads,null);
+   assert.equal(state.game.saveKey,'lootborn-portal-sdk-test-v1:'+target);
+   assert.ok(!state.game.events.includes('gameplayStart')&&!state.game.events.includes('gameStart'));
+   if(target==='playgama')assert.deepEqual(state.game.events,['initialize','loading:0','loading:100','game_ready']);
+   await page.locator('button.central').click();
+   await page.waitForFunction(()=>window.__VVR_PORTAL_TEST__().running,{},{timeout:10000});
+   if(target!=='playgama')await page.waitForFunction(event=>window.__VVR_PORTAL_TEST__().events.includes(event),target==='gamepix'?'gameStart':'gameplayStart');
+   await page.waitForFunction(()=>window.__VVR_PORTAL_TEST__().kills>0,{},{timeout:90000});
+   assert.deepEqual(errors,[],'unhandled game/SDK exceptions');
+   assert.deepEqual(blocked,[],'unexpected external requests must be reviewed before packaging');
+   console.log(target,'real SDK HTTP, lifecycle and first battle completed locally; not portal QA or moderation');
+  }catch(e){
+   console.error('SDK diagnostic',await page.evaluate(()=>({boot:window.__VVR_SDK_BOOT__,game:window.__VVR_PORTAL_TEST__?.(),title:document.title,scripts:[...document.scripts].map(s=>s.src)})).catch(()=>null),{responses,blocked,errors});throw e;
+  }finally{await context.close()}
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
