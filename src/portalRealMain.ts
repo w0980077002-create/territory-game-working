@@ -2,6 +2,7 @@
 import {portalPreviewTarget} from './platform/portalPreviewTarget';
 import {setPortalHold,setPortalMute,portalHeld} from './platform/realPortalGate';
 import {platform} from './platform';
+import {playgamaProgress} from './platform/playgamaProgressRuntime';
 import type {CrazyGamesLifecycleSdk} from './platform/crazygamesLifecycle';
 import type {GamePixLifecycleSdk} from './platform/gamepixLifecycle';
 import type {PlaygamaLifecycleSdk} from './platform/playgamaLifecycle';
@@ -19,7 +20,7 @@ type PlaygamaSdk=PlaygamaLifecycleSdk&{
 type Globals=Window&{__VVR_SDK_BOOT__?:Status;CrazyGames?:{SDK:CrazyGamesLifecycleSdk};GamePix?:GamePixLifecycleSdk;bridge?:PlaygamaSdk};
 type PreviewState={running:boolean;panel:string|null;kills:number;recoveryRequired:boolean};
 type Hooks={read:()=>PreviewState;subscribe:(handler:()=>void)=>()=>void;saveKey:string;
- pause:()=>void;resume:()=>void;audio:()=>void};
+ pause:()=>void;resume:()=>void;audio:()=>void;validateSave:(raw:string)=>boolean};
 
 export function startPortalReal(hooks:Hooks){
  const target=portalPreviewTarget,w=window as Globals,boot=w.__VVR_SDK_BOOT__;
@@ -27,6 +28,8 @@ export function startPortalReal(hooks:Hooks){
  const root=document.getElementById('root')!,cg=w.CrazyGames?.SDK,gp=w.GamePix,pg=w.bridge;
  let interactive=false,disposed=false,started=false,playing=false,resumeAfterHold=false;
  const handlers:(()=>void)[]=[];
+ let progress:ReturnType<typeof playgamaProgress>|undefined;
+ let storageBanner:HTMLElement|undefined;
  function fail(error:unknown){
   boot!.error=String(error instanceof Error?error.message:error);
   interactive=false;setPortalHold(true);root.inert=true;hooks.pause();hooks.audio();
@@ -34,10 +37,10 @@ export function startPortalReal(hooks:Hooks){
   console.error('Real SDK runtime:',boot!.error);
  }
  function setPaused(paused:boolean){
-  if(disposed||portalHeld()===paused)return;
+  if(disposed||boot!.error||portalHeld()===paused)return;
   if(paused){resumeAfterHold=hooks.read().running&&!document.hidden;setPortalHold(true);root.inert=true;hooks.pause()}
   else{setPortalHold(false);root.inert=!interactive;const resume=resumeAfterHold;resumeAfterHold=false;if(resume&&interactive&&!document.hidden&&!hooks.read().panel)hooks.resume()}
-  hooks.audio();
+  hooks.audio();if(paused)void progress?.flush();
  }
  function setMuted(muted:boolean){if(disposed)return;setPortalMute(muted);hooks.audio()}
  function play(){
@@ -65,6 +68,23 @@ export function startPortalReal(hooks:Hooks){
  }
  if(target==='playgama'){
   if(!pg)throw Error('Actual Playgama Bridge unavailable');
+  try{
+   progress=playgamaProgress();
+   if(!progress.activate(hooks.validateSave)||hooks.read().recoveryRequired)throw Error('Bridge checkpoint cannot be restored; existing copy unchanged');
+  }catch(e){fail(e);return false}
+  storageBanner=document.createElement('small');
+  storageBanner.setAttribute('role','status');
+  storageBanner.style.cssText='position:fixed;left:4px;bottom:2px;z-index:2147483646;pointer-events:none;font:10px sans-serif;color:white;background:#14251f;padding:2px 4px';
+  document.body.appendChild(storageBanner);
+  const updateStorage=()=>{
+   const state=progress!.status();
+   storageBanner!.textContent=state.phase==='pending'?'Playgama: saving…':state.phase==='failed'||state.phase==='conflict'?'Playgama: save blocked':state.phase==='saved'?'Playgama: save verified':'Playgama: storage ready';
+   if(state.error&&!boot!.error)fail(state.error);
+  };
+  handlers.push(progress.subscribe(updateStorage));updateStorage();
+  const flushHidden=()=>{if(document.hidden)queueMicrotask(()=>{void progress?.flush()})};
+  document.addEventListener('visibilitychange',flushHidden);
+  handlers.push(()=>document.removeEventListener('visibilitychange',flushHidden));
   const pause=(value:boolean)=>setPaused(value),audio=(enabled:boolean)=>setMuted(!enabled);
   for(const [event,callback] of [[pg.EVENT_NAME.PAUSE_STATE_CHANGED,pause],[pg.EVENT_NAME.AUDIO_STATE_CHANGED,audio]] as const){
    if(!event)throw Error('Playgama platform event name unavailable');
@@ -101,7 +121,7 @@ export function startPortalReal(hooks:Hooks){
  const observer=new MutationObserver(markFrame);
  observer.observe(root,{childList:true,subtree:true});markFrame();
  window.addEventListener('pagehide',()=>{
-  disposed=true;observer.disconnect();unsubscribe();
+  void progress?.flush();disposed=true;observer.disconnect();unsubscribe();
   for(const event of guarded)document.removeEventListener(event,guard,true);
   for(const off of handlers)try{off()}catch{/* page is closing */}
   if(playing&&target==='crazygames')try{cg!.game.gameplayStop()}catch{/* page is closing */}
@@ -110,6 +130,7 @@ export function startPortalReal(hooks:Hooks){
   const s=hooks.read(),p=platform();
   return {target,id:p.id,auth:p.auth.provider,payments:p.payments.providers,ads:p.ads.provider,
    saveKey:hooks.saveKey,interactive,events:[...boot.events],error:boot.error,kills:s.kills,running:s.running,
-   recoveryRequired:s.recoveryRequired,realSdk:true,paused:portalHeld()};
+   recoveryRequired:s.recoveryRequired,realSdk:true,paused:portalHeld(),storage:progress?.status()};
  }});
+ return true;
 }
