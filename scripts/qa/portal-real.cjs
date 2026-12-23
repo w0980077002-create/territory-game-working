@@ -35,6 +35,19 @@ const base='http://127.0.0.1:18796/',origin=new URL(base).origin,sdkUrl=urls[tar
    assert.equal(state.game.saveKey,'lootborn-portal-sdk-test-v1:'+target);
    assert.ok(!state.game.events.includes('gameplayStart')&&!state.game.events.includes('gameStart'));
    if(target==='playgama')assert.deepEqual(state.game.events,['initialize','loading:0','loading:100','game_ready']);
+   // Keep portal UI free of Telegram referrals and payments; the regular in-game shop remains.
+   assert.equal(await page.locator('button.side').filter({hasText:/Приглашение|Invite/i}).count(),0);
+   await page.locator('button.side-menu').click();const menuPanel=page.locator('[data-panel="menu"]');
+   await menuPanel.waitFor();assert.equal(await menuPanel.locator('.menu-heroes').count(),0);
+   await menuPanel.locator('button.close').click();await menuPanel.waitFor({state:'hidden'});
+   await page.locator('.bottom button').nth(4).click();
+   const shop=page.locator('[data-panel="shop"]');await shop.waitFor();
+   assert.ok(await shop.locator('.shop-tabs button').count()>0);
+   assert.equal(await shop.locator('.shop-tabs button').filter({hasText:/Донат|Donate|Stars/i}).count(),0);
+   assert.equal(await shop.getByText(/Telegram Stars/i).count(),0);
+   assert.equal(await shop.locator('a[href*="t.me"]').count(),0);
+   await shop.locator('button.close').click();await shop.waitFor({state:'hidden'});
+   console.log(target,'portal-only menu and shop smoke OK');
    await page.locator('button.central').click();
    await page.waitForFunction(()=>window.__VVR_PORTAL_TEST__().running,{},{timeout:10000});
    if(target!=='playgama')await page.waitForFunction(event=>window.__VVR_PORTAL_TEST__().events.includes(event),target==='gamepix'?'gameStart':'gameplayStart');

@@ -1,7 +1,7 @@
 name: Real SDK local candidates (not moderation)
 on:
   pull_request:
-    branches: [codex/worldwide-offline-preview-20261223]
+    branches: [codex/worldwide-offline-preview-20261223, codex/worldwide-real-sdk-20261223]
 permissions:
   contents: read
 concurrency:
@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   sdk:
-    if: github.head_ref == 'codex/worldwide-real-sdk-20261223'
+    if: github.head_ref == 'codex/worldwide-real-sdk-20261223' || github.head_ref == 'codex/worldwide-review-ui-20261223'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
