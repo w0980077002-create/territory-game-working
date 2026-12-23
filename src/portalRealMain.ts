@@ -73,6 +73,10 @@ export function startPortalReal(hooks:Hooks){
   }
   setMuted(pg.platform.isAudioEnabled===false);if(pg.platform.isPaused===true)setPaused(true);
  }
+ // React renders dialogs in document.body, not in #root. Gate input there as well.
+ const guard=(event:Event)=>{if(portalHeld()){event.preventDefault();event.stopImmediatePropagation()}};
+ const guarded=['click','pointerdown','keydown','touchstart'] as const;
+ for(const event of guarded)document.addEventListener(event,guard,{capture:true,passive:false});
  const unsubscribe=hooks.subscribe(play);
  async function ready(){
   if(disposed||interactive||boot!.error)return;
@@ -98,6 +102,7 @@ export function startPortalReal(hooks:Hooks){
  observer.observe(root,{childList:true,subtree:true});markFrame();
  window.addEventListener('pagehide',()=>{
   disposed=true;observer.disconnect();unsubscribe();
+  for(const event of guarded)document.removeEventListener(event,guard,true);
   for(const off of handlers)try{off()}catch{/* page is closing */}
   if(playing&&target==='crazygames')try{cg!.game.gameplayStop()}catch{/* page is closing */}
  },{once:true});
