@@ -3,7 +3,7 @@
 Studio: S$s Interactive. Build baseline: PR #235, commit a68005915e9b649f5536a72db656717852e865ab. Media is separate from the application. Keep the production and deployed game unchanged.
 
 ## Artwork
-Prepared from existing repository artwork `public/art/ice-world.webp` and `public/art/fire_abyss_lord.webp`; the cover composition is not a gameplay screenshot. No external logos or marketing claims. Asset rights/provenance for the **entire** game, including playable heroes, other art, sound and fonts, must be confirmed before external submission. Selecting a boss for the cover is not a substitute for that review.
+Prepared from existing repository artwork `public/art/ice-world.webp` and `assets/characters/v2-source/TERRITORY_ART_PACK_2026-11-11_v2/01_png_masters/bosses/fire_abyss_lord.png` (high-resolution dragon master); the cover composition is not a gameplay screenshot. No external logos or marketing claims. Asset rights/provenance for the **entire** game, including playable heroes, other art, sound and fonts, must be confirmed before external submission. Selecting a boss for the cover is not a substitute for that review.
 
 | File | Pixels | Intended use |
 | --- | --- | --- |

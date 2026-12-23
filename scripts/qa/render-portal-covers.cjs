@@ -6,7 +6,7 @@ const out=process.env.VVR_MEDIA_OUT||path.resolve(repo,'.tmp/portal-media');
 const magick=spawnSync('magick',['-version'],{stdio:'ignore'}).status===0?'magick':'convert';
 const font=process.env.VVR_COVER_FONT||'/usr/share/fonts/truetype/dejavu/DejaVuSerifCondensed-Bold.ttf';
 assert.ok(fs.existsSync(font),'Install DejaVu fonts or provide VVR_COVER_FONT');
-const bg=path.join(repo,'public/art/ice-world.webp'),dragon=path.join(repo,'public/art/fire_abyss_lord.webp');
+const bg=path.join(repo,'public/art/ice-world.webp'),dragon=path.join(repo,'assets/characters/v2-source/TERRITORY_ART_PACK_2026-11-11_v2/01_png_masters/bosses/fire_abyss_lord.png');
 assert.ok(fs.existsSync(bg)&&fs.existsSync(dragon));
 fs.mkdirSync(out,{recursive:true});
 const temp=fs.mkdtempSync(path.join(out,'.work-'));
