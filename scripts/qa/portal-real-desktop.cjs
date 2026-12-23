@@ -7,7 +7,20 @@ assert.ok(urls[target]);
 const origin='http://127.0.0.1:18797',base=origin+'/'+target+'/',sdkUrl=urls[target],sdkOrigin=new URL(sdkUrl).origin;
 const host='<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><style>body{margin:8px}iframe{display:block;border:0;width:640px;height:480px}</style><button id="outside">Host control outside game</button><iframe src="/'+target+'/?useLocalSdk=true"></iframe>';
 async function layout(frame,width,height){
- await frame.waitForFunction(({width,height})=>innerWidth===width&&innerHeight===height,{width,height});
+ // The window's dimensions update before observeTelegramViewport's RAF and React's commit.
+ // Wait for the actual fitted game, not just innerWidth/innerHeight, with a bounded deadline.
+ await frame.waitForFunction(({width,height})=>{
+  if(innerWidth!==width||innerHeight!==height)return false;
+  const shell=document.querySelector('.viewport'),game=document.querySelector('.game'),button=document.querySelector('button.central');
+  if(!shell||!game||!button)return false;
+  const style=getComputedStyle(shell),n=value=>parseFloat(value)||0;
+  const w=shell.clientWidth-n(style.paddingLeft)-n(style.paddingRight);
+  const h=shell.clientHeight-n(style.paddingTop)-n(style.paddingBottom);
+  const scale=Math.min(w/864,h/1536),g=game.getBoundingClientRect(),b=button.getBoundingClientRect();
+  return Math.abs(g.width-864*scale)<=1&&Math.abs(g.height-1536*scale)<=1
+   &&b.width>0&&b.height>0&&b.x>=-1&&b.y>=-1&&b.right<=width+1&&b.bottom<=height+1
+   &&button.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+ },{width,height},{timeout:2000});
  const geometry=await frame.evaluate(()=>{
   const button=document.querySelector('button.central'),canvas=document.querySelector('canvas');
   const b=button?.getBoundingClientRect(),c=canvas?.getBoundingClientRect();
@@ -18,6 +31,7 @@ async function layout(frame,width,height){
  console.log('PORTAL_LAYOUT '+JSON.stringify({target,...geometry}));
  assert.ok(geometry.scrollWidth<=width+1,'Horizontal document overflow');
  assert.ok(geometry.canvas?.width>0&&geometry.canvas.height>0,'No visible canvas');
+ assert.ok(geometry.canvas.x>=-1&&geometry.canvas.y>=-1&&geometry.canvas.x+geometry.canvas.width<=width+1&&geometry.canvas.y+geometry.canvas.height<=height+1,'Canvas outside settled iframe');
  const b=geometry.button;
  assert.ok(b&&b.width>0&&b.height>0&&b.x>=-1&&b.y>=-1&&b.x+b.width<=width+1&&b.y+b.height<=height+1,'Battle control outside iframe');
  assert.ok(geometry.hit,'Battle control obstructed');
@@ -60,8 +74,10 @@ async function layout(frame,width,height){
     measure('desktop iframe 640x480 first gameplay, nested bundle');
     await frame.waitForFunction(()=>window.__VVR_PORTAL_TEST__().kills>0,{},{timeout:90000});
     const kills=await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().kills);
-    await page.locator('#outside').click();
+    // Only GamePix explicitly requires play to survive clicks outside its visible iframe.
+    // Playgama can legitimately send pause on focus loss; don't conflate host pause with layout.
     if(target==='gamepix'){
+     await page.locator('#outside').click();
      await page.waitForTimeout(500);
      assert.equal(await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().running),true,'Visible GamePix iframe stopped after host click');
     }
