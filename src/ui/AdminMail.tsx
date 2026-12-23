@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useState} from 'react';
 import {useGame} from '../core/store';
 import type {Player} from '../core/types';
-import {tg} from '../core/telegram';
+import {platform} from '../platform';
 import {rewardText} from '../saga/rewards';
 import {adminInbox,adminLetterApplied,applyAdminLetter,claimAdminLetter,giftReward,hasGift,hornRoomShort,promoInputValid,promoText,redeemPromo,type AdminLetter} from '../community/adminMail';
 import {CommunityError} from '../community/client';
@@ -19,7 +19,7 @@ export function AdminMail({p,onLetters}:{p:Player;onLetters?:(count:number)=>voi
  const [busy,setBusy]=useState('');
  const [code,setCode]=useState('');
  const [promo,setPromo]=useState<{ok:boolean;text:string}>();
- const telegram=!!tg()?.initData;
+ const telegram=platform().auth.signed();
  const load=useCallback((signal?:AbortSignal)=>adminInbox(signal).then(setLetters).catch(()=>undefined),[]);
  useEffect(()=>{if(!telegram)return;const c=new AbortController();void load(c.signal);return ()=>c.abort()},[load,telegram]);
  useEffect(()=>{onLetters?.(letters.length)},[letters.length,onLetters]);

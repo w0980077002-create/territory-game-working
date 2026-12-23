@@ -2,7 +2,7 @@ import {useCallback, useEffect, useState} from 'react';
 import {community, communityEnabled} from '../community/client';
 import {HULLS, NAVAL, RIGS, ROUTES, type Hull, type Rig, type RouteHours} from '../core/navalBalance';
 import {voyageReward} from '../core/naval';
-import {tg} from '../core/telegram';
+import {platform} from '../platform';
 import {Action} from './SagaUI';
 
 type PaidState = {
@@ -36,7 +36,7 @@ export function PaidNavalPanel({hull, now, localFleetSize, onReserved}: {
   }, [onReserved]);
 
   useEffect(() => {
-    if (!communityEnabled || !tg()?.initData) return;
+    if (!communityEnabled || !platform().auth.signed()) return;
     const controller = new AbortController();
     void load(controller.signal).catch(() => undefined);
     return () => controller.abort();
@@ -45,8 +45,8 @@ export function PaidNavalPanel({hull, now, localFleetSize, onReserved}: {
   if (!state || (!state.open && !state.ship && !state.gold && !state.materials && !state.seals && !state.blue && !state.cosmetic && !state.planner)) return null;
 
   async function buy() {
-    const app = tg();
-    if (busy || !app?.openInvoice || localFleetSize >= NAVAL.maxShips) return;
+    const openInvoice = platform().payments.openInvoice;
+    if (busy || !openInvoice || localFleetSize >= NAVAL.maxShips) return;
     setBusy(true);
     try {
       const invoice = await community<{status: string; link?: string}>('shipyard_invoice', {hull:state?.ship?.hull ?? hull}, AbortSignal.timeout(8000));
@@ -56,7 +56,7 @@ export function PaidNavalPanel({hull, now, localFleetSize, onReserved}: {
         setBusy(false);
         return;
       }
-      app.openInvoice(invoice.link, status => {
+      openInvoice(invoice.link, status => {
         setBusy(false);
         setMessage(status === 'paid' || status === 'pending' ? 'Ожидается подтверждение Telegram' : 'Счёт закрыт');
         void load().catch(() => undefined);

@@ -1,7 +1,8 @@
 import type {Player} from '../core/types';
 import {useGame} from '../core/store';
 import type {Reward} from './rewards';
-import {haptic} from '../core/telegram';
+import {platform} from '../platform';
+const haptic=(success?:boolean)=>platform().lifecycle.haptic(success);
 
 export function soloAction(apply:(p:Player)=>boolean,message?:string,reward?:Reward){
  const game=useGame.getState();

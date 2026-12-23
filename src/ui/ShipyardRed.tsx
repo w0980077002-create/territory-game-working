@@ -3,7 +3,7 @@ import {communityEnabled,requestGameRed} from '../community/client';
 import {applyGameRedSeals,applyRedResets,gameRedReady,legacyLevels,type GameRedState} from '../core/gameRed';
 import type {Player} from '../core/types';
 import {markServerReds,useGame} from '../core/store';
-import {tg} from '../core/telegram';
+import {platform} from '../platform';
 import {CollectionStatus,useCollectionClock} from './CollectionStatus';
 import {Icon} from './Icon';
 import {Action} from './SagaUI';
@@ -42,7 +42,7 @@ export function ShipyardRed({p,localView}:{p:Player;localView:ReactNode}){
    .catch(()=>{setState(undefined);setFailed(true)});
  }
  useEffect(()=>{
-  if(opened.current||!communityEnabled||!tg()?.initData)return;
+  if(opened.current||!communityEnabled||!platform().auth.signed())return;
   opened.current=true;
   load();
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -63,14 +63,14 @@ export function ShipyardRed({p,localView}:{p:Player;localView:ReactNode}){
  if(!communityEnabled)return <>{localView}</>;
  if(state?.status!=='ok'){
   const kept=p.redDiamonds??0;
-  const note=!tg()?.initData?'Рубины Верфи учитываются на сервере · откройте игру в Telegram'
+  const note=!platform().auth.signed()?'Рубины Верфи учитываются на сервере · откройте игру в Telegram'
    :state?.status==='disabled'?'Добыча рубинов Верфи переходит на сервер игры и откроется после запуска'
    :failed?'Нет связи с сервером · рубины Верфи доступны только онлайн':'Загрузка счёта Верфи…';
   return <section className="naval-panel" aria-label="Драккары старого флота"><div className="naval-card">
    <h4>Драккары · Рубины Верфи</h4>
    <p className="hint">{note}</p>
    {kept>0&&<p className="hint">{`Рубины на устройстве: ${fmt(kept)} · сохранены, не тратятся`}</p>}
-   {failed&&tg()?.initData&&<Action kind="secondary" onClick={load}>Повторить</Action>}
+   {failed&&platform().auth.signed()&&<Action kind="secondary" onClick={load}>Повторить</Action>}
   </div></section>;
  }
  const s:Ok=state,{stored,cap,ready}=gameRedReady(s,fetchedAt,now);

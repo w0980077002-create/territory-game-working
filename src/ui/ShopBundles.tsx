@@ -2,7 +2,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {community} from '../community/client';
 import {giftReward,type AdminGift} from '../saga/gift';
 import {useGame} from '../core/store';
-import {tg} from '../core/telegram';
+import {platform} from '../platform';
 import {checkoutOutcome,invoiceGate,offerSeen,type ShopFrom} from './shopMeasure';
 import {FUNDS,claimFund,fundClaims,fundClaimed,type Fund} from '../core/heroFund';
 import {rewardText} from '../saga/rewards';
@@ -57,9 +57,9 @@ export function useBundleShop(onPaid?:()=>void){
   return ()=>controller.abort();
  },[load]);
  async function buy(item:Pick<Item,'sku'|'title'|'stars'|'fund'>){
-  const app=tg();
+  const openInvoice=platform().payments.openInvoice;
   if(busy||!gate.current.enter())return;
-  if(!app?.openInvoice){gate.current.leave();setMessage('Оплата Stars доступна в приложении Telegram');return}
+  if(!openInvoice){gate.current.leave();setMessage('Оплата Stars доступна в приложении Telegram');return}
   setBusy(true);setMessage('');
   try{
    const invoice=await community<{status:string;link?:string;order?:string;reason?:string;availableAt?:string;cap?:Offer['cap']}>('assortment_invoice',{sku:item.sku},AbortSignal.timeout(8000));
@@ -67,7 +67,7 @@ export function useBundleShop(onPaid?:()=>void){
     setMessage(invoice.status==='unavailable'?'Продажи наборов скоро откроются':invoice.reason?status({sku:item.sku,stars:item.stars,available:false,reason:invoice.reason,availableAt:invoice.availableAt,cap:invoice.cap}):'Предложение недоступно');
     gate.current.leave();setBusy(false);return;
    }
-   app.openInvoice(invoice.link,result=>{
+   openInvoice(invoice.link,result=>{
     gate.current.leave();setBusy(false);
     // Telegram's callback is only the client's view; the server counts the payment from its webhook.
     checkoutOutcome(item.sku,invoice.order,result);

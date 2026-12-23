@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {useGame} from '../core/store';
 import {adReward} from '../core/adReward';
 import {rewardText} from '../saga/rewards';
-import {tg} from '../core/telegram';
+import {platform} from '../platform';
 import {isolatedProfile} from '../core/profile';
 import {adOutcomeText,adsAvailable,forgetAdsAvailability,watchRewardedAd} from '../community/ads';
 import {communityEnabled} from '../community/client';
@@ -19,7 +19,7 @@ import './adDragon.css';
  * Monetag's server-confirmed postback. Without them (ads switched off, not configured, outside Telegram) the tap opens a
  * short note that the gift is not available yet: nothing is granted and no ad is imitated. */
 type Offer='checking'|'ready'|'closed';
-const adsPossible=()=>communityEnabled&&!!tg()?.initData;
+const adsPossible=()=>communityEnabled&&platform().auth.signed();
 const clockKey='vvr-dragon-active:'+SAVE_KEY;
 export function AdDragon(){
  const [flight,setFlight]=useState(0);
