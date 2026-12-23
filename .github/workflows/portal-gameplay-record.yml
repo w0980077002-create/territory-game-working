@@ -1,0 +1,62 @@
+name: Actual gameplay recording (QA only, no deployment)
+on:
+  pull_request:
+    branches: [codex/worldwide-visibility-20261223]
+permissions:
+  contents: read
+jobs:
+  capture:
+    if: github.head_ref == 'codex/worldwide-moderation-media-20261223'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [crazygames, gamepix, playgama]
+    env:
+      VVR_PORTAL_PREVIEW: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Build isolated local SDK QA candidate
+        run: |
+          npx vite build --config vite.portal-real.config.ts
+          node scripts/qa/portal-real-audit.cjs
+      - name: Install free browser and encoder
+        run: |
+          npx playwright install --with-deps chromium
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+      - name: Record uninterrupted first combat and validate
+        run: |
+          python3 -m http.server 18796 --bind 127.0.0.1 --directory ".tmp/portal-real/$VVR_PORTAL_PREVIEW" &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18796/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/qa/portal-gameplay-record.cjs
+          cd ".tmp/gameplay-record/$VVR_PORTAL_PREVIEW"
+          start=$(node -p "require('./evidence.json').trimStartSeconds")
+          duration=$(node -p "require('./evidence.json').durationSeconds")
+          ffmpeg -hide_banner -loglevel error -y -ss "$start" -i raw.webm -t "$duration" -an -c:v libx264 -preset fast -crf 20 -pix_fmt yuv420p -r 30 -movflags +faststart "VVR-$VVR_PORTAL_PREVIEW-gameplay-QA.mp4"
+          ffprobe -v error -show_entries stream=codec_name,width,height:format=duration -of json "VVR-$VVR_PORTAL_PREVIEW-gameplay-QA.mp4" > video-info.json
+          node -e "const i=require('./video-info.json');if(i.streams[0].codec_name!=='h264'||i.streams[0].width!==720||i.streams[0].height!==1280||Number(i.format.duration)<20)process.exit(1)"
+          ffmpeg -hide_banner -loglevel error -y -i "VVR-$VVR_PORTAL_PREVIEW-gameplay-QA.mp4" -vf "fps=1/5,scale=180:320,tile=5x1" -frames:v 1 contact-sheet.jpg
+          sha256sum ./*.mp4 > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VVR-${{ matrix.target }}-GAMEPLAY-QA-DRAFT
+          path: |
+            .tmp/gameplay-record/${{ matrix.target }}/*.mp4
+            .tmp/gameplay-record/${{ matrix.target }}/*.png
+            .tmp/gameplay-record/${{ matrix.target }}/*.jpg
+            .tmp/gameplay-record/${{ matrix.target }}/*.json
+            .tmp/gameplay-record/${{ matrix.target }}/SHA256SUMS.txt
+          retention-days: 3
+          if-no-files-found: error
