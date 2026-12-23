@@ -81,12 +81,31 @@ async function layout(frame,width,height){
      await page.waitForTimeout(500);
      assert.equal(await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().running),true,'Visible GamePix iframe stopped after host click');
     }
+    // Controlled document visibility event with the actual SDK loaded. Not evidence
+    // of physical-phone backgrounding; provider events are covered separately.
+    const visibility=async hidden=>frame.evaluate(hidden=>{
+     if(hidden){Object.defineProperty(document,'hidden',{configurable:true,value:true});Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});}
+     else{delete document.hidden;delete document.visibilityState;}
+     document.dispatchEvent(new Event('visibilitychange'));
+    },hidden);
+    await visibility(true);
+    await frame.waitForFunction(()=>{const s=window.__VVR_PORTAL_TEST__();return s.paused&&!s.running&&!s.error},{},{timeout:10000});
+    if(target==='crazygames')assert.equal(await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().events.at(-1)),'gameplayStop');
+    const beforeHidden=await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().kills);
+    await page.waitForTimeout(400);
+    assert.equal(await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().kills),beforeHidden,'Background visibility advanced combat');
+    await visibility(false);
+    await frame.waitForFunction(()=>{const s=window.__VVR_PORTAL_TEST__();return !s.paused&&s.running&&!s.error},{},{timeout:10000});
+    if(target==='crazygames')assert.equal(await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().events.at(-1)),'gameplayStart');
+    console.log(target,'controlled document visibility pause/resume with real SDK PASS');
     for(const [width,height] of [[1024,768],[390,844],[640,480]]){
      await page.locator('iframe').evaluate((el,{width,height})=>{el.style.width=width+'px';el.style.height=height+'px'},{width,height});
      await layout(frame,width,height);
      assert.ok(await frame.evaluate(kills=>window.__VVR_PORTAL_TEST__().kills>=kills,kills),'Resize reset progress');
     }
     if(await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().running))await frame.locator('button.central').click();
+    await visibility(true);await visibility(false);
+    assert.equal(await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().running),false,'Visibility restored a manually paused game');
     await frame.locator('button.side-menu').click();
     const menu=frame.locator('[data-panel="menu"]');await menu.waitFor();
     assert.equal(await menu.locator('.menu-heroes').count(),0);

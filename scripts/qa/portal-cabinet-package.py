@@ -29,6 +29,7 @@ assert not (root/"tonconnect-manifest.json").exists()
 assert not (root/"tonconnect-icon.png").exists()
 assert "telegram.org/js/telegram-web-app.js" not in html
 if target=="gamepix":
+    assert 'user-scalable=no' in html, "GamePix viewport requirement"
     assert "lifecycle:'manual'" in (root/"vvr-gamepix-config.js").read_text()
 if target=="playgama":
     assert (root/"playgama-bridge-config.json").is_file()

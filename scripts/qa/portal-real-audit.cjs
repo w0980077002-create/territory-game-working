@@ -11,7 +11,7 @@ assert.ok(!html.includes('src="'+urls[target]+'"'),'SDK must load asynchronously
 assert.ok(html.indexOf('id="vvr-portal-loading"')<html.indexOf('vvr-sdk-bootstrap.js'));
 assert.ok(html.includes('id="root" inert aria-busy="true"'));
 assert.ok(fs.existsSync(path.join(dir,'vvr-portal-loading.css')));
-if(target==='gamepix')assert.ok(html.indexOf('vvr-gamepix-config.js')<html.indexOf('vvr-sdk-bootstrap.js'));
+if(target==='gamepix'){assert.ok(html.indexOf('vvr-gamepix-config.js')<html.indexOf('vvr-sdk-bootstrap.js'));assert.ok(html.includes('user-scalable=no'));}
 if(target==='playgama')assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir,'playgama-bridge-config.json'),'utf8')),{});
 const boot=fs.readFileSync(path.join(dir,'vvr-sdk-bootstrap.js'),'utf8');
 assert.ok(boot.includes('SDK TEST ONLY: not a submission or production build'));
