@@ -1,3 +1,4 @@
+import {frameStep} from '../game/frameLoop';
 import {consumablesRequest,signedArena} from '../arena/client';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import type {Player} from '../core/types';
@@ -84,7 +85,8 @@ function ArenaLive({you,opponent,log,beltLeft,outcome,look}:{you:SceneFighter;op
   let raf=0,last=performance.now(),t=0;
   const wings=sceneImage('ui-wings');
   const frame=(now:number)=>{
-   const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;
+   raf=requestAnimationFrame(frame);
+   const dt=frameStep((now-last)/1000);last=now;t+=dt;
    const el=canvas.current!,w=320,h=150,ratio=Math.min(2,window.devicePixelRatio||1);
    if(el.width!==w*ratio){el.width=w*ratio;el.height=h*ratio}
    c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,w,h);
@@ -105,7 +107,6 @@ function ArenaLive({you,opponent,log,beltLeft,outcome,look}:{you:SceneFighter;op
    for(const f of floats.current){f.t+=dt;const k=f.t/1.1;c.save();c.globalAlpha=Math.max(0,1-k);c.font=`900 ${f.size}px system-ui`;c.textAlign='center';
     c.lineWidth=4;c.strokeStyle='#1a120c';c.fillStyle=f.color;const fy=f.y*h-k*28;c.strokeText(f.text,f.x*w,fy);c.fillText(f.text,f.x*w,fy);c.restore()}
    floats.current=floats.current.filter(f=>f.t<1.1);
-   raf=requestAnimationFrame(frame);
   };
   raf=requestAnimationFrame(frame);
   return ()=>cancelAnimationFrame(raf);
