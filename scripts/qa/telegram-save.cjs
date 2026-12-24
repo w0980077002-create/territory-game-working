@@ -263,6 +263,13 @@ async function transferBetweenDevices(browser){
    await saveDialog.getByRole('button', { name: 'Отмена', exact: true }).tap();
    await preview.waitFor({ state: 'hidden' });
   };
+  // Two different copies: the game asks first. «Later» leaves both untouched and the manual way open.
+  const decideLater = async () => {
+   const question = page.getByRole('dialog', { name: 'Какой прогресс продолжить?', exact: true });
+   await question.waitFor();
+   await question.getByRole('button', { name: 'Решить позже', exact: true }).tap();
+   await question.waitFor({ state: 'detached' });
+  };
   const read = key => page.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
   const open = mini => page.goto(base + (mini ? '?miniapp=1' : ''));
   const waitForCloud = () => page.waitForFunction(() => window.mockCloud?.reads > 0);
@@ -312,6 +319,7 @@ async function transferBetweenDevices(browser){
   await putCloud(other);
   await open(true);
   await waitForCloud();
+  await decideLater();
   assert.equal((await read(telegramKey)).gold, local.gold, 'a newer cloud copy cannot replace local progress');
   await tap('Меню');
   await tap('Сохранение и восстановление');
@@ -325,6 +333,7 @@ async function transferBetweenDevices(browser){
 
   await open(true);
   await waitForCloud();
+  await decideLater();
   await tap('Меню');
   await tap('Сохранение и восстановление');
   await openSavePreview('Открыть копию из Telegram');
