@@ -1,13 +1,22 @@
 // No actual itch.io submission. Separate loopback origins simulate an embedded web guest.
 // All internet requests are aborted before transmission; no real player data.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const http=require('node:http');
 const base='http://127.0.0.1:18802/',origin=new URL(base).origin,host='http://127.0.0.1:18803';
+// Serve the enclosing document from a real loopback address, not a route-fulfilled
+// synthetic document (Chromium's Local Network Access checks reject that iframe).
+const hostHtml='<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><style>body{margin:0}iframe{width:100vw;height:100vh;border:0;display:block}</style><iframe sandbox="allow-scripts allow-same-origin" src="'+base+'?hero=malicious-fixture"></iframe>';
+const hostServer=http.createServer((req,res)=>{
+ if(req.method!=='GET'||req.url!=='/preview'){res.writeHead(404);res.end();return}
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(hostHtml);
+});
+function listenHost(){return new Promise((resolve,reject)=>{hostServer.once('error',reject);hostServer.listen(18803,'127.0.0.1',resolve)})}
 async function scenario(browser,width,height,locale){
  const context=await browser.newContext({viewport:{width,height},locale,isMobile:width<500,hasTouch:width<500});
  const external=[],errors=[],failed=[],consoleErrors=[],requestFailures=[];
  await context.route('**/*',route=>{
   const u=new URL(route.request().url());
-  if(u.origin===host&&u.pathname==='/preview')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><style>body{margin:0}iframe{width:100vw;height:100vh;border:0;display:block}</style><iframe sandbox="allow-scripts allow-same-origin" src="'+base+'?hero=malicious-fixture"></iframe>'});
+  if(u.origin===host&&u.pathname==='/preview')return route.continue();
   if(u.origin===origin)return route.continue();
   if(u.protocol==='data:'||u.protocol==='blob:')return route.continue();
   external.push(u.origin);return route.abort();
@@ -58,11 +67,11 @@ async function scenario(browser,width,height,locale){
   assert.ok(await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().kills)>=before);
   assert.equal(await frame.evaluate(()=>localStorage.getItem('lootborn-codex-v1')),'unmodified-fixture');
   assert.equal(await frame.evaluate(()=>localStorage.getItem('lootborn-codex-v1:telegram:42')),'unmodified-account-fixture');
-  assert.deepEqual(external,[]);assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
+  assert.deepEqual(external,[]);assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);assert.deepEqual(requestFailures,[]);
   console.log('Local itch guest: first battle, manual pause, reload, isolated save, no external requests PASS',width,height,locale);
  }finally{await context.close()}
 }
-(async()=>{const browser=await chromium.launch({args:['--no-sandbox']});try{
+(async()=>{await listenHost();let browser;try{browser=await chromium.launch({args:['--no-sandbox']});
  await scenario(browser,390,844,'en-US');
  await scenario(browser,800,450,'ru-RU');
-}finally{await browser.close()}})().catch(err=>{console.error(err);process.exitCode=1});
+}finally{await browser?.close();await new Promise(resolve=>hostServer.close(resolve))}})().catch(err=>{console.error(err);process.exitCode=1});
