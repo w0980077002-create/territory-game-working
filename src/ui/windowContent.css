@@ -238,3 +238,17 @@
 .mine-collection{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
 .saga-modal .mine-collection .action{width:auto;min-height:44px;margin:0}
 .saga-modal .row>.mine-collection{grid-column:2/-1}
+
+/* Two copies of progress side by side: the same rows on the same lines, one button each. */
+.save-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-block: 8px; }
+.save-copy { display: flex; flex-direction: column; min-width: 0; padding: 10px; border: 1px solid #627e7a88; border-radius: 8px; background: #111c21; }
+.save-copy[data-ahead] { border-color: #e4c187; box-shadow: 0 0 0 1px #e4c187; }
+.saga-modal[data-panel="save-choice"] .save-copy h3 { display: flex; align-items: flex-end; margin: 0; height: 2.4em; font-size: 15px; line-height: 1.2; }
+.save-copy em { font-size: 12px; line-height: 16px; height: 16px; white-space: nowrap; font-style: normal; color: #ffd98a; }
+.save-copy dl { margin: 6px 0; font-size: 13px; }
+.save-copy dl div { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 6px; padding: 3px 0; border-bottom: 1px solid #ffffff14; }
+.save-copy dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.save-copy p { margin: 4px 0; font-size: 12px; }
+.saga-modal .save-copy .action { min-height: 48px; margin: auto 0 0; padding: 5px; font-size: 14px; }
+.saga-modal[data-panel="save-choice"] :is(.panel-content > p) { margin-block: 0 6px; }
+@media (max-height: 640px) { .saga-modal[data-panel="save-choice"] .modal-body { padding-block: 6px; } .save-copy { padding: 6px 8px; } .save-copy dl div { padding: 1px 0; } }

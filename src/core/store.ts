@@ -15,6 +15,7 @@ import {slots,slotNames,rarityNames} from '../data/catalog';
 import {itemPower,stats,odinCallMaxLevel,stageLabel} from './formulas';
 import {platform} from '../platform';
 const haptic=(success?:boolean)=>platform().lifecycle.haptic(success);
+import {cloudDigest} from './cloudDigest';
 import {lootStorageNotice,observeLootSave} from './lootStorage';
 import {SAVE_KEY,telegramProfile,carnivalNow,mailAcceptanceProfile} from './profile';
 import {acceptedMailCarnival} from '../qa/mailAcceptance';
@@ -631,7 +632,16 @@ export function acknowledgeCloud(raw:string){
  try{localStorage.setItem(cloudReceiptKey,raw)}catch{ /* Existing cloud copy stays protected. */ }
 }
 
-export async function backupCloud(){
+/** Telegram often closes the game before it confirms an upload. The last few are remembered by length and digest,
+ * so an own finished upload is not mistaken for the progress of another device. */
+const uploadsKey=SAVE_KEY+':cloud-uploads';
+const uploadMark=(raw:string)=>raw.length+':'+cloudDigest(raw);
+function ownUploads():string[]{try{const list=JSON.parse(localStorage.getItem(uploadsKey)??'[]');return Array.isArray(list)?list:[]}catch{return []}}
+function rememberUpload(raw:string){try{localStorage.setItem(uploadsKey,JSON.stringify([...ownUploads().filter(mark=>mark!==uploadMark(raw)),uploadMark(raw)].slice(-6)))}catch{ /* Then the copy is offered for a choice instead. */ }}
+export function isOwnCloud(raw:string){return isKnownCloud(raw)||ownUploads().includes(uploadMark(raw))}
+
+/** Resolves with the Telegram copy when another device wrote it; such a copy is never overwritten from here. */
+export async function backupCloud():Promise<string|undefined>{
  if(!telegramProfile||checkingCloud||!realmSessionWritable()||useGame.getState().recoveryRequired)return;
  checkingCloud=true;
  try{
@@ -641,12 +651,13 @@ export async function backupCloud(){
   if(latest.status==='unavailable'||useGame.getState().recoveryRequired)return;
   const raw=localStorage.getItem(SAVE_KEY);
   if(!raw||!parseSave(raw,true))return;
-  if(latest.status==='found'&&latest.raw!==raw&&!isKnownCloud(latest.raw))return;
+  if(latest.status==='found'&&latest.raw!==raw&&!isOwnCloud(latest.raw))return latest.raw;
   if(latest.status==='found'&&latest.raw===raw){acknowledgeCloud(raw);return}
   const confirmed=()=>{
    acknowledgeCloud(raw);
    if(cloudWarned){cloudWarned=false;useGame.getState().notice('Копия Telegram снова обновлена')}
   };
+  rememberUpload(raw);
   await new Promise<void>(resolve=>void platform().storage.save(raw,(ok,reason)=>{
    if(ok)confirmed();
    else if(reason!=='superseded'&&!cloudWarned){cloudWarned=true;useGame.getState().notice(reason==='too-large'?'Копия Telegram не обновлена: сохранение слишком большое · прогресс сохранён на устройстве, прежняя копия цела':'Копия Telegram не обновлена · прогресс сохранён на устройстве, прежняя копия цела · повторим автоматически')}
