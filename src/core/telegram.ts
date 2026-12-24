@@ -1,4 +1,6 @@
 import {portalPreviewTarget} from '../platform/portalPreviewTarget';
+import {cloudDigest} from './cloudDigest';
+export {cloudDigest};
 interface TG {onEvent?:(event:'activated',handler:()=>void)=>void;offEvent?:(event:'activated',handler:()=>void)=>void;ready:()=>void;expand:()=>void;openLink?:(url:string)=>void;openInvoice?:(url:string,callback?:(status:string)=>void)=>void;isVersionAtLeast?:(v:string)=>boolean;disableVerticalSwipes?:()=>void;enableClosingConfirmation?:()=>void;initData?:string;openTelegramLink?:(url:string)=>void;requestWriteAccess?:(callback?:(granted:boolean)=>void)=>void;shareToStory?:(mediaUrl:string,params:{text:string;widget_link?:{url:string;name:string}})=>void;CloudStorage?:{getItem:(k:string,cb:(err:unknown,v?:string)=>void)=>void;getItems?:(keys:string[],cb:(err:unknown,v?:Record<string,string>)=>void)=>void;setItem:(k:string,v:string,cb?:(err:unknown,stored?:boolean)=>void)=>void};HapticFeedback?:{impactOccurred:(s:string)=>void;selectionChanged:()=>void;notificationOccurred:(s:string)=>void}}
 declare global {interface Window {Telegram?:{WebApp?:TG}}}
 export const tg=()=>typeof window==='undefined'||portalPreviewTarget?undefined:window.Telegram?.WebApp;
@@ -37,8 +39,6 @@ let cloudWriteExpired=false;
 export const CLOUD_WRITE_TIMEOUT_MS=8000;
 /** After this extra wait a write Telegram never answered is abandoned, so backups resume without a restart. */
 export const CLOUD_ABANDON_MS=60_000;
-/** FNV-1a over the stored text: a bank mixed with chunks of an abandoned upload is refused, not restored. */
-export function cloudDigest(text:string){let h=0x811c9dc5;for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,'0')}
 /** `superseded`: a newer save replaced this queued one before it started, which is not a failure. */
 export type CloudFailure='too-large'|'failed'|'superseded';
 type CloudDone=(ok:boolean,reason?:CloudFailure)=>void;

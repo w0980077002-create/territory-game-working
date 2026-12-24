@@ -23,7 +23,7 @@ import {AutobattleDialog} from './AutobattleDialog';
 import {InventoryGrid} from './InventoryGrid';
 import {ItemDetails,EffectComparison,SharpenedComparison,UpgradePlan,BuildGuide,HuntGoals,StatDelta,QuickSwap} from './GearDetails';
 import {useEffect,useRef,useState} from 'react';
-import {useGame,compareItem,bestUpgrade,bestUpgrades,refill,backupCloud,acknowledgeCloud,finishInitialCloudRead,restoreInitialCloudProfile,isKnownCloud,parseSave,SAVE_KEY,hornPurchase,isolatedProfile,unreadableSave,requiresSalvageConfirmation,salvageRestriction,salvageYield,campaignBossReward,guaranteedBossTrophy} from '../core/store';
+import {useGame,compareItem,bestUpgrade,bestUpgrades,refill,backupCloud,acknowledgeCloud,finishInitialCloudRead,restoreInitialCloudProfile,isOwnCloud,parseSave,SAVE_KEY,hornPurchase,isolatedProfile,unreadableSave,requiresSalvageConfirmation,salvageRestriction,salvageYield,campaignBossReward,guaranteedBossTrophy} from '../core/store';
 import {SHIP_RULES,starterShipyard,previewShips,shipCollection,shipRate,shipCapacity} from '../core/shipyard';
 import {TreasureShop} from './TreasureShop';
 import {HarborScene} from './HarborScene';
@@ -42,6 +42,8 @@ import {canClaimHonor,honorRank} from '../saga/honor';
 import './windowContent.css';
 import {stats,xpNeeded,stageLabel} from '../core/formulas';
 import {glacierUpgradeCost} from '../core/progression';
+import {offerSaveChoice} from '../core/saveChoice';
+import {SaveChoice} from './SaveChoice';
 import {setupTelegram,readCloud,telegramFirstName} from '../core/telegram';
 import {observeTelegramViewport} from '../core/telegramViewport';
 import {LEGACY_SAVE_KEY,telegramProfile,carnivalNow,mailAcceptanceProfile} from '../core/profile';
@@ -192,7 +194,7 @@ export default function App(){
     const remote=parseSave(result.raw,true);
     if(current!==null||useGame.getState().recoveryRequired){
      if(remote&&current===result.raw)acknowledgeCloud(result.raw);
-     else if(remote&&!useGame.getState().recoveryRequired&&!isKnownCloud(result.raw))useGame.getState().notice('Копия Telegram отличается · откройте её в разделе «Сохранение и восстановление»');
+     else if(remote&&!useGame.getState().recoveryRequired&&!isOwnCloud(result.raw)&&!offerSaveChoice(result.raw))useGame.getState().notice('Копия Telegram отличается · откройте её в разделе «Сохранение и восстановление»');
      return;
     }
     if(!remote){
@@ -212,7 +214,7 @@ export default function App(){
   const backup = async () => {
    if(!active||!cloudReady||backupRunning)return;
    backupRunning=true;
-   try { await backupCloud(); } finally { backupRunning=false; }
+   try { const other=await backupCloud();if(other&&active&&!document.hidden)offerSaveChoice(other); } finally { backupRunning=false; }
   };
   const maintain = () => {
    idleId=undefined;
@@ -378,6 +380,7 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
  if(panel==='honor')return <HonorPanel p={p} onClose={()=>g.open(null)}/>;
  if(panel==='mail')return <MailPanel p={p}/>;
  if(panel==='save-tools')return <SaveTools/>;
+ if(panel==='save-choice')return <SaveChoice/>;
  return <DialogShell panel={panel} scrollMemory={scrollMemory} onBack={gearBack??(panel==='workshops'?()=>g.open('forge'):returnToHarbor?()=>{setRealmFromHarbor(false);g.open('port')}:(panel==='carnival'||panel==='season')?()=>g.open('events'):sourceBack?()=>g.open(sourceBack):returnToQuest?()=>{setQuestDestination(null);g.open('quests')}:panel==='lair'?()=>g.open('adventure'):panel==='hero-path'?()=>g.open('quests'):backTarget(panel)?goBack:undefined)} backLabel={gearBack?'← Назад':panel==='workshops'?'В кузницу':returnToHarbor?'‹ В гавань':(panel==='carnival'||panel==='season')?'К событиям':sourceBack?'Назад':returnToQuest?'К заданию':panel==='lair'?'К приключениям':panel==='hero-path'?'К заданиям':backTarget(panel)?'‹ Назад':undefined} title={slot?slotNames[slot]:titles[panel]??(panel.startsWith('source:')?sourceTitle(panel.split(':')[1]):panel)} rarity={item?.rarity} footer={panel==='menu'||panel==='arena'?null:<footer className={`modal-footer ${panel==='item'&&item?'item-footer':''}`}>{panel==='item'&&item&&<ItemDecisions key={item.id} item={item} p={p} isTrophy={isTrophy} onRewardResolved={finish}/>}<div className="footer-wallet"><span><Icon name="coins"/>{fmt(p.gold)}</span><span><Icon name="gem"/>{fmt(p.gems)}</span><button onClick={()=>g.open(null)}><Icon name="axes"/>К бою</button></div></footer>}><ForgeEcho/>
  {panel==='controls'&&<><p>Нажмите топоры для запуска путешествия. По умолчанию герой сам идёт после победы и ждёт топоры после смерти. Скорость, навыки и условия остановки настраиваются через кнопку автобоя. Меню временно ставит активный бой на паузу.</p><Action onClick={()=>{battle?.toggle();g.open(null)}}>{g.battle.running?'Остановить':'Продолжить'} бой</Action><Action onClick={()=>g.configure({auto:!g.auto})}>Auto навыков: {g.auto?'ВКЛ':'ВЫКЛ'}</Action><Action onClick={()=>g.configure({speed:g.speed===1?2:1})}>Скорость: x{g.speed}</Action><Action onClick={()=>g.open('autobattle')}>Настройки автобоя</Action>{skillData.map((skill,i)=><Action key={skill.name} disabled={!g.battle.running||g.battle.cooldowns[i]>0} onClick={()=>battle?.skill(i)}>{skill.name} {g.battle.cooldowns[i]>0?Math.ceil(g.battle.cooldowns[i])+' сек':''}</Action>)}</>}
  {panel==='equipment'&&<><HeroPortrait p={p} compact/>{(()=>{const plan=bestUpgrades(p);return plan.length?<><Action onClick={()=>g.equipBest()}>Надеть лучшее · {plan.length} {plan.length===1?'вещь':plan.length<5?'вещи':'вещей'}</Action><p className="hint">Берёт из рюкзака самые сильные вещи. Старые возвращаются в рюкзак; именные трофеи не заменяются.</p></>:<p className="hint">Сила героя {fmt(s.cp)} · в рюкзаке нет вещей сильнее надетых.</p>})()}<div className="equipment-ledger">{slots.map(slot=>{const worn=p.equipment[slot],better=bestUpgrade(p,slot);return <Row key={slot} icon={gearIcon(slot,worn)} title={slotNames[slot]} detail={worn?`${rarityNames[worn.rarity]} · ур.${worn.level} · +${worn.upgrade}${better?` · ↑ в рюкзаке +${better.gain} силы`:''}`:better?`Не надето · ↑ в рюкзаке +${better.gain} силы`:'Не надето'}><Action kind={better?'':'secondary'} onClick={()=>g.open(slot==='wings'&&!p.equipment.wings&&!better?'wings':`gear:${slot}`)}>{better?'Заменить':'Открыть'}</Action></Row>})}</div></>}

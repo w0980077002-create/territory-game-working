@@ -28,6 +28,15 @@ export function cleanErrorMessage(message:string){
  return message.replace(/https?:\/\/\S+/g,'<url>').replace(/[\w.+-]+@[\w.-]+/g,'<email>').replace(/\d{4,}/g,'#').replace(/\s+/g,' ').trim().slice(0,120);
 }
 
+/** Where it broke: script name and position of the two top frames, nothing else from the stack. Positions are split
+ * into groups of three because longer numbers are masked on the way to the database. */
+export function errorPlace(error:unknown){
+ const stack=typeof (error as {stack?:unknown}|undefined)?.stack==='string'?(error as {stack:string}).stack:'';
+ const places=[...stack.matchAll(/([\w.-]+\.[jt]sx?)(?:\?[^\s:)]*)?:(\d+):(\d+)/g)].slice(0,2)
+  .map(([,file,line,column])=>file.slice(0,24)+':'+[line,column].map(n=>n.replace(/\B(?=(\d{3})+$)/g,'.')).join(':'));
+ return places.length?places.join(' < ')+' ':'';
+}
+
 export function createAnalytics(send:(events:object[],closing:boolean)=>Promise<unknown>,now=()=>Date.now(),store?:AnalyticsStore,
  options:{summarizeBattles?:boolean}={}){
  const session=crypto.randomUUID();
@@ -133,10 +142,10 @@ export function startAnalytics(startParam?:string|null){
    void sender.flush(true);
   }else visibleSince=performance.now();
  });
- window.addEventListener('error',event=>track('error',{code:event.error?.name??'error',message:String(event.message??'')}));
+ window.addEventListener('error',event=>track('error',{code:event.error?.name??'error',message:errorPlace(event.error)+String(event.message??'')}));
  window.addEventListener('unhandledrejection',event=>{
   const reason=event.reason as {name?:string;message?:string}|undefined;
-  track('error',{code:'rejection_'+(reason?.name??'unknown'),message:String(reason?.message??'')});
+  track('error',{code:'rejection_'+(reason?.name??'unknown'),message:errorPlace(reason)+String(reason?.message??'')});
  });
  setInterval(()=>void sender.flush(),ANALYTICS_FLUSH_MS);
  setTimeout(()=>void sender.flush(),3000);

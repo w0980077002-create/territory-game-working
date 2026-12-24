@@ -1,0 +1,47 @@
+/* CrazyGames candidate only. Original portrait art, game controls, slots and code remain unchanged. */
+/* Logical coordinates are measured before .game's uniform transform. */
+.game :is(.hud .avatar>span,.hud .power-face,.hud .currency b,.hud .name,.hud .name span,.stage h1,.stage h1 strong,.side>span:last-child,.hud-mail>span,.battle-status,.battle-status small,.hp-track>b,.level-diamond,.gear-face>span,.gear-face>span>b,.gear-face>span>i,.mission b,.mission span,.mission small,.quick-speed,.bottom>button>span,.horn-counter,.horn-counter small,.potion-cost,.orb>span,.battle-cry>b,.treasure-chest-timer) {
+ font-size:max(24px,calc(11px / var(--game-scale)))!important;
+}
+.game :is(.side>span:last-child,.gear-face>span,.mission b,.mission span,.battle-status) { white-space:normal;overflow-wrap:anywhere; }
+.game .gear-face>span { line-height:1.06; }
+.game .stage h1 strong {font-size:max(31px,calc(11px / var(--game-scale)))!important}
+.game .modal-shade .modal {max-height:calc(100% - 24px)}
+/* Saga panels are rendered in a portal outside the scaled game. */
+.saga-modal :is(p,small,button,label,select,input,textarea,li) {min-width:0;}
+.saga-modal :is(small,.hint) {font-size:max(11px,1em)!important;}
+@media(min-aspect-ratio: 4/3){
+ .viewport .game {
+  width:1728px!important;height:960px!important;
+  background:linear-gradient(90deg,#263b4d 0 50%,#271c13 50%,#110e0a 100%);
+ }
+ .game .battle-canvas {width:864px;height:940px}
+ .game .hud {left:0;right:auto;width:864px}
+ .game .side-right {left:738px!important;right:auto!important}
+ .game .side-menu {position:absolute!important;left:738px!important;right:auto!important;top:205px!important;bottom:auto!important;z-index:6}
+ .game .hud-mail {right:calc(960px - var(--hud-mail-size) / 2)!important}
+ .game .treasure-chest {right:864px!important}
+ .game .stage {left:235px}
+ .game :is(.encounter-ribbon,.trophy-ribbon,.defeat-ribbon,.world-card,.counter-cue){right:1014px}
+ .game .battle-row,.game .battle-row.first-start-row {left:880px;right:16px;top:18px;width:auto;min-height:120px;justify-content:center}
+ .game .battle-row .battle-status {font-size:max(26px,calc(11px / var(--game-scale)))!important; width:auto;max-width:700px;min-height:72px}
+ .game .battle-row.first-start-row .battle-status.first-start {width:640px;flex:0 1 640px;height:118px}
+ .game .combat-controls {left:864px;right:0;top:164px; height:95px}
+ .game .equipment {left:880px;right:16px;top:286px;height:300px;display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(3,94px);gap:9px}
+ .game .equipment .gear {position:relative!important;inset:auto!important;width:auto!important;height:auto!important;grid-column:auto!important;grid-row:auto!important;min-width:0;min-height:0;padding:0}
+ .game .equipment .gear-wings {grid-column:span 2!important}
+ .game .equipment .gear-face {width:100%;height:100%;min-width:0}
+ .game .equipment .gear .icon,.game .equipment .gear .illustrated {width:88%;height:calc(100% - 26px);margin:0 0 24px;padding:0;transform:none;object-fit:contain}
+ .game .equipment .gear-face>span {bottom:1px;max-width:100%;font-size:max(24px,calc(11px / var(--game-scale)))!important;white-space:normal;line-height:1.03;padding:0 2px}
+ .game .quick-controls {left:880px;right:16px;top:613px;height:85px}
+ .game .quick-controls .mission {width:410px;height:85px}
+ .game .mission b,.game .mission span{font-size:max(24px,calc(11px / var(--game-scale)))!important;line-height:1.04}
+ .game .bottom {left:864px;right:0;top:802px;height:158px}
+ .game .bottom>button {top:0}
+ .game .bottom>.central {top:-80px}
+ .game .horn-counter {left:1206px;top:876px}
+ .game .modal-shade {padding:25px;align-items:center}
+ .game .modal-shade .modal {max-width:1320px;max-height:900px}
+ .game .toast {left:140px;right:1014px;max-height:none}
+ .game .storage-error {left:140px;right:1014px}
+}

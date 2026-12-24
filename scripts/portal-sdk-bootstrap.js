@@ -7,7 +7,7 @@
  const root=document.getElementById('root');
  const overlay=document.getElementById('vvr-portal-loading'),message=document.getElementById('vvr-portal-loading-message');
  const status={target,initialized:false,events:[],error:null};
- let moduleDeadline,finished=false,language=navigator.language;
+ let moduleDeadline,finished=false,language=target==='crazygames'?'en':navigator.language;
  function display(phase){
   const ru=/^ru(?:[-_]|$)/i.test(language||'');
   const labels=ru?{sdk:'Подключение игровых сервисов…',game:'Загрузка игры…',failed:finished?'Игра остановлена для защиты прогресса. Последние изменения могли не сохраниться.':'Не удалось запустить игру. Попробуйте обновить страницу.'}:{sdk:'Loading game services…',game:'Loading game…',failed:finished?'Game stopped to protect progress. Recent changes may not be saved.':'Unable to start the game. Try reloading the page.'};
@@ -57,7 +57,11 @@
    if(!sdk)throw Error('CrazyGames v3 CDN unavailable');
    await timeout(sdk.init());
    if(mode==='cabinet'?sdk.environment!=='crazygames':sdk.environment!=='local'&&sdk.environment!=='crazygames')throw Error('CrazyGames SDK environment is '+sdk.environment);
-   status.events.push('init');status.language=navigator.language;sdk.game.loadingStart();status.events.push('loadingStart');
+   status.events.push('init');
+   // v3 exposes locale in systemInfo. Do not infer it from the browser for this portal.
+   let locale;try{locale=sdk.user?.systemInfo?.locale}catch{/* unavailable in local / restricted hosts */}
+   status.language=typeof locale==='string'&&/^ru(?:[-_]|$)/i.test(locale.trim())?'ru':'en';
+   sdk.game.loadingStart();status.events.push('loadingStart');
   }else if(target==='gamepix'){
    const sdk=window.GamePix;
    if(!sdk?.lifecycle||!sdk?.events)throw Error('GamePix v3 CDN unavailable');
