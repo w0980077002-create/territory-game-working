@@ -19,8 +19,7 @@ export type PlatformSignals={
  */
 export function detectPlatform(signals:PlatformSignals):PlatformId{
  // itch.io reuses the existing web guest adapter and its dedicated compile-time save namespace.
- if(signals.portalPreview==='itchio')return 'web';
- if(isPortalPreviewTarget(signals.portalPreview))return signals.portalPreview;
+ if(isPortalPreviewTarget(signals.portalPreview))return signals.portalPreview==='itchio'?'web':signals.portalPreview;
  if(signals.telegramInitData)return 'telegram';
  if(signals.nativePlatform==='android'||signals.nativePlatform==='ios')return signals.nativePlatform;
  if(signals.buildTarget==='playgama')return 'playgama';
