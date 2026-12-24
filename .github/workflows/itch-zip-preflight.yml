@@ -1,0 +1,17 @@
+name: itch.io ZIP preflight (structural only)
+on:
+  pull_request:
+    paths:
+      - 'scripts/qa/itch_zip_preflight.py'
+      - 'scripts/qa/test_itch_zip_preflight.py'
+      - '.github/workflows/itch-zip-preflight.yml'
+permissions:
+  contents: read
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Offline fixture tests
+        run: python3 -m unittest discover -s scripts/qa -p test_itch_zip_preflight.py -v

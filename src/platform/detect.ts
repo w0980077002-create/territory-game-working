@@ -18,7 +18,8 @@ export type PlatformSignals={
  * Then a native store shell, then a storefront build target, else the plain website.
  */
 export function detectPlatform(signals:PlatformSignals):PlatformId{
- if(isPortalPreviewTarget(signals.portalPreview))return signals.portalPreview;
+ // itch.io reuses the existing web guest adapter and its dedicated compile-time save namespace.
+ if(isPortalPreviewTarget(signals.portalPreview))return signals.portalPreview==='itchio'?'web':signals.portalPreview;
  if(signals.telegramInitData)return 'telegram';
  if(signals.nativePlatform==='android'||signals.nativePlatform==='ios')return signals.nativePlatform;
  if(signals.buildTarget==='playgama')return 'playgama';

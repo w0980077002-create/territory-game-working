@@ -14,3 +14,9 @@ test('only explicit test build overrides Telegram and native shell',()=>{
  assert.equal(detectPlatform({buildTarget:'gamepix'}),'web');
  assert.equal(detectPlatform({buildTarget:'playgama',telegramInitData:'fixture'}),'telegram');
 });
+
+ test('itch.io QA uses the existing local web guest even with injected native/Telegram signals',()=>{
+ assert.ok(isPortalPreviewTarget('itchio'));
+ assert.equal(detectPlatform({portalPreview:'itchio',telegramInitData:'fixture',nativePlatform:'android'}),'web');
+ assert.equal(PLATFORM_PLAN.web.auth.live,null);assert.deepEqual(PLATFORM_PLAN.web.payments.live,[]);assert.equal(PLATFORM_PLAN.web.ads.live,null);
+ });

@@ -3,7 +3,7 @@ import {defineConfig,mergeConfig} from 'vite';
 import standard from './vite.config';
 import {isPortalPreviewTarget} from './src/platform/portalPreviewTarget';
 const target=process.env.VVR_PORTAL_PREVIEW;
-if(!isPortalPreviewTarget(target))throw Error('Set VVR_PORTAL_PREVIEW to crazygames, gamepix or playgama');
+if(!isPortalPreviewTarget(target)||target==='itchio')throw Error('Set VVR_PORTAL_PREVIEW to crazygames, gamepix or playgama');
 const policy="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'";
 export default mergeConfig(standard,defineConfig({
  // No production VITE_* API keys or URLs are embedded in this preview.
