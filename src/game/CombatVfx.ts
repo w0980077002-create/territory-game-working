@@ -47,7 +47,7 @@ export class CombatVfx {
  step(dt:number){for(const f of this.list)f.t+=dt;this.list=this.list.filter(f=>f.t<f.life)}
  draw(c:CanvasRenderingContext2D,quality:number,reduced:boolean){
   for(const f of this.list){
-   const k=f.t/f.life,fade=1-k;
+   const k=Math.max(0,Math.min(1,f.t/f.life)),fade=1-k;
    c.save();
    switch(f.kind){
     case 'slash':{

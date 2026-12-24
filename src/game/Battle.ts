@@ -1,4 +1,5 @@
 import {healingPotion} from '../arena/potion';
+import {frameStep,reportBrokenFrame} from './frameLoop';
 import {campaignProof,waveProof} from './campaignProof';
 import {isPaidLairAttempt,lairRules,lairReviveCost} from '../saga/lair';
 import {soloVictory} from '../saga/soloEconomy';
@@ -763,9 +764,22 @@ export class Battle implements TeamHost {
  if(!dark){this.director.front(c);paintBiomeFront(c,this.plan.region,this.clock,this.journey.cameraX,this.quality,this.reducedMotion());}if(!dark)this.brain.drawEmotes(c,who=>who==='goose'?(showMain?{x:gooseX+gp.dx+60,y:this.journey.goose.worldY+gp.dy-132}:null):who==='dog'?(showGuard?{x:dogX+(gates?0:dp.dx)+64,y:this.journey.dog.worldY+dp.dy-128}:null):{x:this.heroX+70,y:560});
 
  c.fillStyle='#fff';if(!dark&&this.plan.region.look.particles==='snow')for(let i=0;i<Math.round(32*this.quality);i++){const x=((i*137+this.clock*(8+i%4)-this.journey.cameraX*(.12+(i%3)*.08))%864+864)%864,y=(i*97+this.clock*(16+i%7))%900;c.globalAlpha=.2+(i%3)*.13;c.beginPath();c.arc(x,y,1.3+i%3,0,Math.PI*2);c.fill()}c.globalAlpha=1}
+ /** One broken frame must never end the loop: the next frame is booked before anything can throw. */
  frame=(time:number)=>{
   if(this.stopped)return;
-  const delta=(time-this.last)/1000||.016,dt=Math.min(.05,delta);
+  this.raf=requestAnimationFrame(this.frame);
+  try{this.tick(time);this.brokenFrames=0}
+  catch(error){
+   // Drop the cosmetic effects and any canvas state the broken frame left open; accounts and rewards are not touched.
+   this.vfx.reset();this.renderDirty=true;for(let i=0;i<32;i++)this.ctx.restore();
+   if(!this.brokenFrames++)reportBrokenFrame(error);
+   // A fault that repeats is not a glitch: stop the fight instead of replaying half of a step sixty times a second.
+   if(this.brokenFrames>=5&&this.running)this.pause();
+  }
+ };
+ private brokenFrames=0;
+ private tick(time:number){
+  const delta=(time-this.last)/1000||.016,dt=frameStep(delta);
   this.last=time;
   if(!document.hidden){
    const {p,panel,speed}=useGame.getState();
@@ -784,7 +798,6 @@ export class Battle implements TeamHost {
    if(this.running&&time-this.lastPublish>120){this.publish();this.lastPublish=time}
    if(this.running&&time-this.lastSave>1000){this.checkpoint();this.lastSave=time}
   }
-  this.raf=requestAnimationFrame(this.frame);
  }
 }
 export let battle:Battle|null=null;

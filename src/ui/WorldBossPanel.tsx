@@ -1,3 +1,4 @@
+import {frameStep} from '../game/frameLoop';
 import {communityEnabled} from '../community/client';
 import {BrotherhoodAdmin} from './Brotherhood';
 import {FactionWeekCard} from './FactionWeek';
@@ -45,7 +46,8 @@ function BossScene({p,boss,hpFrac,hit,defeated,killer}:{p:Player;boss:string;hpF
   const reduced=!!player.current.reducedMotion,fire=FIRE.test(boss);
   const embers=Array.from({length:reduced?0:22},(_,i)=>({x:(i*97)%432,y:(i*53)%250,v:12+(i%5)*6,r:1+(i%3)*.6}));
   const frame=(now:number)=>{
-   const dt=Math.min(.05,(now-last)/1000);last=now;clockT+=dt;
+   raf=requestAnimationFrame(frame);
+   const dt=frameStep((now-last)/1000);last=now;clockT+=dt;
    swing.current=Math.max(0,swing.current-dt);hurt.current=Math.max(0,hurt.current-dt);shake.current=Math.max(0,shake.current-dt*30);vfx.current.step(dt);
    const ratio=Math.min(2,window.devicePixelRatio||1),w=432,h=250;
    if(canvas.current!.width!==w*ratio){canvas.current!.width=w*ratio;canvas.current!.height=h*ratio}
@@ -79,7 +81,6 @@ function BossScene({p,boss,hpFrac,hit,defeated,killer}:{p:Player;boss:string;hpF
    for(const x of texts.current){x.t+=dt;const k=x.t/1.1;c.save();c.globalAlpha=Math.max(0,1-k);c.font=`900 ${x.crit?30:24}px system-ui`;c.textAlign='center';c.lineWidth=5;c.strokeStyle='#26354c';c.fillStyle=x.crit?'#ffd86b':'#fff4ce';c.strokeText(x.text,300,84-k*40);c.fillText(x.text,300,84-k*40);c.restore()}
    texts.current=texts.current.filter(x=>x.t<1.1);
    const v=c.createRadialGradient(w/2,h/2,h*.45,w/2,h/2,w*.62);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.5)');c.fillStyle=v;c.fillRect(-10,-10,w+20,h+20);
-   raf=requestAnimationFrame(frame);
   };
   raf=requestAnimationFrame(frame);
   // Android WebView may drop a 2D context under memory pressure: force a full redraw once it is back.
