@@ -163,7 +163,9 @@ async function transferBetweenDevices(browser){
  await bp.close();
 
  ap=await a.makePage();after=requests.length;await ap.goto(base+'?miniapp=transfer-a');
- await ap.getByText(/Копия Telegram отличается/).first().waitFor();
+ // The game asks which copy to continue; «later» leaves both as they are, the manual way still works.
+ await ap.getByRole('dialog',{name:'Какой прогресс продолжить?'}).waitFor();
+ await tap(ap,'Решить позже');
  assert.equal((await local(ap)).gold,paid.gold);
  await tools(ap);await tap(ap,'Открыть копию из Telegram');
  await ap.getByRole('heading',{name:'Восстановить сохранение?'}).waitFor();
