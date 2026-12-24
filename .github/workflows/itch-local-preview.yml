@@ -1,0 +1,39 @@
+name: itch.io local guest QA (no upload)
+on:
+  pull_request:
+    branches: [codex/worldwide-cg-readable-20261223]
+permissions:
+  contents: read
+concurrency:
+  group: itch-local-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    if: github.head_ref == 'codex/itch-local-qa-20261224'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VVR_PORTAL_PREVIEW: itchio
+      VVR_PORTAL_MODE: local
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx tsc -b
+      - run: python3 -m unittest discover -s scripts/qa -p test_itch_zip_preflight.py -v
+      - run: npx vite build --config vite.portal-real.config.ts
+      - run: python3 scripts/qa/itch-local-package.py
+      - run: npx playwright install --with-deps chromium
+      - name: Local cross-origin iframe only
+        run: |
+          npx vite preview --config vite.portal-real.config.ts --host 127.0.0.1 --port 18802 --strictPort &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18802/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/qa/itch-local-preview.cjs

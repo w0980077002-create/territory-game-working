@@ -1,0 +1,64 @@
+// No actual itch.io submission. Separate loopback origins simulate an embedded web guest.
+// All internet requests are aborted before transmission; no real player data.
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const base='http://127.0.0.1:18802/',origin=new URL(base).origin,host='http://127.0.0.1:18803';
+async function scenario(browser,width,height,locale){
+ const context=await browser.newContext({viewport:{width,height},locale,isMobile:width<500,hasTouch:width<500});
+ const external=[],errors=[],failed=[];
+ await context.route('**/*',route=>{
+  const u=new URL(route.request().url());
+  if(u.origin===host&&u.pathname==='/preview')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><style>body{margin:0}iframe{width:100vw;height:100vh;border:0;display:block}</style><iframe sandbox="allow-scripts allow-same-origin" src="'+base+'?hero=malicious-fixture"></iframe>'});
+  if(u.origin===origin)return route.continue();
+  if(u.protocol==='data:'||u.protocol==='blob:')return route.continue();
+  external.push(u.origin);return route.abort();
+ });
+ await context.addInitScript(o=>{
+  if(location.origin!==o)return;
+  if(!sessionStorage.getItem('itch-qa-seeded')){
+   localStorage.setItem('lootborn-codex-v1','unmodified-fixture');
+   localStorage.setItem('lootborn-codex-v1:telegram:42','unmodified-account-fixture');
+   sessionStorage.setItem('itch-qa-seeded','1');
+  }
+  window.Telegram={WebApp:{initData:'user=%7B%22id%22%3A42%7D&hash=synthetic-fixture',ready(){throw Error('Telegram bridge invoked')},expand(){throw Error('Telegram bridge invoked')}}};
+  window.Capacitor={getPlatform:()=> 'android'};
+ },origin);
+ try{
+  const page=await context.newPage();
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('response',r=>{if(r.status()>=400)failed.push(new URL(r.url()).pathname+':'+r.status())});
+  await page.goto(host+'/preview');
+  const frame=await page.locator('iframe').elementHandle().then(el=>el.contentFrame());
+  await frame.waitForFunction(()=>window.__VVR_PORTAL_TEST__?.().interactive,{},{timeout:45000});
+  const start=await frame.evaluate(()=>window.__VVR_PORTAL_TEST__());
+  assert.equal(start.target,'itchio');assert.equal(start.id,'web');assert.equal(start.realSdk,false);
+  assert.equal(start.auth,null);assert.deepEqual(start.payments,[]);assert.equal(start.ads,null);
+  assert.equal(start.saveKey,'lootborn-itch-local-qa-v1:itchio');assert.equal(start.recoveryRequired,false);
+  assert.deepEqual(start.events,[]);assert.equal(await frame.evaluate(()=>typeof window.__lootborn),'undefined');
+  assert.equal(await frame.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await frame.locator('button.central').click();
+  await frame.waitForFunction(()=>window.__VVR_PORTAL_TEST__().running);
+  await frame.waitForFunction(()=>window.__VVR_PORTAL_TEST__().kills>0,{},{timeout:90000});
+  if(await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().running))await frame.locator('button.central').click();
+  const before=await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().kills);
+  // A manual pause survives a controlled visibility round trip.
+  await frame.evaluate(()=>{
+   let hidden=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
+   for(const value of [true,false]){hidden=value;document.dispatchEvent(new Event('visibilitychange'))}
+   delete document.hidden;
+  });
+  assert.equal(await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().running),false);
+  await frame.waitForFunction(key=>!!localStorage.getItem(key),start.saveKey);
+  assert.equal(await frame.evaluate(()=>localStorage.getItem('lootborn-codex-v1')),'unmodified-fixture');
+  assert.equal(await frame.evaluate(()=>localStorage.getItem('lootborn-codex-v1:telegram:42')),'unmodified-account-fixture');
+  await frame.goto(frame.url());await frame.waitForFunction(()=>window.__VVR_PORTAL_TEST__?.().interactive,{},{timeout:45000});
+  assert.ok(await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().kills)>=before);
+  assert.equal(await frame.evaluate(()=>localStorage.getItem('lootborn-codex-v1')),'unmodified-fixture');
+  assert.equal(await frame.evaluate(()=>localStorage.getItem('lootborn-codex-v1:telegram:42')),'unmodified-account-fixture');
+  assert.deepEqual(external,[]);assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
+  console.log('Local itch guest: first battle, manual pause, reload, isolated save, no external requests PASS',width,height,locale);
+ }finally{await context.close()}
+}
+(async()=>{const browser=await chromium.launch({args:['--no-sandbox']});try{
+ await scenario(browser,390,844,'en-US');
+ await scenario(browser,800,450,'ru-RU');
+}finally{await browser.close()}})().catch(err=>{console.error(err);process.exitCode=1});

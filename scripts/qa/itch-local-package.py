@@ -1,0 +1,34 @@
+"""Check and package the local QA build without uploading it. Not a release."""
+import pathlib
+import re
+import zipfile
+import json
+from itch_zip_preflight import preflight
+
+root=pathlib.Path(".tmp/itch-local-qa/itchio")
+files=sorted(root.rglob("*"))
+assert root.is_dir() and not any(p.is_symlink() for p in files)
+html=(root/"index.html").read_text()
+assert "ITCH.IO LOCAL QA ONLY" in html and "Content-Security-Policy" in html
+assert "vvr-sdk-bootstrap" not in html
+assert not re.search(r'<script[^>]+src=["\']https?://',html,re.I)
+assert not (root/"tonconnect-manifest.json").exists()
+assert not (root/"tonconnect-icon.png").exists()
+scripts=[p for p in files if p.is_file() and p.suffix in (".js",".mjs",".cjs")]
+assert scripts and any("lootborn-itch-local-qa-v1:" in p.read_text() for p in scripts)
+blocked=("telegram.org","t.me","tonconnect.org","tonapi.io","tonapi.com","monetag.com","supabase.co","supabase.in","sdk.crazygames.com","integration.gamepix.com","bridge.playgama.com")
+for path in scripts:
+    for host in re.findall(r"https?://([A-Za-z0-9.-]+)",path.read_text()):
+        assert not any(host.lower()==d or host.lower().endswith("."+d) for d in blocked), "Blocked external provider in JS"
+output=pathlib.Path(".tmp/VVR-ITCH-LOCAL-QA-NOT-FOR-UPLOAD.zip")
+with zipfile.ZipFile(output,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=6) as archive:
+    for path in files:
+        if not path.is_file():
+            continue
+        info=zipfile.ZipInfo(path.relative_to(root).as_posix(),date_time=(2026,1,1,0,0,0))
+        info.compress_type=zipfile.ZIP_DEFLATED
+        info.external_attr=0o100644<<16
+        archive.writestr(info,path.read_bytes(),compresslevel=6)
+result=preflight(output)
+# Log only the checked artifact hash and aggregate size; no external uploads.
+print(json.dumps({k:v for k,v in result.items() if k!="files"},indent=2))

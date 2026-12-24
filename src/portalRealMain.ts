@@ -24,8 +24,11 @@ type Hooks={read:()=>PreviewState;subscribe:(handler:()=>void)=>()=>void;saveKey
  pause:()=>void;resume:()=>void;audio:()=>void;validateSave:(raw:string)=>boolean};
 
 export function startPortalReal(hooks:Hooks){
- const target=portalPreviewTarget,w=window as Globals,boot=w.__VVR_SDK_BOOT__;
+ const target=portalPreviewTarget,w=window as Globals,itch=target==='itchio';
+ // No vendor SDK or simulated SDK events on itch.io; use the normal guest adapter.
+ const boot:Status|undefined=itch?{target:'itchio',initialized:true,events:[],error:null}:w.__VVR_SDK_BOOT__;
  if(!target||!boot||boot.target!==target||!boot.initialized||boot.error)throw Error('Real SDK bootstrap required');
+ if(itch&&(platform().id!=='web'||platform().auth.signed()||platform().payments.providers.length||platform().ads.provider))throw Error('Local QA guest adapter required');
  const root=document.getElementById('root')!,cg=w.CrazyGames?.SDK,gp=w.GamePix,pg=w.bridge;
  let interactive=false,disposed=false,started=false,playing=false;
  const suspension=createPortalSuspension();
@@ -35,7 +38,8 @@ export function startPortalReal(hooks:Hooks){
  function fail(error:unknown){
   boot!.error=String(error instanceof Error?error.message:error);
   interactive=false;setPortalHold(true);root.inert=true;hooks.pause();hooks.audio();
-  w.__VVR_PORTAL_LOADING__?.fail();
+  if(itch){const message=document.getElementById('vvr-portal-loading-message');if(message)message.textContent='Local QA preview unavailable';}
+  else w.__VVR_PORTAL_LOADING__?.fail();
   console.error('Real SDK runtime:',boot!.error);
  }
  function setHold(reason:PortalHoldReason,enabled:boolean){
@@ -121,7 +125,8 @@ export function startPortalReal(hooks:Hooks){
     await pg!.platform.sendMessage('game_ready');boot!.events.push('game_ready');
    }
    if(disposed||boot!.error)return;
-   w.__VVR_PORTAL_LOADING__?.finish();
+   if(itch){document.getElementById('vvr-portal-loading')?.setAttribute('hidden','');root.removeAttribute('aria-busy');}
+   else w.__VVR_PORTAL_LOADING__?.finish();
    interactive=true;root.inert=portalHeld();play();
   }catch(e){fail(e)}
  }
@@ -141,7 +146,7 @@ export function startPortalReal(hooks:Hooks){
   const s=hooks.read(),p=platform();
   return {target,id:p.id,auth:p.auth.provider,payments:p.payments.providers,ads:p.ads.provider,
    saveKey:hooks.saveKey,interactive,events:[...boot.events],error:boot.error,kills:s.kills,running:s.running,
-   recoveryRequired:s.recoveryRequired,realSdk:true,paused:portalHeld(),storage:progress?.status()};
+   recoveryRequired:s.recoveryRequired,realSdk:!itch,paused:portalHeld(),storage:progress?.status()};
  }});
  return true;
 }
