@@ -11,6 +11,15 @@ NOTICE = re.compile(r'third-party/licenses/[0-9a-f]{24}/(?:licen[cs]e|copying|no
 CHUNK = re.compile(r'assets/[A-Za-z0-9._-]+\.js')
 KEY = re.compile(r'node_modules/(?:@[^/]+/)?[^/]+(?:/node_modules/(?:@[^/]+/)?[^/]+)*')
 
+# Pinned reviewed binary hashes; these QA notices do not establish provenance.
+FONT_FILES = {
+    'fonts/roboto-condensed-cyrillic.woff2': '952fba48c212d73793dddc1a4b0589dd8098a335b58babe50dd3e9e03c223c51',
+    'fonts/roboto-condensed-latin.woff2': '8d230115e58faa2ed303bee567b91d1a792e0c958a0118998b53648b2ab7c057',
+    'fonts/Apache-2.0.txt': 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30',
+    'fonts/RobotoCondensed-QA-NOTICE.txt': 'cd739c4fa4c004d0e7b9f1a756f7af0a5c12e841c470bcefd45c7a76ea0cbfe3',
+}
+FONT_SUFFIXES = ('.woff2', '.woff', '.ttf', '.otf', '.eot', '.ttc', '.otc')
+
 
 def require(condition, message):
     if not condition:
@@ -56,6 +65,11 @@ def check(names, read, target):
     require(bool(package_keys) and package_keys == referenced, 'Missing or unreferenced bundled dependencies')
     require(bool(chunk_paths) and chunk_paths == {p for p in names if p.startswith('assets/') and p.endswith(('.js','.mjs','.cjs'))}, 'JS chunk inventory mismatch')
     require(notice_paths | {MANIFEST} == {p for p in names if p.startswith('third-party/')}, 'Unexpected or missing third-party files')
+    # Fail closed for new/modified fonts and for a missing or misleading notice.
+    font_paths = {p for p in names if p.lower().startswith('fonts/') or p.lower().endswith(FONT_SUFFIXES)}
+    require(font_paths == set(FONT_FILES), 'Unexpected or missing QA font/notice path')
+    for file, expected in FONT_FILES.items():
+        require(sha(read(file)) == expected, 'QA font/notice integrity mismatch: '+file)
     return manifest
 
 

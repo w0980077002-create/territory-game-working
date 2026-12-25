@@ -19,6 +19,11 @@ class NoticesTest(unittest.TestCase):
         self.write(self.chunk,b'game code')
         self.manifest={'schema':1,'target':'gamepix','packages':[{'key':key,'name':'react','version':version,'license':'MIT','files':[{'file':self.notice,'sha256':sha(b'Original license\n'),'bytes':17}]}],'chunks':[{'file':self.chunk,'sha256':sha(b'game code'),'packages':[key]}]}
         self.save()
+        repo=pathlib.Path(__file__).resolve().parents[2]
+        for name in ('roboto-condensed-cyrillic.woff2','roboto-condensed-latin.woff2'):
+            self.write('fonts/'+name,(repo/'public/fonts'/name).read_bytes())
+        for name in ('Apache-2.0.txt','RobotoCondensed-QA-NOTICE.txt'):
+            self.write('fonts/'+name,(repo/'scripts/qa/font-notices'/name).read_bytes())
 
     def write(self,name,data):
         p=self.root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data)
@@ -60,6 +65,26 @@ class NoticesTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Unknown dependency'): verify_dir(self.root,'gamepix')
         self.manifest['chunks'][0]['packages']=['node_modules/react'];self.save()
         with self.assertRaisesRegex(ValueError,'Unexpected or missing'): verify_zip(self.zip('third-party/unlisted.txt'),'gamepix')
+
+    def test_font_binary_change(self):
+        self.write('fonts/roboto-condensed-latin.woff2',b'changed')
+        with self.assertRaisesRegex(ValueError,'QA font/notice integrity'): verify_dir(self.root,'gamepix')
+        with self.assertRaisesRegex(ValueError,'QA font/notice integrity'): verify_zip(self.zip(),'gamepix')
+
+    def test_font_notice_missing_or_changed(self):
+        path=self.root/'fonts/Apache-2.0.txt'
+        original=path.read_bytes()
+        path.write_bytes(b'wrong license')
+        with self.assertRaisesRegex(ValueError,'QA font/notice integrity'): verify_zip(self.zip(),'gamepix')
+        path.unlink()
+        with self.assertRaisesRegex(ValueError,'missing QA font/notice'): verify_dir(self.root,'gamepix')
+        path.write_bytes(original)
+        (self.root/'fonts/RobotoCondensed-QA-NOTICE.txt').unlink()
+        with self.assertRaisesRegex(ValueError,'missing QA font/notice'): verify_zip(self.zip(),'gamepix')
+
+    def test_new_font_or_stale_ofl(self):
+        with self.assertRaisesRegex(ValueError,'Unexpected or missing QA font/notice'): verify_zip(self.zip('fonts/OFL-RobotoCondensed.txt'),'gamepix')
+        with self.assertRaisesRegex(ValueError,'Unexpected or missing QA font/notice'): verify_zip(self.zip('assets/new-font.WOFF2'),'gamepix')
 
     def test_path_traversal(self):
         with self.assertRaisesRegex(ValueError,'Unsafe path'): verify_zip(self.zip('../bad'),'gamepix')

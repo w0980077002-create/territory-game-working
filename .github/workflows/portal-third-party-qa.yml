@@ -39,9 +39,11 @@ jobs:
           if [ "$VVR_PORTAL_PREVIEW" = itchio ]; then
             python3 scripts/qa/itch-local-package.py
             cat .tmp/itch-local-qa/itchio/third-party/manifest.json
+            cat .tmp/itch-local-qa/itchio/fonts/RobotoCondensed-QA-NOTICE.txt
           else
             python3 scripts/qa/portal-cabinet-package.py
             cat ".tmp/portal-cabinet/$VVR_PORTAL_PREVIEW/third-party/manifest.json"
+            cat ".tmp/portal-cabinet/$VVR_PORTAL_PREVIEW/fonts/RobotoCondensed-QA-NOTICE.txt"
           fi
       - name: Preserve manifest only (no game upload)
         uses: actions/upload-artifact@v4

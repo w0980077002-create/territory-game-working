@@ -125,8 +125,11 @@ export default mergeConfig(standard,defineConfig({
    return exact(exact(html,telegram,''),'<head>','<head><meta http-equiv="Content-Security-Policy" content="'+policy+'">'+configScript)
     .replace('<title>','<title>'+(itch?'ITCH.IO LOCAL QA ONLY':cabinet?'CABINET QA ONLY':'REAL SDK LOCAL TEST ONLY')+' · '+target+' · ');
   }},
-  closeBundle(){if(stripped){for(const file of ['tonconnect-manifest.json','tonconnect-icon.png'])rmSync(outDir+'/'+file,{force:true});}},
+  closeBundle(){if(stripped){for(const file of ['tonconnect-manifest.json','tonconnect-icon.png','fonts/OFL-RobotoCondensed.txt'])rmSync(outDir+'/'+file,{force:true});}},
   generateBundle(){
+   // Only immutable QA packages, never standard/live builds.
+   if(stripped)for(const file of ['Apache-2.0.txt','RobotoCondensed-QA-NOTICE.txt'])
+    this.emitFile({type:'asset',fileName:'fonts/'+file,source:readFileSync(new URL('./scripts/qa/font-notices/'+file,import.meta.url))});
    if(!itch)this.emitFile({type:'asset',fileName:'vvr-sdk-bootstrap.js',source:readFileSync(new URL('./scripts/portal-sdk-bootstrap.js',import.meta.url),'utf8')});
    this.emitFile({type:'asset',fileName:'vvr-portal-loading.css',source:readFileSync(new URL('./scripts/portal-loading.css',import.meta.url),'utf8')});
    if(target==='gamepix')this.emitFile({type:'asset',fileName:'vvr-gamepix-config.js',source:"window.GamePixConfig={lifecycle:'manual'};\n"});
