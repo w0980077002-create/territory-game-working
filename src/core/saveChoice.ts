@@ -1,7 +1,8 @@
 import {create} from 'zustand';
 import type {Player} from './types';
 import {cloudDigest} from './cloudDigest';
-import {acknowledgeCloud,compareProgress,furthestKeptCopy,isOwnCloud,keepPreviousCopy,parseSave,SAVE_KEY,useGame} from './store';
+import {backupBeforeChoice} from './conflictBackup';
+import {acknowledgeCloud,compareProgress,exportSave,furthestKeptCopy,isOwnCloud,keepPreviousCopy,parseSave,SAVE_KEY,useGame} from './store';
 import {realmSessionWritable} from '../dark/session';
 
 type Source='telegram'|'kept';
@@ -15,6 +16,9 @@ function offer(other:Offer){
  const g=useGame.getState();
  if(asked||g.panel||g.selected||g.recoveryRequired||g.battle.running&&g.battle.mode!=='campaign'||!realmSessionWritable())return false;
  asked=true;useSaveChoice.setState({other});g.open('save-choice');
+ // The further copy goes last: it is the one the server shows first.
+ const current=exportSave();
+ void backupBeforeChoice(compareProgress(other.player,g.p)>0?[current,other.raw]:[other.raw,current]);
  return true;
 }
 export function offerSaveChoice(raw:string){
