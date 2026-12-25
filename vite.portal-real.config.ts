@@ -2,6 +2,7 @@
 import {defineConfig,mergeConfig} from 'vite';
 import {readFileSync,rmSync} from 'node:fs';
 import standard from './vite.config';
+import {portalThirdPartyNotices} from './scripts/qa/portal-third-party-notices.mjs';
 import {isPortalPreviewTarget} from './src/platform/portalPreviewTarget';
 
 const target=process.env.VVR_PORTAL_PREVIEW;
@@ -142,5 +143,5 @@ export default mergeConfig(standard,defineConfig({
     .replace('<div id="root"></div>',loader+'<div id="root" inert aria-busy="true"></div>')
     .replace('</body>','<script defer src="./vvr-sdk-bootstrap.js" data-target="'+target+'" data-mode="'+mode+'" data-sdk="'+urls[target]+'" data-entry="'+entry+'"></script></body>');
   }},
- }],
+ },...(stripped?[portalThirdPartyNotices({root:process.cwd(),target})]:[])],
 }));

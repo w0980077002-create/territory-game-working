@@ -4,8 +4,12 @@ import re
 import zipfile
 import json
 from itch_zip_preflight import preflight
+from portal_third_party_check import verify_dir, verify_zip
 
 root=pathlib.Path(".tmp/itch-local-qa/itchio")
+output=pathlib.Path(".tmp/VVR-ITCH-LOCAL-QA-NOT-FOR-UPLOAD.zip")
+output.unlink(missing_ok=True)
+manifest=verify_dir(root,"itchio")
 files=sorted(root.rglob("*"))
 assert root.is_dir() and not any(p.is_symlink() for p in files)
 html=(root/"index.html").read_text()
@@ -20,7 +24,6 @@ blocked=("telegram.org","t.me","tonconnect.org","tonapi.io","tonapi.com","moneta
 for path in scripts:
     for host in re.findall(r"https?://([A-Za-z0-9.-]+)",path.read_text()):
         assert not any(host.lower()==d or host.lower().endswith("."+d) for d in blocked), "Blocked external provider in JS"
-output=pathlib.Path(".tmp/VVR-ITCH-LOCAL-QA-NOT-FOR-UPLOAD.zip")
 with zipfile.ZipFile(output,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=6) as archive:
     for path in files:
         if not path.is_file():
@@ -29,6 +32,12 @@ with zipfile.ZipFile(output,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=6
         info.compress_type=zipfile.ZIP_DEFLATED
         info.external_attr=0o100644<<16
         archive.writestr(info,path.read_bytes(),compresslevel=6)
-result=preflight(output)
+try:
+    verify_zip(output,"itchio")
+    result=preflight(output)
+except Exception:
+    output.unlink(missing_ok=True)
+    raise
+print(f"Verified notices for {len(manifest['packages'])} bundled packages")
 # Log only the checked artifact hash and aggregate size; no external uploads.
 print(json.dumps({k:v for k,v in result.items() if k!="files"},indent=2))

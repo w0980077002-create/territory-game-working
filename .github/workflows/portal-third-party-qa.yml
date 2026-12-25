@@ -1,0 +1,50 @@
+name: Portal bundled dependency notices (QA only)
+on:
+  pull_request:
+    branches: [codex/itch-local-qa-20261224]
+permissions:
+  contents: read
+concurrency:
+  group: portal-notice-qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  notice-gate:
+    if: github.head_ref == 'codex/portal-license-notices-20261225'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [crazygames, gamepix, playgama, itchio]
+    env:
+      VVR_PORTAL_PREVIEW: ${{ matrix.target }}
+      VVR_PORTAL_MODE: ${{ matrix.target == 'itchio' && 'local' || 'cabinet' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test scripts/qa/portal-third-party-notices.test.mjs
+      - run: python3 -m unittest discover -s scripts/qa -p test_portal_third_party_check.py -v
+      - run: python3 -m unittest discover -s scripts/qa -p test_itch_zip_preflight.py -v
+      - run: npx tsc -b
+      - run: npx vite build --config vite.portal-real.config.ts
+      - name: Guard actual QA ZIP and show bundled dependency evidence
+        run: |
+          if [ "$VVR_PORTAL_PREVIEW" = itchio ]; then
+            python3 scripts/qa/itch-local-package.py
+            cat .tmp/itch-local-qa/itchio/third-party/manifest.json
+          else
+            python3 scripts/qa/portal-cabinet-package.py
+            cat ".tmp/portal-cabinet/$VVR_PORTAL_PREVIEW/third-party/manifest.json"
+          fi
+      - name: Preserve manifest only (no game upload)
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-notices-${{ matrix.target }}
+          path: .tmp/${{ matrix.target == 'itchio' && 'itch-local-qa' || 'portal-cabinet' }}/${{ matrix.target }}/third-party/manifest.json
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7

@@ -1,5 +1,6 @@
 """Conservative preflight + deterministic root-level ZIP. Not platform approval."""
 import hashlib, os, pathlib, re, zipfile
+from portal_third_party_check import verify_dir, verify_zip
 target=os.environ["VVR_PORTAL_PREVIEW"]
 urls={
     "crazygames":"https://sdk.crazygames.com/crazygames-sdk-v3.js",
@@ -13,6 +14,7 @@ archive=output/f"VVR-{target}-CABINET-QA-ONLY.zip"
 checksum=archive.with_suffix(".sha256")
 archive.unlink(missing_ok=True)
 checksum.unlink(missing_ok=True)
+manifest=verify_dir(root,target)
 files=sorted(p for p in root.rglob("*") if p.is_file())
 assert files and len(files)<=1000, "File count budget"
 assert not any(p.is_symlink() for p in root.rglob("*")), "Symlink not permitted"
@@ -62,6 +64,12 @@ with zipfile.ZipFile(archive,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=
 with zipfile.ZipFile(archive) as z:
     assert "index.html" in z.namelist() and len(z.namelist())==len(files)
     assert z.testzip() is None, "Corrupt ZIP"
+try:
+    verify_zip(archive,target)
+except Exception:
+    archive.unlink(missing_ok=True)
+    raise
+print(f"Verified notices for {len(manifest['packages'])} bundled packages")
 sha=hashlib.sha256(archive.read_bytes()).hexdigest()
 checksum.write_text(f"{sha}  {archive.name}\n")
 print(f"CABINET QA ONLY: {target} {len(files)} files, {archive.stat().st_size} ZIP bytes, SHA256 {sha}")
