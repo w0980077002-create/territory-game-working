@@ -1,0 +1,7 @@
+# Portal QA refresh after #245 (25.12.2026)
+
+Stacked on #244 (57e58606), with actual released merge 59c4b2f9 as second parent. Exact merge-base af542aa4. GitHub comparison reports 7 changed files from the release; each prior portal blob equals its merge-base blob. Reuse all seven released blobs rather than reimplementing save handling. No production ref or existing review branch is modified.
+
+Playgama's deliberate QA-only Bridge isolation transforms SaveTools by an exact text block: #245 added a local recovery button. The new template includes that button in the Playgama-only removal and removes the now-unused browser localStorage probe. This avoids introducing a direct browser save read in this QA surface and retains the new protection in other targets. The existing Playgama adapter only persists its current checkpoint via Bridge; auxiliary copies are RAM only. This refresh is NOT proof of persistent backup parity or of shared account/Telegram migration.
+
+All existing package and runtime fences remain: guest-only, real SDK local checks, no real player data, no production API, no payments, no external publication. Re-run real SDK/desktop iframe, itch guest local iframe, unit/type/lint and ZIP notice checks on the exact combined head. Rights/font/partner Sandbox upload and moderation remain separate. Do not reuse older candidate ZIPs as current or upload to a publisher before authorization. Review independently before any promotion.

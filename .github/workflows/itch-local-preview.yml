@@ -1,7 +1,7 @@
 name: itch.io local guest QA (no upload)
 on:
   pull_request:
-    branches: [codex/worldwide-cg-readable-20261223]
+    branches: [codex/worldwide-cg-readable-20261223, codex/portal-license-notices-20261225]
 permissions:
   contents: read
 concurrency:
@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   preview:
-    if: github.head_ref == 'codex/itch-local-qa-20261224'
+    if: github.head_ref == 'codex/itch-local-qa-20261224' || github.head_ref == 'codex/portal-current-save-20261225'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

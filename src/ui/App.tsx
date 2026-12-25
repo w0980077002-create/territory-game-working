@@ -42,7 +42,7 @@ import {canClaimHonor,honorRank} from '../saga/honor';
 import './windowContent.css';
 import {stats,xpNeeded,stageLabel} from '../core/formulas';
 import {glacierUpgradeCost} from '../core/progression';
-import {offerSaveChoice} from '../core/saveChoice';
+import {offerKeptCopy,offerSaveChoice} from '../core/saveChoice';
 import {SaveChoice} from './SaveChoice';
 import {setupTelegram,readCloud,telegramFirstName} from '../core/telegram';
 import {observeTelegramViewport} from '../core/telegramViewport';
@@ -205,7 +205,7 @@ export default function App(){
     }
     restoreInitialCloudProfile(result.raw,remote);
    }catch{useGame.getState().notice('Не удалось восстановить копию Telegram · попробуйте через меню')}
-   finally{finishInitialCloudRead()}
+   finally{finishInitialCloudRead();offerKeptCopy()}
   });
   const stopViewport=observeTelegramViewport(()=>{const next=screenScale(viewport.current);if(next>0)setScale(next)});
   const stop=canvas.current?mountBattle(canvas.current):()=>{};
@@ -214,7 +214,7 @@ export default function App(){
   const backup = async () => {
    if(!active||!cloudReady||backupRunning)return;
    backupRunning=true;
-   try { const other=await backupCloud();if(other&&active&&!document.hidden)offerSaveChoice(other); } finally { backupRunning=false; }
+   try { const other=await backupCloud();if(active&&!document.hidden){if(other)offerSaveChoice(other);else offerKeptCopy()} } finally { backupRunning=false; }
   };
   const maintain = () => {
    idleId=undefined;

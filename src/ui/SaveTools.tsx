@@ -20,6 +20,7 @@ export function SaveTools() {
   const paste = useRef<HTMLTextAreaElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const request = useRef(0);
+  const [hasFurthest] = useState(()=>{try{return !!localStorage.getItem(SAVE_KEY+':furthest-copy')}catch{return false}});
   const notice = useGame(state=>state.notice);
   const open = useGame(state=>state.open);
   useEffect(()=>()=>{request.current++},[]);
@@ -151,6 +152,7 @@ export function SaveTools() {
         <button type="button" className="action secondary" onClick={()=>previewLocal(LEGACY_SAVE_KEY,'На этом устройстве нет прежнего сохранения',true)}>Открыть прежнее сохранение на устройстве</button>
       </>}
       <button type="button" className="action secondary" onClick={()=>previewLocal(SAVE_KEY+':before-import','Резервной копии пока нет',false)}>Предыдущая резервная копия</button>
+      {hasFurthest&&<button type="button" className="action secondary" onClick={()=>previewLocal(SAVE_KEY+':furthest-copy','Резервной копии пока нет',true)}>Копия с самым большим прогрессом</button>}
     </div>
     {communityEnabled&&telegramProfile&&<div className="save-actions">
       <button type="button" className="action secondary" disabled={serverBusy} onClick={()=>void previewServer(false)}>Открыть облачную копию</button>
