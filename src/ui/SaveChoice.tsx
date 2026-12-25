@@ -1,5 +1,6 @@
 import {useMemo,useRef,useState} from 'react';
 import {stageLabel,stats} from '../core/formulas';
+import {savedTime} from '../core/conflictBackup';
 import {continueCurrent,continueOther,useSaveChoice} from '../core/saveChoice';
 import {compareProgress,useGame} from '../core/store';
 import type {Player} from '../core/types';
@@ -36,6 +37,7 @@ function Copy({side,title,player,against,confirm,pick}:{side:Side;title:string;p
  return <section className="save-copy" data-copy={side} data-ahead={order>0||undefined} aria-label={title}>
   <h3>{title}</h3><em>{order>0?'Дальше по игре':''}</em>
   <dl>
+   <div className="save-time"><dt>Последняя игра</dt><dd>{savedTime(player.playedAt??player.savedAt)??'—'}</dd></div>
    <div><dt>Уровень</dt><dd>{player.level}</dd></div>
    <div><dt>Этап</dt><dd>{stageLabel(player.stage)}</dd></div>
    <div><dt>Сила</dt><dd>{fmt(power)}</dd></div>

@@ -247,6 +247,8 @@
 .save-copy em { font-size: 12px; line-height: 16px; height: 16px; white-space: nowrap; font-style: normal; color: #ffd98a; }
 .save-copy dl { margin: 6px 0; font-size: 13px; }
 .save-copy dl div { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 6px; padding: 3px 0; border-bottom: 1px solid #ffffff14; }
+.save-copy .save-time { display: block; }
+.save-copy .save-time dd { white-space: nowrap; }
 .save-copy dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .save-copy p { margin: 4px 0; font-size: 12px; }
 .saga-modal .save-copy .action { min-height: 48px; margin: auto 0 0; padding: 5px; font-size: 14px; }

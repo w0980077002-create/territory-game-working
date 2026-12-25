@@ -301,6 +301,9 @@ export const useGame=create<Store>((set,get)=>{
   const {auto,speed,stopOnDeath,continueOnVictory,autoSalvageWeaker}=settings;
   const now=Date.now();
   const p={...draft,preferences:{auto,speed:speed as 1|2,stopOnDeath,continueOnVictory,autoSalvageWeaker},savedAt:now};
+  // Merely opening the game saves it too: `playedAt` keeps the time of the last real progress, so an old copy never looks fresh.
+  const last=get().p;
+  p.playedAt=(['kills','stage','level','arenaWins'] as const).some(k=>p[k]!==last[k])?now:last.playedAt??last.savedAt;
   const carnival=updateCarnival(get().p,p,carnivalNow(now));
   if(carnival)p.carnival=carnival;
   // The current combat can change independently of the one paid Lair attempt.

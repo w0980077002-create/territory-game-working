@@ -5,7 +5,7 @@ const fixture=require('./ui-fixture.cjs');
 const base=process.env.BASE_URL||'http://localhost:5173/',out=process.env.OUT||'.tmp/window-qa/save-choice';fs.mkdirSync(out,{recursive:true});
 const key='lootborn-codex-v1:telegram:1234567';
 const words={ru:{ask:'Какой прогресс продолжить?',go:'Продолжить',sure:'Да, вернуться',later:'Решить позже'},en:{ask:'Which progress to continue?',go:'Resume',sure:'Yes, go back',later:'Decide later'}};
-const hero=(stage,gold)=>JSON.stringify({...fixture(stage<50?34:60),stage,gold});
+const hero=(stage,gold)=>JSON.stringify({...fixture(stage<50?34:60),stage,gold,savedAt:new Date(2026,11,stage<50?1:24,9,stage%60).getTime()});
 async function scenario(browser,width,height,lang,choice){
  const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:process.env.SHOTS?2:1}),errors=[],w=words[lang];
  await context.route(url=>url.origin!==new URL(base).origin,route=>route.abort());
@@ -42,6 +42,7 @@ async function scenario(browser,width,height,lang,choice){
    tall:b.scrollHeight-b.clientHeight,rows:[...d.querySelectorAll('.save-copy')].map(c=>[...c.querySelectorAll('dl div')].map(e=>Math.round(e.getBoundingClientRect().top)).join()),buttons:[...d.querySelectorAll('.save-copy .action')].map(e=>({h:e.getBoundingClientRect().height,cut:e.scrollWidth>e.clientWidth,y:Math.round(e.getBoundingClientRect().top)}))}});
   assert.ok(fit.inside&&fit.wide<=0&&fit.tall<=1,JSON.stringify(fit));assert.ok(fit.buttons.every(b=>b.h>=44&&!b.cut)&&fit.buttons[0].y===fit.buttons[1].y,JSON.stringify(fit.buttons));
   assert.equal(fit.rows[0],fit.rows[1],'the rows of both copies stand on the same lines');
+  assert.ok((await copy('other').innerText()).includes('24.12.2026 09:52')&&(await copy('current').innerText()).includes('01.12.2026 09:42'),'each copy says when it was last played, and opening the game does not make an old one look fresh');
   if(lang==='en')assert.doesNotMatch(await dialog.innerText(),/[А-Яа-яЁё]/);
   if(process.env.SHOTS)await page.screenshot({path:`${out}/${lang}-${width}.png`});
   // Later: nothing is replaced on either side, and the same launch does not ask twice.
@@ -105,6 +106,41 @@ async function wayBack(browser){
   console.log('ru 360: 56 → 61 → back to 750, nothing lost');
  }finally{await context.close()}
 }
+/** Before the player taps anything both copies are on the server too; the further one is what «Открыть облачную копию» shows.
+ * Needs a build with VITE_VVR_COMMUNITY_URL: SERVER_COPIES=1 BASE_URL=http://127.0.0.1:18791/ */
+async function serverCopies(browser){
+ const context=await browser.newContext({viewport:{width:360,height:740},isMobile:true,hasTouch:true}),w=words.ru,rows=[],now=hero(56,100),kept=hero(750,7000);
+ const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*'};
+ await context.route(url=>url.origin!==new URL(base).origin,async route=>{
+  const request=route.request(),url=new URL(request.url());
+  if(!url.pathname.includes('/vvr-community'))return route.abort();
+  if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  const body=request.postDataJSON(),reply=(status,json)=>route.fulfill({status,headers,json});
+  if(url.pathname.endsWith('/backup')){
+   assert.equal(request.headers().authorization,'Bearer qa-session');
+   if('previous' in body){const n=rows.length-(body.previous?2:1);return reply(200,rows[n]?{revision:n+1,raw:rows[n],at:new Date().toISOString()}:null)}
+   if(body.expected!==rows.length)return reply(409,{});
+   rows.push(body.raw);return reply(200,rows.length);
+  }
+  return body.action==='login'?reply(200,{token:'qa-session'}):reply(503,{});
+ });
+ await context.addInitScript(({key,now,kept})=>{
+  localStorage.setItem('vvr-lang','ru');
+  if(!localStorage.getItem('qa:seeded')){localStorage.setItem('qa:seeded','1');localStorage.setItem(key,now);localStorage.setItem(key+':before-import',kept)}
+  window.Telegram={WebApp:{initData:new URLSearchParams({user:JSON.stringify({id:1234567})}).toString(),ready(){},expand(){},CloudStorage:{getItem(k,done){done(null,'')},setItem(k,v,done){done(null,true)}}}};
+ },{key,now,kept});
+ const page=await context.newPage(),dialog=page.getByRole('dialog',{name:w.ask});
+ try{
+  await page.goto(base+'?miniapp=1');await dialog.waitFor();
+  for(let i=0;i<100&&rows.length<2;i++)await page.waitForTimeout(50);
+  assert.deepEqual(rows.map(raw=>JSON.parse(raw).stage),[56,750]);assert.equal(rows[1],kept,'the kept copy is stored whole');
+  await page.waitForTimeout(800);await dialog.getByRole('button',{name:w.later}).tap();
+  await page.reload();await dialog.waitFor();await page.waitForTimeout(1500);
+  assert.equal(rows.filter(raw=>raw===kept).length,1,'the same copy is not stored twice');
+  console.log('ru 360: both copies stored on the server before the choice');
+ }finally{await context.close()}
+}
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
+ if(process.env.SERVER_COPIES)try{return await serverCopies(browser)}finally{await browser.close()}
  try{await Promise.all([wayBack(browser),...[[320,568,'ru','other'],[360,740,'en','current'],[390,844,'ru','current'],[430,932,'en','other']].map(a=>scenario(browser,...a))])}finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
