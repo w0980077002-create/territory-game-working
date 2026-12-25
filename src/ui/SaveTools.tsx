@@ -1,8 +1,9 @@
 import {useEffect, useRef, useState} from 'react';
 import {communityEnabled,CommunityError,readW066Snapshot,storeW066Snapshot} from '../community/client';
+import {backupBeforeChoice,savedTime} from '../core/conflictBackup';
 import {stageLabel} from '../core/formulas';
 import {LEGACY_SAVE_KEY, telegramProfile} from '../core/profile';
-import {acknowledgeCloud, exportSave, isolatedProfile, parseSave, SAVE_KEY, unreadableSave, useGame} from '../core/store';
+import {acknowledgeCloud, compareProgress, exportSave, isolatedProfile, parseSave, SAVE_KEY, unreadableSave, useGame} from '../core/store';
 import {platform} from '../platform';
 import type {Player} from '../core/types';
 import {DialogShell} from './SagaUI';
@@ -132,7 +133,10 @@ export function SaveTools() {
     else notice('Некорректное сохранение');
   };
   const restore = () => {
-    if(!candidate || !useGame.getState().importSave(candidate.player))return;
+    if(!candidate)return;
+    const before=useGame.getState().recoveryRequired?undefined:exportSave();
+    if(!useGame.getState().importSave(candidate.player))return;
+    if(before)void backupBeforeChoice([before]);
     if(candidate.cloud)acknowledgeCloud(candidate.cloud);
     setCandidate(undefined);
   };
@@ -167,6 +171,8 @@ export function SaveTools() {
     <input ref={file} type="file" accept="application/json" hidden onChange={event=>void previewFile(event.currentTarget)}/>
     {candidate&&<div className="import-preview" ref={reveal}>
       <h3>Восстановить сохранение?</h3>
+      <p>Последняя игра: {savedTime(candidate.player.playedAt??candidate.player.savedAt)??'—'}</p>
+      {!useGame.getState().recoveryRequired&&compareProgress(candidate.player,useGame.getState().p)<0&&<p role="alert">Здесь прогресса меньше, чем сейчас.</p>}
       <p>Уровень {candidate.player.level} · этап {stageLabel(candidate.player.stage)} · волна {candidate.player.wave}/5<br/>
         Предметов: {candidate.player.inventory.length} · золото {number.format(candidate.player.gold)}<br/>
         Самоцветы {number.format(candidate.player.gems)} · Хаосит {number.format(candidate.player.chaosite)}</p>
