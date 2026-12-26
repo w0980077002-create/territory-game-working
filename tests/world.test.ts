@@ -39,7 +39,8 @@ test('achievements unlock once and pay once',()=>{
  settle(p,{...planLeg(undefined,1,1)!,leg:legOf(9,1),stage:1},'act');assert.equal(p.world!.feats.filter(f=>f==='pathfinder').length,1);
 });
 test('road event holds the party, Auto never answers, the reward survives reload without repeating',()=>{
- useGame.setState({auto:true,p:{...freshPlayer(),wave:2}});let b=scene();b.toggle();walkTo(b,'decide');assert.equal(b.director.ev!.kind,'caravan');const at=b.journey.worldX,gold=g().p.gold;
+ const world=freshWorld(1),stage=[2,3,4,5,6,7,8,9,10,11,12].find(n=>Object.values(stageDeck(world.seed,n)).includes('caravan'))!,wave=Number(Object.entries(stageDeck(world.seed,stage)).find(([,kind])=>kind==='caravan')![0]);
+ useGame.setState({auto:true,p:{...freshPlayer(),stage,wave,world}});let b=scene();b.toggle();walkTo(b,'decide');assert.equal(b.director.ev!.kind,'caravan');const at=b.journey.worldX,gold=g().p.gold;
  for(let n=0;n<100;n++)b.update(.02);assert.equal(b.director.state,'decide');assert.equal(b.journey.worldX,at);assert.equal(g().p.gold,gold);
  b=reload(b);assert.equal(b.director.state,'decide');assert.equal(b.journey.worldX,at);assert.ok(Math.abs(b.director.t-2)<.05,'the decision timer is restored, not reset');
  b.director.choose('act');b.director.choose('act');const paid=g().p.gold;assert.ok(paid>gold);assert.equal(b.running,false,'answering while paused does not start the game');
