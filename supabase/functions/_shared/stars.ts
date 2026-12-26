@@ -20,6 +20,9 @@ const isRecord=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 // Full texts live next to the game (public/legal); the base can move with the game's address.
 const legal=(globalThis as {Deno?:{env:{get(k:string):string|undefined}}}).Deno?.env.get('VVR_LEGAL_URL')??'https://w0980077002-create.github.io/territory-game-working/legal/';
+const supportPrompt='Платёжная поддержка VIKING VS ROME. Ответьте на это сообщение: что купили, за сколько Stars, когда и в чём проблема. Не отправляйте пароли, коды входа или банковские данные. Можно также написать /paysupport и описание.';
+const oldSupportPrompt='Обращение передано команде игры. Опишите покупку одним сообщением: что купили и когда.';
+const supportCommand=/^\/paysupport(?:@VikingRomeGame)?(?:\s+([\s\S]*))?$/i;
 const terms='Покупки в VIKING VS ROME оплачиваются Telegram Stars и дают игровые товары. Неиспользованную покупку можно вернуть в течение 14 дней: напишите /paysupport. Добровольная поддержка проекта не даёт игровых преимуществ.\n\n'+
  'Условия: '+legal+'terms.html\nКонфиденциальность: '+legal+'privacy.html\nВозвраты: '+legal+'refunds.html';
 
@@ -65,11 +68,29 @@ export async function handleWebhook(request:Request,sessionKey:string,botToken:s
  }
  const text=typeof message.text==='string'?message.text.trim():'';
  if(text.startsWith('/terms'))await botApi(botToken,'sendMessage',{chat_id:chat,text:terms});
- else if(text.startsWith('/paysupport')){
-  await botApi(botToken,'sendMessage',{chat_id:chat,text:'Обращение передано команде игры. Опишите покупку одним сообщением: что купили и когда.'});
-  const owner=(await rpc('vvr_stars_owner_telegram',{})).data;
-  if(typeof owner==='string')await botApi(botToken,'sendMessage',{chat_id:owner,
-   text:`Платёжная поддержка: игрок ${message.from.id} пишет: ${text.slice(0,500)}`});
+ else if(supportCommand.test(text)||(
+  isRecord(message.reply_to_message)&&isRecord(message.reply_to_message.from)&&
+  message.reply_to_message.from.is_bot===true&&
+  (message.reply_to_message.text===supportPrompt||message.reply_to_message.text===oldSupportPrompt))){
+  // Only a private chat may submit purchase details. No payment mutations occur here.
+  if(!isRecord(message.chat)||message.chat.type!=='private'||String(chat)!==String(message.from.id))return ok();
+  const command=text.match(supportCommand);
+  const description=(command?command[1]??'':text).trim().replace(/\u0000/g,'');
+  if(!description||description.startsWith('/')){
+   await botApi(botToken,'sendMessage',{chat_id:chat,text:supportPrompt,reply_markup:{force_reply:true}});
+   return ok();
+  }
+  const ticket=`VVR-${message.from.id}-${message.message_id}`;
+  const owner=await rpc('vvr_stars_owner_telegram',{}).catch(()=>null);
+  const sent=owner?.ok&&typeof owner.data==='string'&&/^\d+$/.test(owner.data)
+   ?await botApi(botToken,'sendMessage',{chat_id:owner.data,
+    text:`Платёжная поддержка · ${ticket}\nИгрок: ${message.from.id}\n${description.slice(0,2000)}`}).catch(()=>null)
+   :null;
+  // Do not claim delivery when the owner lookup or Telegram request failed.
+  // A failed acknowledgement must not trigger a second owner notification on webhook retry.
+  await botApi(botToken,'sendMessage',{chat_id:chat,text:sent?.ok===true
+   ?`Обращение ${ticket} передано команде игры. Сохраните номер заявки.`
+   :'Не удалось подтвердить передачу обращения. Повторите /paysupport с описанием позже.'}).catch(()=>undefined);
  }else if(text.startsWith('/start'))await botApi(botToken,'sendMessage',{chat_id:chat,
   text:'VIKING VS ROME — нажмите кнопку «Играть» внизу чата. /terms — условия покупок, /paysupport — помощь с оплатой.'});
  return ok();
