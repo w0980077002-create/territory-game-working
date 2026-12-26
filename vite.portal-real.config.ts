@@ -1,6 +1,6 @@
 // Dedicated real SDK candidates. Cabinet QA is separate from loopback tests and production.
 import {defineConfig,mergeConfig} from 'vite';
-import {readFileSync,rmSync} from 'node:fs';
+import {existsSync,readdirSync,readFileSync,rmSync} from 'node:fs';
 import standard from './vite.config';
 import {portalThirdPartyNotices} from './scripts/qa/portal-third-party-notices.mjs';
 import {isPortalPreviewTarget} from './src/platform/portalPreviewTarget';
@@ -21,10 +21,13 @@ const provider=itch?'':new URL(urls[target]).origin;
 // Deliberately strict in local tests. Additional provider endpoints require separate review.
 const sdkOrigins=provider+(cabinet&&target==='playgama'?' https://playgama.com':'');
 const policy="default-src 'self'; script-src 'self' "+sdkOrigins+"; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: "+sdkOrigins+"; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' "+sdkOrigins+"; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'";
+// Recorded sound of the public package only; the Telegram build never reads this folder.
+const audioDir=new URL('./assets/portal-audio/',import.meta.url);
+const audioFiles=release&&existsSync(audioDir)?readdirSync(audioDir).filter(name=>/^[a-z_]+\.mp3$/.test(name)).sort():[];
 function exact(code:string,from:string,to:string){if(!code.includes(from))throw Error('SDK test entry changed: '+from);return code.replace(from,to)}
 export default mergeConfig(standard,defineConfig({
  envPrefix:'VVR_REAL_TEST_UNUSED_',
- define:{__VVR_PORTAL_RELEASE__:release,__VVR_PORTAL_PREVIEW__:JSON.stringify(target),__ARENA_STAGING__:false,__WORLD_BOSS_URL__:JSON.stringify('')},
+ define:{__VVR_PORTAL_RELEASE__:release,__VVR_PORTAL_AUDIO__:JSON.stringify(audioFiles.map(name=>name.slice(0,-4))),__VVR_PORTAL_PREVIEW__:JSON.stringify(target),__ARENA_STAGING__:false,__WORLD_BOSS_URL__:JSON.stringify('')},
  build:{outDir,emptyOutDir:true,modulePreload:false},
  plugins:[{
   name:'vvr-real-sdk-local-test-entry',enforce:'pre',
@@ -118,6 +121,7 @@ export default mergeConfig(standard,defineConfig({
     "toggle(){if(useGame.getState().recoveryRequired)return;","toggle(){if(portalHeld()||useGame.getState().recoveryRequired)return;"),
     "resume(){const g=useGame.getState();","resume(){if(portalHeld())return;const g=useGame.getState();"),
     "update(dt:number,visualDt=dt/useGame.getState().speed){if(!this.running","update(dt:number,visualDt=dt/useGame.getState().speed){if(portalHeld()||!this.running");
+   if(release&&id.endsWith('/src/game/AudioDirector.ts'))return "export {audio} from '../platform/portalAudio';";
    if(id.endsWith('/src/game/AudioDirector.ts'))return "import {portalMuted} from '../platform/realPortalGate';\n"+exact(exact(code,
     "unlock(enabled:boolean){","unlock(enabled:boolean){enabled=enabled&&!portalMuted();"),
     "frame(s:AudioFrame){","frame(s:AudioFrame){if(portalMuted())s={...s,enabled:false,hidden:true};");
@@ -140,8 +144,17 @@ export default mergeConfig(standard,defineConfig({
    this.emitFile({type:'asset',fileName:'vvr-portal-loading.css',source:readFileSync(new URL('./scripts/portal-loading.css',import.meta.url),'utf8')});
    if(target==='gamepix')this.emitFile({type:'asset',fileName:'vvr-gamepix-config.js',source:"window.GamePixConfig={lifecycle:'manual'};\n"});
    if(target==='playgama')this.emitFile({type:'asset',fileName:'playgama-bridge-config.json',source:'{}\n'});
+   for(const name of [...audioFiles,...(audioFiles.length?['LICENSE.txt']:[])])
+    this.emitFile({type:'asset',fileName:'audio/'+(name==='LICENSE.txt'?'PORTAL-LICENSE.txt':name),source:readFileSync(new URL(name,audioDir))});
   },
- },{
+ },...(release?[{
+  // Runs after the entry plugin: whatever still names browser storage gets memory of the visit instead.
+  name:'vvr-release-no-browser-storage',enforce:'pre' as const,
+  transform(code:string,id:string){
+   if(!/\/src\/.*\.tsx?$/.test(id)||!/\b(?:localStorage|sessionStorage)\b/.test(code))return;
+   return "import {sessionMemory} from '"+new URL('./src/platform/sessionMemory.ts',import.meta.url).pathname+"';\n"+code.replace(/\b(?:localStorage|sessionStorage)\b/g,'sessionMemory');
+  },
+ }]:[]),{
   name:'vvr-sdk-gated-module-entry',enforce:'post',
   transformIndexHtml:{order:'post',handler(html){
    const pattern=/<script\b(?=[^>]*type="module")(?=[^>]*src="([^"]+)")[^>]*><\/script>/g;
@@ -150,10 +163,17 @@ export default mergeConfig(standard,defineConfig({
    const loader='<div id="vvr-portal-loading" class="vvr-portal-loading" data-phase="sdk"><div class="vvr-portal-loading-inner"><h1>VIKING VS ROME</h1><div class="vvr-portal-spinner" aria-hidden="true"></div><p id="vvr-portal-loading-message" role="status" aria-live="polite">Loading game services…</p></div></div>';
    if(itch)return html.replace('</head>','<link rel="stylesheet" href="./vvr-portal-loading.css"></head>')
     .replace('<div id="root"></div>',loader.replace('Loading game services…','Local QA only · Loading…')+'<div id="root" inert aria-busy="true"></div>');
+   if(release){
+    // Playgama required steps: Bridge is the first script of <head>, and nothing of the game loads or shows before initialize().
+    const style=/<link rel="stylesheet"[^>]*href="(\.\/assets\/[^"]+\.css)"[^>]*>/g,styles=[...html.matchAll(style)];
+    if(styles.length!==1)throw Error('Expected one built stylesheet, found '+styles.length);
+    return exact(exact(exact(html.replace(pattern,'').replace(style,''),'<head>','<head><script src="'+urls[target]+'"></script>'),
+     '</head>','<link rel="stylesheet" href="./vvr-portal-loading.css"></head>'),'<div id="root"></div>',loader.replace(' data-phase="sdk"',' data-phase="sdk" hidden')+'<div id="root" inert aria-busy="true"></div>')
+     .replace('</body>','<script defer src="./vvr-sdk-bootstrap.js" data-target="'+target+'" data-mode="'+mode+'" data-sdk="'+urls[target]+'" data-style="'+styles[0][1]+'" data-entry="'+entry+'"></script></body>');
+   }
    return html.replace(pattern,'').replace('</head>','<link rel="stylesheet" href="./vvr-portal-loading.css"></head>')
     .replace('<div id="root"></div>',loader+'<div id="root" inert aria-busy="true"></div>')
-    // Playgama's own build step looks for this ordinary tag; both deferred scripts keep the loader visible.
-    .replace('</body>',(release?'<script src="'+urls[target]+'" defer></script>':'')+'<script defer src="./vvr-sdk-bootstrap.js" data-target="'+target+'" data-mode="'+mode+'" data-sdk="'+urls[target]+'" data-entry="'+entry+'"></script></body>');
+    .replace('</body>','<script defer src="./vvr-sdk-bootstrap.js" data-target="'+target+'" data-mode="'+mode+'" data-sdk="'+urls[target]+'" data-entry="'+entry+'"></script></body>');
   }},
  },...(stripped?[portalThirdPartyNotices({root:process.cwd(),target})]:[])],
 }));

@@ -131,6 +131,15 @@ export function startPortalReal(hooks:Hooks){
    }
    if(target==='playgama'){
     pg!.setGameLoadingProgress(100);boot!.events.push('loading:100');
+    if(__VVR_PORTAL_RELEASE__){
+     // The message means "the player can play": open the game first, let that frame be drawn, then say it once.
+     w.__VVR_PORTAL_LOADING__?.finish();interactive=true;root.inert=portalHeld();play();
+     requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(disposed||boot!.error)return;
+      void Promise.resolve().then(()=>pg!.platform.sendMessage('game_ready')).then(()=>{boot!.events.push('game_ready')},()=>{boot!.events.push('game_ready:refused')});
+     }));
+     return;
+    }
     await pg!.platform.sendMessage('game_ready');boot!.events.push('game_ready');
    }
    if(disposed||boot!.error)return;

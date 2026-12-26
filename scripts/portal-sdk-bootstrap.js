@@ -7,7 +7,7 @@
  const root=document.getElementById('root');
  const overlay=document.getElementById('vvr-portal-loading'),message=document.getElementById('vvr-portal-loading-message');
  const status={target,initialized:false,events:[],error:null};
- let moduleDeadline,finished=false,language=target==='crazygames'?'en':navigator.language;
+ let moduleDeadline,finished=false,language=target==='crazygames'||release?'en':navigator.language;
  function display(phase){
   const ru=/^ru(?:[-_]|$)/i.test(language||'');
   const labels=ru?{sdk:'Подключение игровых сервисов…',game:'Загрузка игры…',failed:finished?'Игра остановлена для защиты прогресса. Последние изменения могли не сохраниться.':'Не удалось запустить игру. Попробуйте обновить страницу.'}:{sdk:'Loading game services…',game:'Loading game…',failed:finished?'Game stopped to protect progress. Recent changes may not be saved.':'Unable to start the game. Try reloading the page.'};
@@ -25,7 +25,7 @@
   finish(){clearTimeout(moduleDeadline);if(status.error)return;finished=true;overlay.hidden=true;root.setAttribute('aria-busy','false');},
   fail(){clearTimeout(moduleDeadline);root.inert=true;root.setAttribute('aria-busy','false');display('failed');}
  };
- display('sdk');
+ if(!release)display('sdk'); // Playgama: no game screen before Bridge is initialized
  window.__VVR_SDK_BOOT__=status;
  function fail(error){
   status.error=String(error instanceof Error?error.message:error);
@@ -37,7 +37,7 @@
   return Promise.race([promise,new Promise((_,reject)=>timer=setTimeout(()=>reject(new Error('SDK initialization timed out')),release?40000:18000))]).finally(()=>clearTimeout(timer));
  }
  async function loadSdk(){
-  if(release)return; // ordinary deferred tag in index.html, already executed
+  if(release)return; // first script of <head>, already executed
   const provider=document.createElement('script');provider.src=sdkUrl;provider.async=true;
   try{
    await timeout(new Promise((resolve,reject)=>{
@@ -93,6 +93,10 @@
   display('game');
   status.initialized=true;
   moduleDeadline=setTimeout(()=>fail(Error('Game did not become ready')),45000);
+  if(release)await new Promise((resolve,reject)=>{
+   const style=document.createElement('link');style.rel='stylesheet';style.href=script.dataset.style;
+   style.onload=resolve;style.onerror=()=>reject(Error('Game styles failed'));document.head.appendChild(style);
+  });
   const mod=document.createElement('script');
   mod.type='module';mod.src=entry;
   mod.onerror=()=>fail(new Error('Game module failed'));

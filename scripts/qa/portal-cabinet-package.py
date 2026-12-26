@@ -28,7 +28,9 @@ assert sum(p.stat().st_size for p in files)<=50*1024*1024, "Uncompressed budget 
 html=(root/"index.html").read_text()
 if release:
     assert not re.search(r"QA ONLY|TEST ONLY|Content-Security-Policy",html), "QA fence left in the public page"
-    assert html.count(f'<script src="{urls[target]}" defer></script>')==1, "Ordinary Bridge tag required by Playgama"
+    tag=f'<head><script src="{urls[target]}"></script>'
+    assert tag in html and html.count(f'src="{urls[target]}"')==1, "Bridge must be the first script of <head>, not deferred"
+    assert not re.search(r'<link[^>]+href="\./assets/',html), "Game styles must wait for Bridge"
     assert all(p.relative_to(root).as_posix().isascii() and " " not in p.name for p in files), "Latin paths only"
 else:
     assert "CABINET QA ONLY" in html and "REAL SDK LOCAL TEST ONLY" not in html
@@ -53,6 +55,13 @@ assert any(namespace in p.read_text() for p in game_js), "Missing isolated save 
 if target=="playgama":
     assert any(progress in p.read_text() for p in game_js)
 failures=[]
+if release:
+    for p in game_js:
+        for marker in ("localStorage","sessionStorage","indexedDB","createOscillator"):
+            if marker in p.read_text(): failures.append((p.name,marker))
+    music=[f"music_{mood}.mp3" for mood in ("city","tense","boss")]
+    absent=[name for name in music if not (root/"audio"/name).is_file()]
+    if absent: print("NOT READY FOR UPLOAD, music missing:",", ".join(absent))
 for p in game_js:
     content=p.read_text()
     for marker in ("__VVR_PORTAL_TEST__", "__lootborn", "lootborn-portal-sdk-test-v1:", "vvr_sdk_test_progress_v1")+(("lootborn-portal-cabinet-v1:","vvr_cabinet_progress_v1","Playgama: save") if release else ()):
