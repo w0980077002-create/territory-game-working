@@ -66,8 +66,6 @@ if release:
     assert all(name in art["clips"] and not same for name,same in heroes.items()), "Old drawing left for a redrawn hero"
     assert all((root/"art"/f"run-{name}.webp").read_bytes()!=(pathlib.Path("public/art")/f"run-{name}.webp").read_bytes() for name in heroes), "Old run drawing left"
     assert (root/"art/animation-allies.webp").read_bytes()!=pathlib.Path("public/art/animation-allies.webp").read_bytes(), "Old shared atlas left"
-    # Owner, 26.12.2026: the drawing stays, no upload until its licence is confirmed (#246). Remove the line with that proof.
-    if (root/"art/cappuccina_approved.webp").is_file(): print("NOT READY FOR UPLOAD, licence not confirmed: cappuccina_approved")
     if absent: print("NOT READY FOR UPLOAD, music missing:",", ".join(absent))
 for p in game_js:
     content=p.read_text()

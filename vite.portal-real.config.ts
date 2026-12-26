@@ -38,6 +38,7 @@ export default mergeConfig(standard,defineConfig({
   transform(code,id){
    if(id.endsWith('/src/main.tsx')){
     if(target==='crazygames')code=exact(code,"import './ui/pveSideSize.css';","import './ui/pveSideSize.css';\nimport './ui/crazygamesLayout.css';");
+    if(release)code=exact(code,"import './ui/pveSideSize.css';","import './ui/pveSideSize.css';\nimport './ui/portalLayout.css';");
     if(stripped){
      const begin=code.indexOf('// Test hook for isolated');
      const end=code.indexOf("createRoot(document.getElementById('root')!).render(<App/>);");

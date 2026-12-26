@@ -160,6 +160,21 @@ async function desktopPlayer(browser,base){
  await page.reload();await page.locator('#vvr-portal-retry').waitFor({timeout:30000});
  await finish(s);console.log('standalone Bridge: reload keeps progress, pause, sizes, readable failure with a Reload button PASS');
 }
+// The window spots Playgama's QA Tool failed: cut Collect button, pack counts over the name, words broken in the middle.
+async function layout(browser,base){
+ const s=await open(browser,base,{viewport:{width:640,height:640},locale:'ru-RU'}),{page}=s,bad=[];
+ for(const [width,height] of [[640,640],[320,568],[390,844],[960,540],[1280,720]]){await page.setViewportSize({width,height});await page.waitForTimeout(300);
+  for(const name of ['Карта','Магазин','Приключения']){await page.locator('.game button',{hasText:name}).last().click();await page.waitForTimeout(500);
+   const found=await page.evaluate(()=>{const box=e=>e.getBoundingClientRect(),panel=document.querySelector('[data-panel]'),out=[],range=document.createRange();
+    const collect=panel.querySelector('.mine-collection .action');if(collect&&box(collect).bottom>box(panel.querySelector('.modal-body')).bottom)out.push('cut button');
+    for(const item of panel.querySelectorAll('.shop-item')){range.selectNodeContents([...item.children].find(e=>e.tagName==='STRONG'));const label=box(range);
+     for(const badge of item.querySelectorAll('.shop-item-picture strong')){const b=box(badge);if(b.right>label.left&&b.left<label.right&&b.bottom>label.top+1)out.push('count over '+item.innerText.trim())}}
+    const walk=document.createTreeWalker(panel,NodeFilter.SHOW_TEXT);while(walk.nextNode())for(const word of walk.currentNode.data.matchAll(/[\p{L}]{4,}/gu)){range.setStart(walk.currentNode,word.index);range.setEnd(walk.currentNode,word.index+word[0].length);
+     if(new Set([...range.getClientRects()].map(r=>Math.round(r.top))).size>1)out.push('broken word '+word[0])}
+    return out});
+   bad.push(...found.map(x=>width+'x'+height+' '+name+': '+x));await page.locator('[data-panel] button.close').first().click();await page.waitForTimeout(200)}}
+ assert.deepEqual(bad,[]);await finish(s);console.log('windows at five sizes: nothing cut, overlapped or broken PASS');
+}
 server.listen(0,'127.0.0.1',async()=>{const base='http://127.0.0.1:'+server.address().port+'/';const browser=await chromium.launch({args:['--no-sandbox'],executablePath:process.env.CHROMIUM_PATH||undefined});
- try{const done=await Promise.allSettled([newGuest(browser,base),startOrder(browser,base),desktopPlayer(browser,base),strongSave(browser,base).then(async seed=>{const all=await Promise.allSettled([...['show','empty','throw'].map(mode=>adOutcome(browser,base,seed,mode)),music(browser,base,seed)]);for(const r of all)if(r.status==='rejected')throw r.reason})]);for(const r of done)if(r.status==='rejected'){console.error(r.reason);process.exitCode=1}}
+ try{const done=await Promise.allSettled([newGuest(browser,base),startOrder(browser,base),desktopPlayer(browser,base),layout(browser,base),strongSave(browser,base).then(async seed=>{const all=await Promise.allSettled([...['show','empty','throw'].map(mode=>adOutcome(browser,base,seed,mode)),music(browser,base,seed)]);for(const r of all)if(r.status==='rejected')throw r.reason})]);for(const r of done)if(r.status==='rejected'){console.error(r.reason);process.exitCode=1}}
  finally{await browser.close();server.close()}});
