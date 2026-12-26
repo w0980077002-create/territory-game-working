@@ -4,7 +4,7 @@ import {setPortalHold,setPortalMute,portalHeld} from './platform/realPortalGate'
 import {createPortalSuspension,type PortalHoldReason} from './platform/portalSuspension';
 import {platform} from './platform';
 import {playgamaProgress} from './platform/playgamaProgressRuntime';
-import {createStageBreak} from './platform/playgamaStageBreak';
+import {createStageBreak,requestInterstitial,type InterstitialAds} from './platform/playgamaStageBreak';
 import type {CrazyGamesLifecycleSdk} from './platform/crazygamesLifecycle';
 import type {GamePixLifecycleSdk} from './platform/gamepixLifecycle';
 import type {PlaygamaLifecycleSdk} from './platform/playgamaLifecycle';
@@ -13,7 +13,7 @@ declare const __VVR_PORTAL_RELEASE__:boolean;
 type Status={target:string;initialized:boolean;events:string[];error:string|null};
 type PlaygamaSdk=PlaygamaLifecycleSdk&{
  setGameLoadingProgress(n:number):void;
- advertisement?:{isInterstitialSupported?:boolean;showInterstitial?():unknown};
+ advertisement?:InterstitialAds;
  EVENT_NAME:{PAUSE_STATE_CHANGED:string;AUDIO_STATE_CHANGED:string};
  platform:PlaygamaLifecycleSdk['platform']&{
   on(event:string,handler:(value:boolean)=>void):unknown;
@@ -116,11 +116,10 @@ export function startPortalReal(hooks:Hooks){
  const guard=(event:Event)=>{if(portalHeld()){event.preventDefault();event.stopImmediatePropagation()}};
  const guarded=['click','pointerdown','keydown','touchstart'] as const;
  for(const event of guarded)document.addEventListener(event,guard,{capture:true,passive:false});
- // Playgama requires its own ad break between levels. No reward is tied to it, so the economy is untouched.
- const stageBreak=__VVR_PORTAL_RELEASE__&&target==='playgama'?createStageBreak(()=>{
-  const ads=pg?.advertisement;if(!interactive||portalHeld()||!ads?.isInterstitialSupported)return false;
-  void Promise.resolve(ads.showInterstitial?.()).catch(()=>{/* no ad available */});return true;
- }):undefined;
+ // Playgama requires its own ad break between levels. The store reports the stage from inside the victory, so ask after it.
+ const stageBreak=__VVR_PORTAL_RELEASE__&&target==='playgama'?createStageBreak(()=>setTimeout(()=>{
+  if(interactive&&!disposed&&!portalHeld())requestInterstitial(pg?.advertisement);
+ },0)):undefined;
  const unsubscribe=hooks.subscribe(()=>{play();if(stageBreak)stageBreak(hooks.read().stage)});
  async function ready(){
   if(disposed||interactive||boot!.error)return;
