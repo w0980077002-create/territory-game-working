@@ -1,0 +1,42 @@
+name: GamePix local candidate (no deployment)
+on:
+  pull_request:
+    branches: [codex/portal-current-save-20261225]
+permissions:
+  contents: read
+concurrency:
+  group: gamepix-local-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  candidate:
+    if: github.head_ref == 'codex/gamepix-local-candidate-20261226'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VVR_PORTAL_PREVIEW: gamepix
+      VVR_PORTAL_MODE: local
+      VVR_GAMEPIX_CANDIDATE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc -b
+      - run: npx tsx --test tests/*.test.ts
+      - run: npx vite build --config vite.portal-real.config.ts
+      - run: python3 scripts/qa/gamepix-local-assets.py
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/qa/gamepix-local-candidate.cjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VVR-gamepix-LOCAL-CANDIDATE-DO-NOT-UPLOAD
+          path: |
+            .tmp/gamepix-local-handoff/*.zip
+            .tmp/gamepix-local-handoff/*.sha256
+            .tmp/gamepix-local-shots/*.png
+          retention-days: 7
+          if-no-files-found: warn
