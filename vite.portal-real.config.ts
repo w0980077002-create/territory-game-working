@@ -14,8 +14,12 @@ if(mode!=='local'&&mode!=='cabinet'&&mode!=='release')throw Error('Unknown porta
 const release=mode==='release';
 if(release&&target!=='playgama')throw Error('Public package is prepared for Playgama only');
 if(itch&&mode!=='local')throw Error('itch.io is local QA only; no cabinet package');
-const cabinet=mode==='cabinet',stripped=cabinet||itch||release,namespace=itch?'itch-local-qa-v1':release?'portal-release-v1':cabinet?'portal-cabinet-v1':'portal-sdk-test-v1';
-const outDir='.tmp/'+(itch?'itch-local-qa':release?'portal-release':cabinet?'portal-cabinet':'portal-real')+'/'+target;
+// GamePix candidate is strictly local: reuse the redrawn heroes and audio without repurposing a Playgama ZIP or removing the SDK QA host fence.
+const gamepixCandidate=process.env.VVR_GAMEPIX_CANDIDATE==='1';
+if(gamepixCandidate&&(target!=='gamepix'||mode!=='local'))throw Error('GamePix player-assets candidate is local QA only');
+const playerAssets=release||gamepixCandidate;
+const cabinet=mode==='cabinet',stripped=cabinet||itch||playerAssets,namespace=itch?'itch-local-qa-v1':release?'portal-release-v1':gamepixCandidate?'gamepix-candidate-v1':cabinet?'portal-cabinet-v1':'portal-sdk-test-v1';
+const outDir='.tmp/'+(itch?'itch-local-qa':release?'portal-release':gamepixCandidate?'portal-gamepix-candidate':cabinet?'portal-cabinet':'portal-real')+'/'+target;
 const urls={crazygames:'https://sdk.crazygames.com/crazygames-sdk-v3.js',gamepix:'https://integration.gamepix.com/sdk/v3/gamepix.sdk.js',playgama:'https://bridge.playgama.com/v2/stable/playgama-bridge.js',itchio:''} as const;
 const provider=itch?'':new URL(urls[target]).origin;
 // Deliberately strict in local tests. Additional provider endpoints require separate review.
@@ -23,7 +27,7 @@ const sdkOrigins=provider+(cabinet&&target==='playgama'?' https://playgama.com':
 const policy="default-src 'self'; script-src 'self' "+sdkOrigins+"; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: "+sdkOrigins+"; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' "+sdkOrigins+"; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'";
 // Recorded sound of the public package only; the Telegram build never reads this folder.
 const audioDir=new URL('./assets/portal-audio/',import.meta.url);
-const audioFiles=release&&existsSync(audioDir)?readdirSync(audioDir).filter(name=>/^[a-z_]+\.mp3$/.test(name)).sort():[];
+const audioFiles=playerAssets&&existsSync(audioDir)?readdirSync(audioDir).filter(name=>/^[a-z_]+\.mp3$/.test(name)).sort():[];
 // New heroes of the public package (scripts/prepare_portal_art.py). Telegram and the QA builds keep their own drawings.
 const heroArtDir=new URL('./assets/portal-art/',import.meta.url),heroArtData=new URL('portal-art.json',heroArtDir).pathname;
 const heroWords=[['Стрелы издалека','Камни издалека'],['Arrows from afar','Stones from afar'],['Стрелы замедляют цель','Камни замедляют цель'],['Arrows slow the target','Stones slow the target'],
@@ -31,14 +35,14 @@ const heroWords=[['Стрелы издалека','Камни издалека']
 function exact(code:string,from:string,to:string){if(!code.includes(from))throw Error('SDK test entry changed: '+from);return code.replace(from,to)}
 export default mergeConfig(standard,defineConfig({
  envPrefix:'VVR_REAL_TEST_UNUSED_',
- define:{__VVR_PORTAL_RELEASE__:release,__VVR_PORTAL_AUDIO__:JSON.stringify(audioFiles.map(name=>name.slice(0,-4))),__VVR_PORTAL_PREVIEW__:JSON.stringify(target),__ARENA_STAGING__:false,__WORLD_BOSS_URL__:JSON.stringify('')},
+ define:{__VVR_PORTAL_RELEASE__:release,__VVR_GAMEPIX_CANDIDATE__:gamepixCandidate,__VVR_PORTAL_AUDIO__:JSON.stringify(audioFiles.map(name=>name.slice(0,-4))),__VVR_PORTAL_PREVIEW__:JSON.stringify(target),__ARENA_STAGING__:false,__WORLD_BOSS_URL__:JSON.stringify('')},
  build:{outDir,emptyOutDir:true,modulePreload:false},
  plugins:[{
   name:'vvr-real-sdk-local-test-entry',enforce:'pre',
   transform(code,id){
    if(id.endsWith('/src/main.tsx')){
     if(target==='crazygames')code=exact(code,"import './ui/pveSideSize.css';","import './ui/pveSideSize.css';\nimport './ui/crazygamesLayout.css';");
-    if(release)code=exact(code,"import './ui/pveSideSize.css';","import './ui/pveSideSize.css';\nimport './ui/portalLayout.css';");
+    if(playerAssets)code=exact(code,"import './ui/pveSideSize.css';","import './ui/pveSideSize.css';\nimport './ui/portalLayout.css';");
     if(stripped){
      const begin=code.indexOf('// Test hook for isolated');
      const end=code.indexOf("createRoot(document.getElementById('root')!).render(<App/>);");
@@ -69,7 +73,10 @@ export default mergeConfig(standard,defineConfig({
     return code.slice(0,begin)+code.slice(end);
    }
    // The public package has recorded music: a new guest hears it from the first tap. Saved choices are kept.
-   if(release&&id.endsWith('/src/core/store.ts'))code=exact(code,'sound:false,','sound:true,');
+   if(playerAssets&&id.endsWith('/src/core/store.ts')){
+    code=exact(code,'sound:false,','sound:true,');
+    if(gamepixCandidate)return code; // GamePix is not routed through Playgama's storage transform below.
+   }
    if(target==='playgama'&&['/src/core/store.ts','/src/core/saveChoice.ts','/src/core/conflictBackup.ts'].some(path=>id.endsWith(path)))
     return "import {playgamaGameStorage} from '../platform/playgamaProgressRuntime';\n"+code.replace(/\blocalStorage\b/g,'playgamaGameStorage');
    if(target==='playgama'&&id.endsWith('/src/core/lootStorage.ts'))
@@ -80,7 +87,7 @@ export default mergeConfig(standard,defineConfig({
      "const saved=getPlaygamaLanguage();if(saved)return saved;"),
      "try{localStorage.setItem(KEY,next)}catch{/* storage blocked */}\n location.reload();",
      "void commitPlaygamaLanguage(next).then(ok=>{if(ok)location.reload()});");
-    return exact(exact(code,"const KEY='vvr-lang';","const KEY='vvr-"+(itch?'itch-local-qa':release?'release':cabinet?'cabinet':'sdk-test')+"-lang:"+target+"';"),
+    return exact(exact(code,"const KEY='vvr-lang';","const KEY='vvr-"+(itch?'itch-local-qa':release?'release':gamepixCandidate?'gamepix-candidate':cabinet?'cabinet':'sdk-test')+"-lang:"+target+"';"),
     "const tg=telegramLanguage();","const sdkLang=(window as unknown as {__VVR_SDK_BOOT__?:{language?:string}}).__VVR_SDK_BOOT__?.language;\n if(sdkLang)return /^ru(?:[-_]|$)/i.test(sdkLang)?'ru':'en';\n const tg=undefined as string|undefined;");
    }
    if(id.endsWith('/src/ui/App.tsx')){
@@ -128,7 +135,9 @@ export default mergeConfig(standard,defineConfig({
     "toggle(){if(useGame.getState().recoveryRequired)return;","toggle(){if(portalHeld()||useGame.getState().recoveryRequired)return;"),
     "resume(){const g=useGame.getState();","resume(){if(portalHeld())return;const g=useGame.getState();"),
     "update(dt:number,visualDt=dt/useGame.getState().speed){if(!this.running","update(dt:number,visualDt=dt/useGame.getState().speed){if(portalHeld()||!this.running");
-   if(release&&id.endsWith('/src/game/AudioDirector.ts'))return "export {audio} from '../platform/portalAudio';";
+   if(playerAssets&&id.endsWith('/src/game/AudioDirector.ts'))return "export {audio} from '../platform/portalAudio';";
+   // GamePix pause/resume includes mute. Preserve player mute and independent visibility holds.
+   if(gamepixCandidate&&id.endsWith('/src/platform/portalAudio.ts'))return exact(code,"import {portalMuted}","import {portalMuted,portalHeld}").replaceAll("!portalMuted()","!portalMuted()&&!portalHeld()");
    if(id.endsWith('/src/game/AudioDirector.ts'))return "import {portalMuted} from '../platform/realPortalGate';\n"+exact(exact(code,
     "unlock(enabled:boolean){","unlock(enabled:boolean){enabled=enabled&&!portalMuted();"),
     "frame(s:AudioFrame){","frame(s:AudioFrame){if(portalMuted())s={...s,enabled:false,hidden:true};");
@@ -140,12 +149,12 @@ export default mergeConfig(standard,defineConfig({
    if(release)return exact(exact(exact(exact(html,telegram,''),'<html lang="ru">','<html lang="en">'),'<title>Viking vs Rome · Lootborn Saga</title>','<title>VIKING VS ROME</title>'),
     'Сражайся в Ледяных вершинах. Добыча, герои и крылья — Viking vs Rome.','Fight the legions, collect gear and lead your Viking hero.');
    return exact(exact(html,telegram,''),'<head>','<head><meta http-equiv="Content-Security-Policy" content="'+policy+'">'+configScript)
-    .replace('<title>','<title>'+(itch?'ITCH.IO LOCAL QA ONLY':cabinet?'CABINET QA ONLY':'REAL SDK LOCAL TEST ONLY')+' · '+target+' · ');
+    .replace('<title>','<title>'+(itch?'ITCH.IO LOCAL QA ONLY':gamepixCandidate?'GAMEPIX LOCAL CANDIDATE ONLY':cabinet?'CABINET QA ONLY':'REAL SDK LOCAL TEST ONLY')+' · '+target+' · ');
   }},
   closeBundle(){if(stripped){for(const file of ['tonconnect-manifest.json','tonconnect-icon.png','fonts/OFL-RobotoCondensed.txt'])rmSync(outDir+'/'+file,{force:true});}},
   generateBundle(){
    // Only immutable QA packages, never standard/live builds.
-   if(stripped)for(const file of ['Apache-2.0.txt',...(release?['RobotoCondensed-NOTICE.txt','RobotoCondensed-OFL.txt']:['RobotoCondensed-QA-NOTICE.txt'])])
+   if(stripped)for(const file of ['Apache-2.0.txt',...(playerAssets?['RobotoCondensed-NOTICE.txt','RobotoCondensed-OFL.txt']:['RobotoCondensed-QA-NOTICE.txt'])])
     this.emitFile({type:'asset',fileName:'fonts/'+file,source:readFileSync(new URL('./scripts/qa/font-notices/'+file,import.meta.url))});
    if(!itch)this.emitFile({type:'asset',fileName:'vvr-sdk-bootstrap.js',source:readFileSync(new URL('./scripts/portal-sdk-bootstrap.js',import.meta.url),'utf8')});
    this.emitFile({type:'asset',fileName:'vvr-portal-loading.css',source:readFileSync(new URL('./scripts/portal-loading.css',import.meta.url),'utf8')});
@@ -161,7 +170,7 @@ export default mergeConfig(standard,defineConfig({
    if(!/\/src\/.*\.tsx?$/.test(id)||!/\b(?:localStorage|sessionStorage)\b/.test(code))return;
    return "import {sessionMemory} from '"+new URL('./src/platform/sessionMemory.ts',import.meta.url).pathname+"';\n"+code.replace(/\b(?:localStorage|sessionStorage)\b/g,'sessionMemory');
   },
- },{
+ }]:[]),...(playerAssets?[{
   // Same hero ids, roles, damage and reach: only drawings and the points measured on them change.
   name:'vvr-release-heroes',enforce:'pre' as const,
   transform(code:string,id:string){

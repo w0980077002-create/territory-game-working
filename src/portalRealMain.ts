@@ -7,9 +7,11 @@ import {playgamaProgress} from './platform/playgamaProgressRuntime';
 import {createStageBreak,requestInterstitial,type InterstitialAds} from './platform/playgamaStageBreak';
 import type {CrazyGamesLifecycleSdk} from './platform/crazygamesLifecycle';
 import type {GamePixLifecycleSdk} from './platform/gamepixLifecycle';
+import {createGamePixInterstitial,type GamePixAds} from './platform/gamepixInterstitial';
 import type {PlaygamaLifecycleSdk} from './platform/playgamaLifecycle';
 
 declare const __VVR_PORTAL_RELEASE__:boolean;
+declare const __VVR_GAMEPIX_CANDIDATE__:boolean;
 type Status={target:string;initialized:boolean;events:string[];error:string|null};
 type PlaygamaSdk=PlaygamaLifecycleSdk&{
  setGameLoadingProgress(n:number):void;
@@ -21,7 +23,7 @@ type PlaygamaSdk=PlaygamaLifecycleSdk&{
   isPaused?:boolean;
  };
 };
-type Globals=Window&{__VVR_PORTAL_LOADING__?:{finish:()=>void;fail:()=>void};__VVR_SDK_BOOT__?:Status;CrazyGames?:{SDK:CrazyGamesLifecycleSdk};GamePix?:GamePixLifecycleSdk;bridge?:PlaygamaSdk};
+type Globals=Window&{__VVR_PORTAL_LOADING__?:{finish:()=>void;fail:()=>void};__VVR_SDK_BOOT__?:Status;CrazyGames?:{SDK:CrazyGamesLifecycleSdk};GamePix?:GamePixLifecycleSdk&{ads?:GamePixAds};bridge?:PlaygamaSdk};
 type PreviewState={running:boolean;panel:string|null;kills:number;stage:number;recoveryRequired:boolean};
 type Hooks={read:()=>PreviewState;subscribe:(handler:()=>void)=>()=>void;saveKey:string;
  pause:()=>void;resume:()=>void;audio:()=>void;validateSave:(raw:string)=>boolean};
@@ -120,7 +122,14 @@ export function startPortalReal(hooks:Hooks){
  const stageBreak=__VVR_PORTAL_RELEASE__&&target==='playgama'?createStageBreak(()=>setTimeout(()=>{
   if(interactive&&!disposed&&!portalHeld())requestInterstitial(pg?.advertisement);
  },0)):undefined;
- const unsubscribe=hooks.subscribe(()=>{play();if(stageBreak)stageBreak(hooks.read().stage)});
+ // The local-only GamePix candidate exercises the actual v3 API, never another portal's ads.
+ const gamepixAd=__VVR_GAMEPIX_CANDIDATE__&&target==='gamepix'?createGamePixInterstitial(gp?.ads):undefined;
+ const gamepixStageBreak=gamepixAd?createStageBreak(()=>setTimeout(()=>{
+  if(interactive&&!disposed&&!portalHeld())void gamepixAd();
+ },0)):undefined;
+ // Prime the local candidate's initial stage, so loading a save cannot trigger an ad.
+ if(gamepixStageBreak)gamepixStageBreak(hooks.read().stage);
+ const unsubscribe=hooks.subscribe(()=>{play();if(stageBreak)stageBreak(hooks.read().stage);if(gamepixStageBreak)gamepixStageBreak(hooks.read().stage)});
  async function ready(){
   if(disposed||interactive||boot!.error)return;
   try{
