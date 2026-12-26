@@ -30,7 +30,9 @@ test('only files are played: own recording first, silence for a missing one, mus
 test('a muted platform creates no sound at all until it allows it',async()=>{
  const {ctx,started}=setup(['hit']);const audio=new PortalAudio([],'./');
  setPortalMute(true);audio.unlock(true);assert.equal(audio.contexts,0);
- setPortalMute(false);audio.unlock(true);audio.frame(frame);await settle();assert.equal(ctx.state,'running');
+ audio.frame(frame);assert.equal(audio.contexts,0);
+ setPortalMute(false);audio.frame(frame);await settle();assert.equal(ctx.state,'running','unmuting outside the game needs no second tap');
+ const untouched=new PortalAudio([],'./');untouched.frame(frame);assert.equal(untouched.contexts,0,'nothing before the first tap');
  setPortalMute(true);audio.frame(frame);audio.play('hit');assert.deepEqual(started,[]);
  await new Promise(resolve=>setTimeout(resolve,300));assert.equal(ctx.state,'suspended');setPortalMute(false);
 });

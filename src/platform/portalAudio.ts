@@ -22,13 +22,16 @@ type Track={mood:Mood;gain?:GainNode;source?:AudioBufferSourceNode};
 export class PortalAudio {
  ctx?:AudioContext;contexts=0;
  private master?:GainNode;private world?:GainNode;private fx?:GainNode;
- private wanted=false;private audible=false;private voices=0;private last=new Map<Sfx,number>();
+ private wanted=false;private touched=false;private audible=false;private voices=0;private last=new Map<Sfx,number>();
  private files=new Map<string,Promise<AudioBuffer|undefined>>();private ready=new Map<string,AudioBuffer>();
  private track?:Track;private suspendTimer?:ReturnType<typeof setTimeout>;
  constructor(private own:readonly string[],private base:string){}
  /** Call from a user gesture. Safe to call repeatedly: there is only ever one context. */
  unlock(enabled:boolean){
-  this.wanted=enabled&&!portalMuted();if(!this.wanted)return;
+  this.wanted=enabled&&!portalMuted();this.touched||=enabled;if(!this.wanted)return;
+  this.open();
+ }
+ private open(){
   try{
    if(!this.ctx){
     const Ctor=globalThis.AudioContext;if(!Ctor)return;
@@ -49,7 +52,10 @@ export class PortalAudio {
  }
  /** Once per animation frame, and once more on every pause, mute or hidden page. */
  frame(s:AudioFrame){
-  const c=this.ctx;this.wanted=s.enabled&&!portalMuted();if(!c||!this.master||!this.world)return;
+  this.wanted=s.enabled&&!portalMuted();
+  // The first tap may fall on a muted platform. Its button is outside the game, so nobody taps here again after unmuting.
+  if(!this.ctx&&this.touched&&this.wanted&&!s.hidden)this.open();
+  const c=this.ctx;if(!c||!this.master||!this.world)return;
   const now=c.currentTime;this.audible=this.wanted&&!s.hidden;
   if(!this.audible){
    this.master.gain.setTargetAtTime(0,now,.05);

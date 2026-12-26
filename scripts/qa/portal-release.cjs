@@ -28,7 +28,7 @@ async function open(browser,url,options,cloud,{lang,mute,sdkGate}={}){
   // Bridge may use browser storage itself; the game's own scripts may not.
   for(const name of ['getItem','setItem','removeItem']){const real=Storage.prototype[name];Storage.prototype[name]=function(...a){if(/\/assets\/|vvr-sdk-bootstrap/.test(Error().stack.split('\n')[2]))window.__direct.push(name+':'+a[0]);return real.apply(this,a)}}});
  if(lang)await context.addInitScript(lang=>{window.__lang=lang},lang);
- if(mute)await context.addInitScript(()=>{let real;Object.defineProperty(window,'bridge',{configurable:true,get:()=>real,set(value){real=value;const init=value.initialize.bind(value);value.initialize=async(...a)=>{const r=await init(...a);Object.defineProperty(value.platform,'isAudioEnabled',{configurable:true,get:()=>false});return r}}})});
+ if(mute)await context.addInitScript(()=>{let real;Object.defineProperty(window,'bridge',{configurable:true,get:()=>real,set(value){real=value;const init=value.initialize.bind(value);value.initialize=async(...a)=>{const r=await init(...a);let enabled=false;Object.defineProperty(value.platform,'isAudioEnabled',{configurable:true,get:()=>enabled});let proto=value.platform;while(!Object.hasOwn(proto,'on'))proto=Object.getPrototypeOf(proto);const on=Object.getOwnPropertyDescriptor(proto,'on').value.bind(value.platform);Object.defineProperty(value.platform,'on',{configurable:true,value:(name,f)=>{if(name===value.EVENT_NAME.AUDIO_STATE_CHANGED)window.__unmute=()=>{enabled=true;f(true)};return on(name,f)}});return r}}})});
  await context.route('**/*',route=>{const u=new URL(route.request().url());
   if(u.hostname==='127.0.0.1')return route.continue();
   if(u.origin===new URL(cdn).origin)return process.env.BRIDGE_FILE?route.fulfill({contentType:'text/javascript',body:fs.readFileSync(process.env.BRIDGE_FILE)}):route.continue();
@@ -75,6 +75,9 @@ async function startOrder(browser,base){
  assert.deepEqual(await page.evaluate(()=>({canvas:document.querySelectorAll('canvas').length,loader:!document.querySelector('#vvr-portal-loading').hidden,game:performance.getEntriesByType('resource').filter(r=>/\/(assets|art|fonts)\//.test(r.name)).length,ready:window.__readyCalls})),{canvas:0,loader:false,game:0,ready:undefined},'Game started before Bridge');
  let_go();await ready(page);assert.ok(/[а-яё]/i.test(await text(page)),'Platform language ru ignored');
  await page.locator('button.central').click();await until(page,p=>p.kills>0,60000);assert.ok((await audio(page)).every(state=>state!=='running'),'Sound on a muted platform');
+ // The host's own sound button is outside the game: no tap inside follows it.
+ await page.evaluate(()=>window.__unmute());
+ await page.waitForFunction(()=>window.__audio.some(c=>c.state==='running'),{},{timeout:5000});
  await finish(s);
  const context=await browser.newContext(phone);await context.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
  const page2=await context.newPage();await page2.goto(base+portal);await page2.locator('#vvr-portal-retry').waitFor({timeout:30000});assert.equal(await page2.locator('canvas').count(),0);await context.close();
@@ -164,9 +167,11 @@ async function desktopPlayer(browser,base){
 async function layout(browser,base){
  const s=await open(browser,base,{viewport:{width:640,height:640},locale:'ru-RU'}),{page}=s,bad=[];
  for(const [width,height] of [[640,640],[320,568],[390,844],[960,540],[1280,720]]){await page.setViewportSize({width,height});await page.waitForTimeout(300);
-  for(const name of ['Карта','Магазин','Приключения']){await page.locator('.game button',{hasText:name}).last().click();await page.waitForTimeout(500);
+  for(const name of ['Карта','Магазин','Приключения','Тёмная энергия']){await page.locator('.game button',{hasText:name==='Тёмная энергия'?'Карта':name}).last().click();await page.waitForTimeout(500);
+   if(name==='Тёмная энергия'){await page.locator('[data-panel] button',{hasText:name}).first().click();await page.waitForTimeout(500)}
    const found=await page.evaluate(()=>{const box=e=>e.getBoundingClientRect(),panel=document.querySelector('[data-panel]'),out=[],range=document.createRange();
     const collect=panel.querySelector('.mine-collection .action');if(collect&&box(collect).bottom>box(panel.querySelector('.modal-body')).bottom)out.push('cut button');
+    const hero=panel.querySelector('.dark-core img');if(hero&&box(hero).bottom>box(panel.querySelector('.altar-scene')).bottom)out.push('hero over the storage row');
     for(const item of panel.querySelectorAll('.shop-item')){range.selectNodeContents([...item.children].find(e=>e.tagName==='STRONG'));const label=box(range);
      for(const badge of item.querySelectorAll('.shop-item-picture strong')){const b=box(badge);if(b.right>label.left&&b.left<label.right&&b.bottom>label.top+1)out.push('count over '+item.innerText.trim())}}
     const walk=document.createTreeWalker(panel,NodeFilter.SHOW_TEXT);while(walk.nextNode())for(const word of walk.currentNode.data.matchAll(/[\p{L}]{4,}/gu)){range.setStart(walk.currentNode,word.index);range.setEnd(walk.currentNode,word.index+word[0].length);

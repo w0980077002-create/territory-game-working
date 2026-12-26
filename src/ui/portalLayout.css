@@ -1,4 +1,4 @@
-/* Public Playgama package only: three spots its QA Tool caught in a square window and on narrow phones. */
+/* Public Playgama package only: window spots its QA Tool caught in a square window and on narrow phones. */
 @media (max-height: 700px) {
   .saga-modal[data-panel="port"] .harbor-port { max-height: calc(var(--game-viewport-height,var(--tg-viewport-stable-height,100dvh)) - var(--game-safe-top,0px) - var(--game-safe-bottom,0px) - 160px); }
 }
@@ -15,3 +15,6 @@
 @media (max-width: 340px) {
   .treasure-shop .shop-tabs > button { font-size: 8px; }
 }
+/* In a low wide window the hero grew out of his altar over the storage row. */
+.saga-modal .altar-scene .dark-core { grid-template-rows: minmax(0, 1fr); }
+.saga-modal .altar-scene .dark-core img { min-height: 0; }
