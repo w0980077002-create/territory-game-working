@@ -67,6 +67,8 @@ export default mergeConfig(standard,defineConfig({
     if(begin<0||end<begin)throw Error('SDK test hook changed');
     return code.slice(0,begin)+code.slice(end);
    }
+   // The public package has recorded music: a new guest hears it from the first tap. Saved choices are kept.
+   if(release&&id.endsWith('/src/core/store.ts'))code=exact(code,'sound:false,','sound:true,');
    if(target==='playgama'&&['/src/core/store.ts','/src/core/saveChoice.ts','/src/core/conflictBackup.ts'].some(path=>id.endsWith(path)))
     return "import {playgamaGameStorage} from '../platform/playgamaProgressRuntime';\n"+code.replace(/\blocalStorage\b/g,'playgamaGameStorage');
    if(target==='playgama'&&id.endsWith('/src/core/lootStorage.ts'))

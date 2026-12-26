@@ -21,7 +21,10 @@ async function open(browser,url,options,cloud,{lang,mute,sdkGate}={}){
  const context=await browser.newContext(options),errors=[],outside=new Set(),missing=[];
  if(cloud){await context.exposeFunction('__cloudGet',()=>({...cloud.data}));await context.exposeFunction('__cloudSet',v=>{cloud.data={...v}})}
  await context.addInitScript(()=>{const C=window.AudioContext;window.__audio=[];window.__synth=0;window.__direct=[];
-  window.AudioContext=class extends C{constructor(...a){super(...a);window.__audio.push(this)}createOscillator(){window.__synth++;return super.createOscillator()}createBuffer(...a){window.__synth++;return super.createBuffer(...a)}};
+  window.AudioContext=class extends C{constructor(...a){super(...a);window.__audio.push(this)}createOscillator(){window.__synth++;return super.createOscillator()}createBuffer(...a){window.__synth++;return super.createBuffer(...a)}
+   // What really starts and what really comes out: every started file by length, and the level before the speakers.
+   createBufferSource(){const s=super.createBufferSource(),start=s.start.bind(s),stop=s.stop.bind(s);s.start=(...a)=>{(window.__played=window.__played||[]).push({s,loop:s.loop,length:+s.buffer.duration.toFixed(2)});return start(...a)};s.stop=(...a)=>{s.__stopped=true;return stop(...a)};return s}};
+  const connect=AudioNode.prototype.connect;AudioNode.prototype.connect=function(to,...a){if(to instanceof AudioDestinationNode){const m=window.__meter=this.context.createAnalyser();m.fftSize=2048;connect.call(this,m)}return connect.call(this,to,...a)};
   // Bridge may use browser storage itself; the game's own scripts may not.
   for(const name of ['getItem','setItem','removeItem']){const real=Storage.prototype[name];Storage.prototype[name]=function(...a){if(/\/assets\/|vvr-sdk-bootstrap/.test(Error().stack.split('\n')[2]))window.__direct.push(name+':'+a[0]);return real.apply(this,a)}}});
  if(lang)await context.addInitScript(lang=>{window.__lang=lang},lang);
@@ -52,7 +55,8 @@ async function newGuest(browser,base){
  const cloud={data:{}},s=await open(browser,base+portal,phone,cloud),{page}=s;
  assert.equal(await page.evaluate(()=>window.bridge.platform.id),'playgama');await page.waitForTimeout(500);assert.deepEqual(await page.evaluate(()=>window.__readyCalls),[{loader:false,inert:false,button:true,drawn:true}],'game_ready: once, on a drawn and playable game');
  assert.equal(await page.title(),'VIKING VS ROME');const first=await text(page);clean(first);assert.ok(!/[а-яё]/i.test(first),'Russian text for a German player: '+first.match(/.*[а-яё].*/i)?.[0]);
- await page.locator('button.central').click();await until(page,p=>p.kills>0,60000);await page.screenshot({path:shots+'/phone-battle.png'});
+ assert.equal((await saved(page))?.sound??true,true,'A new guest starts with sound');
+ await page.locator('button.central').click();await until(page,p=>p.kills>0,60000);assert.ok((await audio(page)).includes('running'),'No sound for a new guest');await page.screenshot({path:shots+'/phone-battle.png'});
  assert.deepEqual(await page.evaluate(()=>window.__ads),[],'No ad at the start');await watchHolds(page);
  const next=await until(page,p=>p.stage>=2,200000);
  await page.waitForFunction(()=>window.__ads.length===1,{},{timeout:5000});assert.equal(await held(page),true,'Game must stop for the ad');
@@ -80,7 +84,6 @@ async function startOrder(browser,base){
 async function adOutcome(browser,base,seed,mode){
  const cloud={data:{[KEY]:seed}},s=await open(browser,base+portal,phone,cloud),{page}=s,opened=Date.now();
  await page.evaluate(mode=>{window.__adMode=mode},mode);
- await page.locator('button.side-menu').click();await page.locator('[data-panel="menu"] .menu-settings button').first().click();await page.locator('[data-panel="menu"] button.close').click();
  await page.locator('button.central').click();
  let stage=(await saved(page)).stage,early=0;
  while(!await page.evaluate(()=>window.__ads.length)){
@@ -102,6 +105,36 @@ async function adOutcome(browser,base,seed,mode){
   assert.ok((await audio(page)).every(state=>state!=='running'),'Sound came back after reload');
  }
  await finish(s);console.log('ad outcome',mode,': early stage ends without an ad',early,', battle goes on, progress kept PASS');
+}
+// Recorded music in the running game: seams, all three moods with one track at a time, real level, and a file that never arrives.
+const tracks={city:80,tense:60.95,boss:68.57};
+const looping=page=>page.evaluate(()=>(window.__played||[]).filter(p=>p.loop&&!p.s.__stopped).map(p=>p.length));
+const level=page=>page.evaluate(async()=>{let peak=0;const d=new Float32Array(2048);for(let i=0;i<40;i++){window.__meter.getFloatTimeDomainData(d);for(const v of d)peak=Math.max(peak,Math.abs(v));await new Promise(r=>setTimeout(r,50))}return peak});
+async function music(browser,base,seed){
+ if(!fs.existsSync(dir+'/audio/music_city.mp3')){console.log('music: no recordings in the package, skipped');return}
+ const play=async(change,mood,broken)=>{
+  const raw=JSON.parse(seed),p=JSON.parse(raw.player);change(p);
+  const s=await open(browser,base+portal,phone,{data:{[KEY]:JSON.stringify({...raw,player:JSON.stringify(p)})}},{lang:'en'}),{page}=s;
+  if(broken)await page.route('**/audio/music_*.mp3',route=>route.abort());
+  await page.locator('button.central').click();
+  if(broken){await page.waitForTimeout(3000);assert.deepEqual(await looping(page),[],'Broken music must be silence')}
+  else for(const now of mood==='city'?['city','tense']:[mood]){
+   await page.waitForFunction(length=>(window.__played||[]).some(p=>p.loop&&Math.abs(p.length-length)<.06),tracks[now],{timeout:60000}).catch(()=>{throw Error('No '+now+' music')});
+   assert.equal((await looping(page)).length,1,'One track at a time');await page.waitForTimeout(1200);
+   const peak=await level(page);assert.ok(peak>.005&&peak<.99,now+': level '+peak);console.log('music',now,'level',peak.toFixed(3),'started',JSON.stringify(await page.evaluate(()=>window.__played.filter(p=>p.loop).map(p=>p.length))));
+  }
+  const at=await saved(page);await until(page,p=>p.kills>at.kills,60000);
+  if(!broken&&mood==='city')for(const [name,length] of Object.entries(tracks)){
+   const m=await page.evaluate(async name=>{const c=new OfflineAudioContext(2,44100,44100),b=await c.decodeAudioData(await (await fetch('./audio/music_'+name+'.mp3')).arrayBuffer()),out={length:b.duration,seam:0,usual:0,head:0};
+    for(let n=0;n<2;n++){const d=b.getChannelData(n),steps=[];for(let i=1;i<d.length;i+=7)steps.push(Math.abs(d[i]-d[i-1]));steps.sort((a,b)=>a-b);out.usual=Math.max(out.usual,steps[Math.floor(steps.length*.99)]);out.seam=Math.max(out.seam,Math.abs(d[0]-d[d.length-1]));
+     let e=0,t=0;for(let i=0;i<2205;i++){e+=d[i]**2;t+=d[d.length-1-i]**2}out.head=Math.max(out.head,Math.sqrt(e/2205));out.tail=Math.max(out.tail||0,Math.sqrt(t/2205))}return out},name);
+   console.log('loop',name,JSON.stringify(m));assert.ok(Math.abs(m.length-length)<.06,name+': length');assert.ok(m.seam<=m.usual,name+': click at the seam');assert.ok(m.head>.001&&m.tail>.001,name+': silence at the seam');
+  }
+  if(broken)s.missing.length=0;await finish(s);
+ };
+ const done=await Promise.allSettled([play(p=>{p.wave=1},'city'),play(()=>{},'boss'),play(p=>{p.wave=1},'city',true)]);
+ for(const r of done)if(r.status==='rejected')throw r.reason;
+ console.log('music: three moods, seams, one track at a time, missing files do not stop the game PASS');
 }
 // Taken from a real first save of this build.
 async function strongSave(browser,base){
@@ -128,5 +161,5 @@ async function desktopPlayer(browser,base){
  await finish(s);console.log('standalone Bridge: reload keeps progress, pause, sizes, readable failure with a Reload button PASS');
 }
 server.listen(0,'127.0.0.1',async()=>{const base='http://127.0.0.1:'+server.address().port+'/';const browser=await chromium.launch({args:['--no-sandbox'],executablePath:process.env.CHROMIUM_PATH||undefined});
- try{const done=await Promise.allSettled([newGuest(browser,base),startOrder(browser,base),desktopPlayer(browser,base),strongSave(browser,base).then(async seed=>{const all=await Promise.allSettled(['show','empty','throw'].map(mode=>adOutcome(browser,base,seed,mode)));for(const r of all)if(r.status==='rejected')throw r.reason})]);for(const r of done)if(r.status==='rejected'){console.error(r.reason);process.exitCode=1}}
+ try{const done=await Promise.allSettled([newGuest(browser,base),startOrder(browser,base),desktopPlayer(browser,base),strongSave(browser,base).then(async seed=>{const all=await Promise.allSettled([...['show','empty','throw'].map(mode=>adOutcome(browser,base,seed,mode)),music(browser,base,seed)]);for(const r of all)if(r.status==='rejected')throw r.reason})]);for(const r of done)if(r.status==='rejected'){console.error(r.reason);process.exitCode=1}}
  finally{await browser.close();server.close()}});
