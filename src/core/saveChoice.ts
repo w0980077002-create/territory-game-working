@@ -1,41 +1,62 @@
 import {create} from 'zustand';
 import type {Player} from './types';
-import {acknowledgeCloud,isOwnCloud,parseSave,SAVE_KEY,useGame} from './store';
+import {cloudDigest} from './cloudDigest';
+import {backupBeforeChoice} from './conflictBackup';
+import {acknowledgeCloud,compareProgress,exportSave,furthestKeptCopy,isOwnCloud,keepPreviousCopy,parseSave,SAVE_KEY,useGame} from './store';
 import {realmSessionWritable} from '../dark/session';
 
-/** The Telegram copy another device wrote, shown next to this device's own until the player picks one. */
-export const useSaveChoice=create<{cloud?:{raw:string;player:Player}}>(()=>({}));
+type Source='telegram'|'kept';
+interface Offer {source:Source;raw:string;player:Player}
+/** Another copy of the progress, shown next to the current one until the player picks: one that another device
+ * left in Telegram, or a further one kept on this device by an earlier choice. */
+export const useSaveChoice=create<{other?:Offer}>(()=>({}));
 let asked=false;
-/** Positive: the first copy went further. Campaign first, then level, then victories. */
-export const compareProgress=(a:Player,b:Player)=>a.stage-b.stage||a.level-b.level||a.kills-b.kills;
-/** Asks at most once per launch and never on top of another window or in the middle of a special fight. Nothing changes until a tap. */
-export function offerSaveChoice(raw:string){
+/** At most once per launch, never on top of another window or in the middle of a special fight. Nothing changes until a tap. */
+function offer(other:Offer){
  const g=useGame.getState();
  if(asked||g.panel||g.selected||g.recoveryRequired||g.battle.running&&g.battle.mode!=='campaign'||!realmSessionWritable())return false;
- if(isOwnCloud(raw))return false;
- const player=parseSave(raw,true);if(!player)return false;
- asked=true;useSaveChoice.setState({cloud:{raw,player}});g.open('save-choice');
+ asked=true;useSaveChoice.setState({other});g.open('save-choice');
+ // The further copy goes last: it is the one the server shows first.
+ const current=exportSave();
+ void backupBeforeChoice(compareProgress(other.player,g.p)>0?[current,other.raw]:[other.raw,current]);
  return true;
 }
-const finish=(message:string)=>{useSaveChoice.setState({cloud:undefined});useGame.getState().open(null);useGame.getState().notice(message)};
-/** importSave keeps this device's progress as the previous backup before it writes anything. */
-export function continueFromTelegram(){
- const cloud=useSaveChoice.getState().cloud;
- if(!cloud||!useGame.getState().importSave(cloud.player))return false;
- acknowledgeCloud(cloud.raw);
- finish('Прогресс из Telegram открыт · прогресс с устройства сохранён в резервной копии');
+export function offerSaveChoice(raw:string){
+ if(asked||isOwnCloud(raw))return false;
+ const player=parseSave(raw,true);
+ return !!player&&offer({source:'telegram',raw,player});
+}
+const declinedKey=SAVE_KEY+':kept-declined',mark=(raw:string)=>raw.length+':'+cloudDigest(raw);
+/** Read once per launch: a choice made now is asked about again only next time. */
+let kept:ReturnType<typeof furthestKeptCopy>|null=null;
+/** A choice that threw the player back is offered to be undone, until the player says the current progress is right. */
+export function offerKeptCopy(){
+ if(asked)return false;
+ try{
+  if(kept===null){kept=furthestKeptCopy();if(kept&&localStorage.getItem(declinedKey)===mark(kept.raw))kept=undefined}
+ }catch{kept=undefined}
+ const current=useGame.getState().p;
+ if(!kept||kept.player.stage<=current.stage||compareProgress(kept.player,current)<=0)return false;
+ return offer({source:'kept',...kept});
+}
+const finish=(message:string)=>{useSaveChoice.setState({other:undefined});useGame.getState().open(null);useGame.getState().notice(message)};
+/** importSave keeps the current progress as the previous backup before it writes anything. */
+export function continueOther(){
+ const other=useSaveChoice.getState().other;
+ if(!other||!useGame.getState().importSave(other.player))return false;
+ if(other.source==='telegram')acknowledgeCloud(other.raw);
+ finish('Выбранный прогресс открыт · прежний сохранён на устройстве');
  return true;
 }
 /** The Telegram copy may be overwritten by the next backup only after it is safely kept on this device. */
-export function continueOnDevice(){
- const cloud=useSaveChoice.getState().cloud;
- if(!cloud||!realmSessionWritable()||!useGame.getState().persist())return false;
- try{
-  const key=SAVE_KEY+':before-import';
-  localStorage.setItem(key,cloud.raw);
-  if(localStorage.getItem(key)!==cloud.raw)throw Error('not stored');
- }catch{finish('Прогресс на устройстве продолжен · копия в Telegram не изменена');return true}
- acknowledgeCloud(cloud.raw);
- finish('Прогресс на устройстве продолжен · копия из Telegram сохранена в резервной копии');
+export function continueCurrent(){
+ const other=useSaveChoice.getState().other;
+ if(!other||!realmSessionWritable()||!useGame.getState().persist())return false;
+ if(other.source==='kept')try{localStorage.setItem(declinedKey,mark(other.raw))}catch{/* asked again next time */}
+ else{
+  try{keepPreviousCopy(other.raw)}catch{finish('Текущий прогресс продолжен · копия в Telegram не изменена');return true}
+  acknowledgeCloud(other.raw);
+ }
+ finish('Текущий прогресс продолжен · другая копия сохранена на устройстве');
  return true;
 }

@@ -4,13 +4,16 @@ import {setPortalHold,setPortalMute,portalHeld} from './platform/realPortalGate'
 import {createPortalSuspension,type PortalHoldReason} from './platform/portalSuspension';
 import {platform} from './platform';
 import {playgamaProgress} from './platform/playgamaProgressRuntime';
+import {createStageBreak,requestInterstitial,type InterstitialAds} from './platform/playgamaStageBreak';
 import type {CrazyGamesLifecycleSdk} from './platform/crazygamesLifecycle';
 import type {GamePixLifecycleSdk} from './platform/gamepixLifecycle';
 import type {PlaygamaLifecycleSdk} from './platform/playgamaLifecycle';
 
+declare const __VVR_PORTAL_RELEASE__:boolean;
 type Status={target:string;initialized:boolean;events:string[];error:string|null};
 type PlaygamaSdk=PlaygamaLifecycleSdk&{
  setGameLoadingProgress(n:number):void;
+ advertisement?:InterstitialAds;
  EVENT_NAME:{PAUSE_STATE_CHANGED:string;AUDIO_STATE_CHANGED:string};
  platform:PlaygamaLifecycleSdk['platform']&{
   on(event:string,handler:(value:boolean)=>void):unknown;
@@ -19,7 +22,7 @@ type PlaygamaSdk=PlaygamaLifecycleSdk&{
  };
 };
 type Globals=Window&{__VVR_PORTAL_LOADING__?:{finish:()=>void;fail:()=>void};__VVR_SDK_BOOT__?:Status;CrazyGames?:{SDK:CrazyGamesLifecycleSdk};GamePix?:GamePixLifecycleSdk;bridge?:PlaygamaSdk};
-type PreviewState={running:boolean;panel:string|null;kills:number;recoveryRequired:boolean};
+type PreviewState={running:boolean;panel:string|null;kills:number;stage:number;recoveryRequired:boolean};
 type Hooks={read:()=>PreviewState;subscribe:(handler:()=>void)=>()=>void;saveKey:string;
  pause:()=>void;resume:()=>void;audio:()=>void;validateSave:(raw:string)=>boolean};
 
@@ -84,13 +87,15 @@ export function startPortalReal(hooks:Hooks){
    progress=playgamaProgress();
    if(!progress.activate(hooks.validateSave)||hooks.read().recoveryRequired)throw Error('Bridge checkpoint cannot be restored; existing copy unchanged');
   }catch(e){fail(e);return false}
+  if(!__VVR_PORTAL_RELEASE__){
   storageBanner=document.createElement('small');
   storageBanner.setAttribute('role','status');
   storageBanner.style.cssText='position:fixed;left:4px;bottom:2px;z-index:2147483646;pointer-events:none;font:10px sans-serif;color:white;background:#14251f;padding:2px 4px';
   document.body.appendChild(storageBanner);
+  }
   const updateStorage=()=>{
    const state=progress!.status();
-   storageBanner!.textContent=state.phase==='pending'?'Playgama: saving…':state.phase==='failed'||state.phase==='conflict'?'Playgama: save blocked':state.phase==='saved'?'Playgama: save verified':'Playgama: storage ready';
+   if(storageBanner)storageBanner.textContent=state.phase==='pending'?'Playgama: saving…':state.phase==='failed'||state.phase==='conflict'?'Playgama: save blocked':state.phase==='saved'?'Playgama: save verified':'Playgama: storage ready';
    if(state.error&&!boot!.error)fail(state.error);
   };
   handlers.push(progress.subscribe(updateStorage));updateStorage();
@@ -111,7 +116,11 @@ export function startPortalReal(hooks:Hooks){
  const guard=(event:Event)=>{if(portalHeld()){event.preventDefault();event.stopImmediatePropagation()}};
  const guarded=['click','pointerdown','keydown','touchstart'] as const;
  for(const event of guarded)document.addEventListener(event,guard,{capture:true,passive:false});
- const unsubscribe=hooks.subscribe(play);
+ // Playgama requires its own ad break between levels. The store reports the stage from inside the victory, so ask after it.
+ const stageBreak=__VVR_PORTAL_RELEASE__&&target==='playgama'?createStageBreak(()=>setTimeout(()=>{
+  if(interactive&&!disposed&&!portalHeld())requestInterstitial(pg?.advertisement);
+ },0)):undefined;
+ const unsubscribe=hooks.subscribe(()=>{play();if(stageBreak)stageBreak(hooks.read().stage)});
  async function ready(){
   if(disposed||interactive||boot!.error)return;
   try{
@@ -122,6 +131,15 @@ export function startPortalReal(hooks:Hooks){
    }
    if(target==='playgama'){
     pg!.setGameLoadingProgress(100);boot!.events.push('loading:100');
+    if(__VVR_PORTAL_RELEASE__){
+     // The message means "the player can play": open the game first, let that frame be drawn, then say it once.
+     w.__VVR_PORTAL_LOADING__?.finish();interactive=true;root.inert=portalHeld();play();
+     requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(disposed||boot!.error)return;
+      void Promise.resolve().then(()=>pg!.platform.sendMessage('game_ready')).then(()=>{boot!.events.push('game_ready')},()=>{boot!.events.push('game_ready:refused')});
+     }));
+     return;
+    }
     await pg!.platform.sendMessage('game_ready');boot!.events.push('game_ready');
    }
    if(disposed||boot!.error)return;

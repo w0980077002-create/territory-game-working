@@ -29,10 +29,11 @@ export function readProgressResult(result:unknown):string|null{
  return result[0];
 }
 const kills=(raw:string|null)=>{if(raw===null)return 0;try{const n:unknown=JSON.parse(raw).kills;return typeof n==='number'&&Number.isSafeInteger(n)&&n>=0?n:0}catch{return 0}};
-type Options={maxBytes?:number;delayMs?:number;timeoutMs?:number};
+type Options={maxBytes?:number;delayMs?:number;timeoutMs?:number;retryDelayMs?:number};
+class StorageTimeout extends Error{}
 export function createPlaygamaProgress(sdk:ProgressSdk,initial:string|null,options:Options={}){
- const maxBytes=options.maxBytes??PLAYGAMA_TEST_MAX_BYTES,delay=options.delayMs??650,limit=options.timeoutMs??8000;
- if(!Number.isSafeInteger(maxBytes)||maxBytes<=0||!Number.isFinite(delay)||delay<0||!Number.isFinite(limit)||limit<=0)throw Error('Invalid checkpoint bounds');
+ const maxBytes=options.maxBytes??PLAYGAMA_TEST_MAX_BYTES,delay=options.delayMs??650,limit=options.timeoutMs??8000,retryDelay=options.retryDelayMs??750;
+ if(!Number.isSafeInteger(maxBytes)||maxBytes<=0||!Number.isFinite(delay)||delay<0||!Number.isFinite(limit)||limit<=0||!Number.isFinite(retryDelay)||retryDelay<0)throw Error('Invalid checkpoint bounds');
  let confirmed=initial,base=decodeProgress(initial,maxBytes),draft={...base};
  let phase:Phase='locked',error:string|null=null,revision=0,acknowledged=0,confirmedWrites=0;
  let validate:((raw:string)=>boolean)|undefined,timer:ReturnType<typeof setTimeout>|undefined,flight:Promise<boolean>|undefined;
@@ -56,8 +57,24 @@ export function createPlaygamaProgress(sdk:ProgressSdk,initial:string|null,optio
  }
  async function bounded<T>(fn:()=>Promise<T>):Promise<T>{
   let alarm:ReturnType<typeof setTimeout>|undefined;
-  try{return await Promise.race([Promise.resolve().then(fn),new Promise<never>((_,reject)=>{alarm=setTimeout(()=>reject(Error('Bridge storage timed out')),limit)})])}
+  try{return await Promise.race([Promise.resolve().then(fn),new Promise<never>((_,reject)=>{alarm=setTimeout(()=>reject(new StorageTimeout('Bridge storage timed out')),limit)})])}
   finally{clearTimeout(alarm)}
+ }
+ const pause=()=>new Promise<void>(resolve=>setTimeout(resolve,retryDelay));
+ // Only retry transport failures, not malformed or unexpected stored values.
+ async function readCheckpoint():Promise<string|null>{
+  let result:unknown;
+  try{result=await bounded(()=>sdk.get([PLAYGAMA_TEST_PROGRESS_KEY],false))}
+  catch{await pause();result=await bounded(()=>sdk.get([PLAYGAMA_TEST_PROGRESS_KEY],false))}
+  return readProgressResult(result);
+ }
+ // A timed-out mutation may still be in flight. Wait once more for the SAME
+ // promise; if it never settles, quarantine the session: no new set at all.
+ async function writeCheckpoint(encoded:string){
+  const settled=Promise.resolve().then(()=>sdk.set([PLAYGAMA_TEST_PROGRESS_KEY],[encoded]))
+   .then(result=>result===false?'rejected' as const:'accepted' as const,()=>'rejected' as const);
+  try{return await bounded(()=>settled)}
+  catch(e){if(!(e instanceof StorageTimeout))throw e;return await bounded(()=>settled)}
  }
  function schedule(){
   if(timer!==undefined||flight||stopped())return;
@@ -90,12 +107,21 @@ export function createPlaygamaProgress(sdk:ProgressSdk,initial:string|null,optio
    try{
     while(revision!==acknowledged&&!stopped()){
      const next={...draft},generation=revision,encoded=JSON.stringify(next);
-     const current=readProgressResult(await bounded(()=>sdk.get([PLAYGAMA_TEST_PROGRESS_KEY],false)));
-     if(current!==confirmed){stop('conflict','Bridge checkpoint changed elsewhere; no overwrite attempted');return false}
-     const result=await bounded(()=>sdk.set([PLAYGAMA_TEST_PROGRESS_KEY],[encoded]));
-     if(result===false)throw Error('Bridge rejected checkpoint');
-     const observed=readProgressResult(await bounded(()=>sdk.get([PLAYGAMA_TEST_PROGRESS_KEY],false)));
-     if(observed!==encoded){stop('conflict','Bridge readback differed; no retry attempted');return false}
+     // One retry at most, only after a settled rejection and exact old readback.
+     // Re-read immediately before each set; never replace an unfamiliar copy.
+     for(let attempt=0;attempt<2;attempt++){
+      const current=await readCheckpoint();
+      if(current!==confirmed){stop('conflict','Bridge checkpoint changed elsewhere; no overwrite attempted');return false}
+      const outcome=await writeCheckpoint(encoded);
+      if(outcome==='rejected')await pause();
+      const observed=await readCheckpoint();
+      if(observed===encoded)break; // settled error-after-commit is still SDK-visible success
+      if(outcome==='rejected'&&observed===confirmed){
+       if(attempt===0)continue;
+       stop('failed','Bridge checkpoint rejected twice; last verified checkpoint retained');return false;
+      }
+      stop('conflict','Bridge readback differed; no retry attempted');return false;
+     }
      confirmed=encoded;base=next;acknowledged=generation;confirmedWrites++;
      phase=revision===acknowledged?'saved':'pending';emit();
     }

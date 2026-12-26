@@ -1,6 +1,6 @@
 // Dedicated real SDK candidates. Cabinet QA is separate from loopback tests and production.
 import {defineConfig,mergeConfig} from 'vite';
-import {readFileSync,rmSync} from 'node:fs';
+import {copyFileSync,existsSync,readdirSync,readFileSync,rmSync} from 'node:fs';
 import standard from './vite.config';
 import {portalThirdPartyNotices} from './scripts/qa/portal-third-party-notices.mjs';
 import {isPortalPreviewTarget} from './src/platform/portalPreviewTarget';
@@ -9,25 +9,36 @@ const target=process.env.VVR_PORTAL_PREVIEW;
 if(!isPortalPreviewTarget(target))throw Error('Set VVR_PORTAL_PREVIEW to crazygames, gamepix, playgama or itchio');
 const itch=target==='itchio';
 const mode=process.env.VVR_PORTAL_MODE??'local';
-if(mode!=='local'&&mode!=='cabinet')throw Error('Unknown portal build mode');
+if(mode!=='local'&&mode!=='cabinet'&&mode!=='release')throw Error('Unknown portal build mode');
+// Public guest package for real players: no vendor-host fence, QA labels or strict CSP. Playgama only (#81).
+const release=mode==='release';
+if(release&&target!=='playgama')throw Error('Public package is prepared for Playgama only');
 if(itch&&mode!=='local')throw Error('itch.io is local QA only; no cabinet package');
-const cabinet=mode==='cabinet',stripped=cabinet||itch,namespace=itch?'itch-local-qa-v1':cabinet?'portal-cabinet-v1':'portal-sdk-test-v1';
-const outDir='.tmp/'+(itch?'itch-local-qa':cabinet?'portal-cabinet':'portal-real')+'/'+target;
+const cabinet=mode==='cabinet',stripped=cabinet||itch||release,namespace=itch?'itch-local-qa-v1':release?'portal-release-v1':cabinet?'portal-cabinet-v1':'portal-sdk-test-v1';
+const outDir='.tmp/'+(itch?'itch-local-qa':release?'portal-release':cabinet?'portal-cabinet':'portal-real')+'/'+target;
 const urls={crazygames:'https://sdk.crazygames.com/crazygames-sdk-v3.js',gamepix:'https://integration.gamepix.com/sdk/v3/gamepix.sdk.js',playgama:'https://bridge.playgama.com/v2/stable/playgama-bridge.js',itchio:''} as const;
 const provider=itch?'':new URL(urls[target]).origin;
 // Deliberately strict in local tests. Additional provider endpoints require separate review.
 const sdkOrigins=provider+(cabinet&&target==='playgama'?' https://playgama.com':'');
 const policy="default-src 'self'; script-src 'self' "+sdkOrigins+"; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: "+sdkOrigins+"; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' "+sdkOrigins+"; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'";
+// Recorded sound of the public package only; the Telegram build never reads this folder.
+const audioDir=new URL('./assets/portal-audio/',import.meta.url);
+const audioFiles=release&&existsSync(audioDir)?readdirSync(audioDir).filter(name=>/^[a-z_]+\.mp3$/.test(name)).sort():[];
+// New heroes of the public package (scripts/prepare_portal_art.py). Telegram and the QA builds keep their own drawings.
+const heroArtDir=new URL('./assets/portal-art/',import.meta.url),heroArtData=new URL('portal-art.json',heroArtDir).pathname;
+const heroWords=[['Стрелы издалека','Камни издалека'],['Arrows from afar','Stones from afar'],['Стрелы замедляют цель','Камни замедляют цель'],['Arrows slow the target','Stones slow the target'],
+ ['Воин с крылатым шлемом','Воин в большом шлеме'],['Warrior in a winged helmet','Warrior in an oversized helmet'],['даже при стрельбе из лука','даже издалека'],['even with a bow','even from afar']] as const;
 function exact(code:string,from:string,to:string){if(!code.includes(from))throw Error('SDK test entry changed: '+from);return code.replace(from,to)}
 export default mergeConfig(standard,defineConfig({
  envPrefix:'VVR_REAL_TEST_UNUSED_',
- define:{__VVR_PORTAL_PREVIEW__:JSON.stringify(target),__ARENA_STAGING__:false,__WORLD_BOSS_URL__:JSON.stringify('')},
+ define:{__VVR_PORTAL_RELEASE__:release,__VVR_PORTAL_AUDIO__:JSON.stringify(audioFiles.map(name=>name.slice(0,-4))),__VVR_PORTAL_PREVIEW__:JSON.stringify(target),__ARENA_STAGING__:false,__WORLD_BOSS_URL__:JSON.stringify('')},
  build:{outDir,emptyOutDir:true,modulePreload:false},
  plugins:[{
   name:'vvr-real-sdk-local-test-entry',enforce:'pre',
   transform(code,id){
    if(id.endsWith('/src/main.tsx')){
     if(target==='crazygames')code=exact(code,"import './ui/pveSideSize.css';","import './ui/pveSideSize.css';\nimport './ui/crazygamesLayout.css';");
+    if(release)code=exact(code,"import './ui/pveSideSize.css';","import './ui/pveSideSize.css';\nimport './ui/portalLayout.css';");
     if(stripped){
      const begin=code.indexOf('// Test hook for isolated');
      const end=code.indexOf("createRoot(document.getElementById('root')!).render(<App/>);");
@@ -42,21 +53,24 @@ export default mergeConfig(standard,defineConfig({
     return exact(exact(exact(code,
      "import {useGame,isolatedProfile} from './core/store';","import {useGame,isolatedProfile,SAVE_KEY,parseSave} from './core/store';"),
      "import {startCampaignProof} from './community/campaignProof';","import {startCampaignProof} from './community/campaignProof';\nimport {startPortalReal} from './portalRealMain';"),
-     start,"if(startPortalReal({read:()=>{const s=useGame.getState();return {running:s.battle.running,panel:s.panel,kills:s.p.kills,recoveryRequired:s.recoveryRequired}},subscribe:handler=>useGame.subscribe(handler),saveKey:SAVE_KEY,pause:()=>{battle?.pause()},resume:()=>{battle?.resume()},audio:()=>{battle?.audioFrame()},validateSave:raw=>!!parseSave(raw,true)}))\n"+start);
+     start,"if(startPortalReal({read:()=>{const s=useGame.getState();return {running:s.battle.running,panel:s.panel,kills:s.p.kills,stage:s.p.stage,recoveryRequired:s.recoveryRequired}},subscribe:handler=>useGame.subscribe(handler),saveKey:SAVE_KEY,pause:()=>{battle?.pause()},resume:()=>{battle?.resume()},audio:()=>{battle?.audioFrame()},validateSave:raw=>!!parseSave(raw,true)}))\n"+start);
    }
    if(id.endsWith('/src/core/profile.ts')){
     code=exact(exact(code,"'lootborn-portal-preview-v1:'",JSON.stringify('lootborn-'+namespace+':')),"'portal-preview:'",JSON.stringify(namespace+':'));
     if(stripped)code=exact(code,"const requested=params.get('hero')??params.get('testProfile')\n  ??(launch==='mail_acceptance'?'mail-acceptance':acceptanceLaunch?'carnival-acceptance':null);","const requested=null as string|null;");
     return code;
    }
+   if(release&&id.endsWith('/src/platform/playgamaProgress.ts'))return exact(exact(code,"'vvr_sdk_test_progress_v1'","'vvr_progress_v1'"),"'lootborn-portal-sdk-test-v1:playgama'","'lootborn-portal-release-v1:playgama'");
    if(cabinet&&id.endsWith('/src/platform/playgamaProgress.ts'))return exact(exact(code,"'vvr_sdk_test_progress_v1'","'vvr_cabinet_progress_v1'"),"'lootborn-portal-sdk-test-v1:playgama'","'lootborn-portal-cabinet-v1:playgama'");
-   if(cabinet&&id.endsWith('/src/portalRealMain.ts')){
+   if((cabinet||release)&&id.endsWith('/src/portalRealMain.ts')){
     const begin=code.indexOf(' Object.assign(window,{__VVR_PORTAL_TEST__');
     const end=code.indexOf(' return true;',begin);
     if(begin<0||end<begin)throw Error('SDK test hook changed');
     return code.slice(0,begin)+code.slice(end);
    }
-   if(target==='playgama'&&id.endsWith('/src/core/store.ts'))
+   // The public package has recorded music: a new guest hears it from the first tap. Saved choices are kept.
+   if(release&&id.endsWith('/src/core/store.ts'))code=exact(code,'sound:false,','sound:true,');
+   if(target==='playgama'&&['/src/core/store.ts','/src/core/saveChoice.ts','/src/core/conflictBackup.ts'].some(path=>id.endsWith(path)))
     return "import {playgamaGameStorage} from '../platform/playgamaProgressRuntime';\n"+code.replace(/\blocalStorage\b/g,'playgamaGameStorage');
    if(target==='playgama'&&id.endsWith('/src/core/lootStorage.ts'))
     return "export function observeLootSave(_raw:string,_replaced=false){}\nexport function lootStorageNotice(){return undefined}";
@@ -66,7 +80,7 @@ export default mergeConfig(standard,defineConfig({
      "const saved=getPlaygamaLanguage();if(saved)return saved;"),
      "try{localStorage.setItem(KEY,next)}catch{/* storage blocked */}\n location.reload();",
      "void commitPlaygamaLanguage(next).then(ok=>{if(ok)location.reload()});");
-    return exact(exact(code,"const KEY='vvr-lang';","const KEY='vvr-"+(itch?'itch-local-qa':cabinet?'cabinet':'sdk-test')+"-lang:"+target+"';"),
+    return exact(exact(code,"const KEY='vvr-lang';","const KEY='vvr-"+(itch?'itch-local-qa':release?'release':cabinet?'cabinet':'sdk-test')+"-lang:"+target+"';"),
     "const tg=telegramLanguage();","const sdkLang=(window as unknown as {__VVR_SDK_BOOT__?:{language?:string}}).__VVR_SDK_BOOT__?.language;\n if(sdkLang)return /^ru(?:[-_]|$)/i.test(sdkLang)?'ru':'en';\n const tg=undefined as string|undefined;");
    }
    if(id.endsWith('/src/ui/App.tsx')){
@@ -100,8 +114,10 @@ export default mergeConfig(standard,defineConfig({
    if(id.endsWith('/src/ui/SaveTools.tsx')){
     code=exact(code,"Резервная копия скопирована · сохраните её в «Избранном» Telegram или в заметках","Резервная копия скопирована · сохраните её в надёжном месте");
     if(target==='playgama'){
-     code=exact(code,"    <div className=\"save-actions\">\n      <button type=\"button\" className=\"action\" onClick={()=>file.current?.click()}>Импорт сохранения</button>\n      <button type=\"button\" className=\"action secondary\" aria-expanded={pasteOpen} onClick={()=>setPasteOpen(open=>!open)}>Вставить резервную копию</button>\n      {telegramProfile&&<>\n        <button type=\"button\" className=\"action secondary\" onClick={previewCloud}>Открыть копию из Telegram</button>\n        <button type=\"button\" className=\"action secondary\" onClick={()=>previewLocal(LEGACY_SAVE_KEY,'На этом устройстве нет прежнего сохранения',true)}>Открыть прежнее сохранение на устройстве</button>\n      </>}\n      <button type=\"button\" className=\"action secondary\" onClick={()=>previewLocal(SAVE_KEY+':before-import','Резервной копии пока нет',false)}>Предыдущая резервная копия</button>\n    </div>\n    {communityEnabled&&telegramProfile&&<div className=\"save-actions\">\n      <button type=\"button\" className=\"action secondary\" disabled={serverBusy} onClick={()=>void previewServer(false)}>Открыть облачную копию</button>\n      <button type=\"button\" className=\"action secondary\" disabled={serverBusy} onClick={()=>void previewServer(true)}>Предыдущая облачная копия</button>\n      {serverRevision!==undefined&&!useGame.getState().recoveryRequired&&<button type=\"button\" className=\"action secondary\"\n        disabled={serverBusy} onClick={()=>void saveServer()}>Сохранить в облаке</button>}\n    </div>}\n    {pasteOpen&&<label>Текст резервной копии\n      <textarea ref={paste} rows={3} spellCheck={false} autoComplete=\"off\"/>\n      <button type=\"button\" className=\"action\" onClick={previewText}>Проверить копию</button>\n    </label>}\n    <input ref={file} type=\"file\" accept=\"application/json\" hidden onChange={event=>void previewFile(event.currentTarget)}/>\n    {candidate&&<div className=\"import-preview\" ref={reveal}>\n      <h3>Восстановить сохранение?</h3>\n      <p>Уровень {candidate.player.level} · этап {stageLabel(candidate.player.stage)} · волна {candidate.player.wave}/5<br/>\n        Предметов: {candidate.player.inventory.length} · золото {number.format(candidate.player.gold)}<br/>\n        Самоцветы {number.format(candidate.player.gems)} · Хаосит {number.format(candidate.player.chaosite)}</p>\n      <p>Текущий прогресс сначала сохранится в резервную копию на этом устройстве.</p>\n      <button type=\"button\" className=\"action\" onClick={restore}>Восстановить этот прогресс</button>\n      <button type=\"button\" className=\"action secondary\" onClick={()=>setCandidate(undefined)}>Отмена</button>\n    </div>}\n","");
-     code=exact(code,"    <p className=\"hint\">Прогресс сохраняется автоматически. {isolatedProfile?'Дополнительный герой хранится локально.':telegramProfile?'Прогресс Telegram хранится отдельно. Играйте на одном устройстве за раз. При расхождении копий выберите нужную вручную.':'Прогресс браузера хранится на этом устройстве.'} Для переноса используйте экспорт.</p>","    <p className=\"hint\">Прогресс сохраняется через Playgama Bridge. Дождитесь подтверждения записи перед закрытием игры. Экспорт содержит текущий черновик, а не подтверждение записи.</p>");
+     // #245 adds a local recovery probe; Playgama remains Bridge-only, not browser storage.
+     code=exact(code,"  const [hasFurthest] = useState(()=>{try{return !!localStorage.getItem(SAVE_KEY+':furthest-copy')}catch{return false}});\n","");
+     code=exact(code,"    <div className=\"save-actions\">\n      <button type=\"button\" className=\"action\" onClick={()=>file.current?.click()}>Импорт сохранения</button>\n      <button type=\"button\" className=\"action secondary\" aria-expanded={pasteOpen} onClick={()=>setPasteOpen(open=>!open)}>Вставить резервную копию</button>\n      {telegramProfile&&<>\n        <button type=\"button\" className=\"action secondary\" onClick={previewCloud}>Открыть копию из Telegram</button>\n        <button type=\"button\" className=\"action secondary\" onClick={()=>previewLocal(LEGACY_SAVE_KEY,'На этом устройстве нет прежнего сохранения',true)}>Открыть прежнее сохранение на устройстве</button>\n      </>}\n      <button type=\"button\" className=\"action secondary\" onClick={()=>previewLocal(SAVE_KEY+':before-import','Резервной копии пока нет',false)}>Предыдущая резервная копия</button>\n      {hasFurthest&&<button type=\"button\" className=\"action secondary\" onClick={()=>previewLocal(SAVE_KEY+':furthest-copy','Резервной копии пока нет',true)}>Копия с самым большим прогрессом</button>}\n    </div>\n    {communityEnabled&&telegramProfile&&<div className=\"save-actions\">\n      <button type=\"button\" className=\"action secondary\" disabled={serverBusy} onClick={()=>void previewServer(false)}>Открыть облачную копию</button>\n      <button type=\"button\" className=\"action secondary\" disabled={serverBusy} onClick={()=>void previewServer(true)}>Предыдущая облачная копия</button>\n      {serverRevision!==undefined&&!useGame.getState().recoveryRequired&&<button type=\"button\" className=\"action secondary\"\n        disabled={serverBusy} onClick={()=>void saveServer()}>Сохранить в облаке</button>}\n    </div>}\n    {pasteOpen&&<label>Текст резервной копии\n      <textarea ref={paste} rows={3} spellCheck={false} autoComplete=\"off\"/>\n      <button type=\"button\" className=\"action\" onClick={previewText}>Проверить копию</button>\n    </label>}\n    <input ref={file} type=\"file\" accept=\"application/json\" hidden onChange={event=>void previewFile(event.currentTarget)}/>\n    {candidate&&<div className=\"import-preview\" ref={reveal}>\n      <h3>Восстановить сохранение?</h3>\n      <p>Последняя игра: {savedTime(candidate.player.playedAt??candidate.player.savedAt)??'—'}</p>\n      {!useGame.getState().recoveryRequired&&compareProgress(candidate.player,useGame.getState().p)<0&&<p role=\"alert\">Здесь прогресса меньше, чем сейчас.</p>}\n      <p>Уровень {candidate.player.level} · этап {stageLabel(candidate.player.stage)} · волна {candidate.player.wave}/5<br/>\n        Предметов: {candidate.player.inventory.length} · золото {number.format(candidate.player.gold)}<br/>\n        Самоцветы {number.format(candidate.player.gems)} · Хаосит {number.format(candidate.player.chaosite)}</p>\n      <p>Текущий прогресс сначала сохранится в резервную копию на этом устройстве.</p>\n      <button type=\"button\" className=\"action\" onClick={restore}>Восстановить этот прогресс</button>\n      <button type=\"button\" className=\"action secondary\" onClick={()=>setCandidate(undefined)}>Отмена</button>\n    </div>}\n","");
+     code=exact(code,"    <p className=\"hint\">Прогресс сохраняется автоматически. {isolatedProfile?'Дополнительный герой хранится локально.':telegramProfile?'Прогресс Telegram хранится отдельно. Играйте на одном устройстве за раз. При расхождении копий выберите нужную вручную.':'Прогресс браузера хранится на этом устройстве.'} Для переноса используйте экспорт.</p>",release?"    <p className=\"hint\">Прогресс сохраняется автоматически.</p>":"    <p className=\"hint\">Прогресс сохраняется через Playgama Bridge. Дождитесь подтверждения записи перед закрытием игры. Экспорт содержит текущий черновик, а не подтверждение записи.</p>");
     }
     return code;
    }
@@ -112,6 +128,7 @@ export default mergeConfig(standard,defineConfig({
     "toggle(){if(useGame.getState().recoveryRequired)return;","toggle(){if(portalHeld()||useGame.getState().recoveryRequired)return;"),
     "resume(){const g=useGame.getState();","resume(){if(portalHeld())return;const g=useGame.getState();"),
     "update(dt:number,visualDt=dt/useGame.getState().speed){if(!this.running","update(dt:number,visualDt=dt/useGame.getState().speed){if(portalHeld()||!this.running");
+   if(release&&id.endsWith('/src/game/AudioDirector.ts'))return "export {audio} from '../platform/portalAudio';";
    if(id.endsWith('/src/game/AudioDirector.ts'))return "import {portalMuted} from '../platform/realPortalGate';\n"+exact(exact(code,
     "unlock(enabled:boolean){","unlock(enabled:boolean){enabled=enabled&&!portalMuted();"),
     "frame(s:AudioFrame){","frame(s:AudioFrame){if(portalMuted())s={...s,enabled:false,hidden:true};");
@@ -120,17 +137,59 @@ export default mergeConfig(standard,defineConfig({
    const telegram='<script src="https://telegram.org/js/telegram-web-app.js"></script>';
    if(target==='gamepix')html=exact(html,'maximum-scale=1,viewport-fit=cover','maximum-scale=1,user-scalable=no,viewport-fit=cover');
    const configScript=target==='gamepix'?'<script defer src="./vvr-gamepix-config.js"></script>':'';
+   if(release)return exact(exact(exact(exact(html,telegram,''),'<html lang="ru">','<html lang="en">'),'<title>Viking vs Rome · Lootborn Saga</title>','<title>VIKING VS ROME</title>'),
+    'Сражайся в Ледяных вершинах. Добыча, герои и крылья — Viking vs Rome.','Fight the legions, collect gear and lead your Viking hero.');
    return exact(exact(html,telegram,''),'<head>','<head><meta http-equiv="Content-Security-Policy" content="'+policy+'">'+configScript)
     .replace('<title>','<title>'+(itch?'ITCH.IO LOCAL QA ONLY':cabinet?'CABINET QA ONLY':'REAL SDK LOCAL TEST ONLY')+' · '+target+' · ');
   }},
-  closeBundle(){if(stripped){for(const file of ['tonconnect-manifest.json','tonconnect-icon.png'])rmSync(outDir+'/'+file,{force:true});}},
+  closeBundle(){if(stripped){for(const file of ['tonconnect-manifest.json','tonconnect-icon.png','fonts/OFL-RobotoCondensed.txt'])rmSync(outDir+'/'+file,{force:true});}},
   generateBundle(){
+   // Only immutable QA packages, never standard/live builds.
+   if(stripped)for(const file of ['Apache-2.0.txt',...(release?['RobotoCondensed-NOTICE.txt','RobotoCondensed-OFL.txt']:['RobotoCondensed-QA-NOTICE.txt'])])
+    this.emitFile({type:'asset',fileName:'fonts/'+file,source:readFileSync(new URL('./scripts/qa/font-notices/'+file,import.meta.url))});
    if(!itch)this.emitFile({type:'asset',fileName:'vvr-sdk-bootstrap.js',source:readFileSync(new URL('./scripts/portal-sdk-bootstrap.js',import.meta.url),'utf8')});
    this.emitFile({type:'asset',fileName:'vvr-portal-loading.css',source:readFileSync(new URL('./scripts/portal-loading.css',import.meta.url),'utf8')});
    if(target==='gamepix')this.emitFile({type:'asset',fileName:'vvr-gamepix-config.js',source:"window.GamePixConfig={lifecycle:'manual'};\n"});
    if(target==='playgama')this.emitFile({type:'asset',fileName:'playgama-bridge-config.json',source:'{}\n'});
+   for(const name of [...audioFiles,...(audioFiles.length?['LICENSE.txt']:[])])
+    this.emitFile({type:'asset',fileName:'audio/'+(name==='LICENSE.txt'?'PORTAL-LICENSE.txt':name),source:readFileSync(new URL(name,audioDir))});
+  },
+ },...(release?[{
+  // Runs after the entry plugin: whatever still names browser storage gets memory of the visit instead.
+  name:'vvr-release-no-browser-storage',enforce:'pre' as const,
+  transform(code:string,id:string){
+   if(!/\/src\/.*\.tsx?$/.test(id)||!/\b(?:localStorage|sessionStorage)\b/.test(code))return;
+   return "import {sessionMemory} from '"+new URL('./src/platform/sessionMemory.ts',import.meta.url).pathname+"';\n"+code.replace(/\b(?:localStorage|sessionStorage)\b/g,'sessionMemory');
   },
  },{
+  // Same hero ids, roles, damage and reach: only drawings and the points measured on them change.
+  name:'vvr-release-heroes',enforce:'pre' as const,
+  transform(code:string,id:string){
+   if(/\/src\/.*\.(?:tsx?|json)$/.test(id))for(const [from,to] of heroWords)code=code.replaceAll(from,to);
+   // The strongman throws a stone where the archer shot an arrow; flight, damage and enemy arrows stay.
+   if(id.endsWith('/src/game/Battle.ts'))return exact(code,"c.rotate(angle);if(b.kind==='arrow'||","c.rotate(angle);if(b.kind==='arrow'&&b.source==='hero'){c.rotate(b.t*14);c.fillStyle=b.stun?'#ffe08a':'#7d7683';c.strokeStyle='#2b2430';c.lineWidth=3;c.beginPath();c.moveTo(-13,-4);c.lineTo(-5,-12);c.lineTo(8,-10);c.lineTo(14,1);c.lineTo(7,11);c.lineTo(-8,10);c.closePath();c.fill();c.stroke();c.fillStyle='#b5afba';c.beginPath();c.moveTo(-5,-8);c.lineTo(5,-7);c.lineTo(1,-1);c.lineTo(-8,-2);c.closePath();c.fill()}else if(b.kind==='arrow'||");
+   const withArt=(from:string,to:string)=>"import portalArt from '"+heroArtData+"';\n"+exact(code,from,to);
+   if(id.endsWith('/src/game/actorGeometry.ts'))return withArt('...registry,...runRegistry}','...registry,...runRegistry,...portalArt.clips}');
+   if(id.endsWith('/src/game/Impact.ts'))return withArt('p=swordTips[poseFrame({attack,hurt})]','p=portalArt.tips.winged_helmet_warrior[poseFrame({attack,hurt})]');
+   if(id.endsWith('/src/game/heroAttachments.ts'))return withArt('const sockets=backSockets[id];','const sockets=((portalArt.sockets as unknown as typeof backSockets)[id]??backSockets[id]);');
+   // The old recolouring boxes fit the old silhouettes; the rarity glow of the weapon stays.
+   if(id.endsWith('/src/game/animation.ts'))return withArt("if(id!==heroArt[p.heroClass]||","if(id in portalArt.clips||id!==heroArt[p.heroClass]||");
+   if(id.endsWith('/src/game/weaponAura.ts')){
+    // Steel is also on the helmet and the shield rim: take the piece the measured blade point lies on.
+    code=exact(code,'function buildMask(img:HTMLImageElement,id:string,','function buildMask(img:HTMLImageElement,id:string,frame:number,');
+    // A radius marks a weapon that is one round piece, the stone hammer.
+    code=exact(code,' const hit=new Uint8Array(w*h);',' const hit=new Uint8Array(w*h),blade=(portalArt.blades as Record<string,number[][]>)[id]?.[frame];');
+    code=exact(code,'weaponPixel(id,px[n],px[n+1],px[n+2],x/w,y/h))','(blade?.[2]?Math.hypot(x-blade[0],y-blade[1])<blade[2]:weaponPixel(id,px[n],px[n+1],px[n+2],x/w,y/h)))');
+    code=exact(code,'m=buildMask(img,id,sx','m=buildMask(img,id,frame,sx');
+    return withArt(' const out=c.createImageData(w,h)',` if(blade&&!blade[2]){let near=0,best=144;for(let i=0;i<label.length;i++){if(!label[i]||sizes[label[i]]<12)continue;const d=(i%w-blade[0])**2+((i-i%w)/w-blade[1])**2;if(d<best){best=d;near=label[i]}}for(let k=0;k<keep.length;k++)keep[k]=k>0&&k===near}
+ const out=c.createImageData(w,h)`);
+   }
+   return code;
+  },
+  closeBundle:{order:'post' as const,handler(){
+   for(const name of readdirSync(heroArtDir).filter(name=>name.endsWith('.webp')))copyFileSync(new URL(name,heroArtDir),outDir+'/art/'+name);
+  }},
+ }]:[]),{
   name:'vvr-sdk-gated-module-entry',enforce:'post',
   transformIndexHtml:{order:'post',handler(html){
    const pattern=/<script\b(?=[^>]*type="module")(?=[^>]*src="([^"]+)")[^>]*><\/script>/g;
@@ -139,6 +198,14 @@ export default mergeConfig(standard,defineConfig({
    const loader='<div id="vvr-portal-loading" class="vvr-portal-loading" data-phase="sdk"><div class="vvr-portal-loading-inner"><h1>VIKING VS ROME</h1><div class="vvr-portal-spinner" aria-hidden="true"></div><p id="vvr-portal-loading-message" role="status" aria-live="polite">Loading game services…</p></div></div>';
    if(itch)return html.replace('</head>','<link rel="stylesheet" href="./vvr-portal-loading.css"></head>')
     .replace('<div id="root"></div>',loader.replace('Loading game services…','Local QA only · Loading…')+'<div id="root" inert aria-busy="true"></div>');
+   if(release){
+    // Playgama required steps: Bridge is the first script of <head>, and nothing of the game loads or shows before initialize().
+    const style=/<link rel="stylesheet"[^>]*href="(\.\/assets\/[^"]+\.css)"[^>]*>/g,styles=[...html.matchAll(style)];
+    if(styles.length!==1)throw Error('Expected one built stylesheet, found '+styles.length);
+    return exact(exact(exact(html.replace(pattern,'').replace(style,''),'<head>','<head><script src="'+urls[target]+'"></script>'),
+     '</head>','<link rel="stylesheet" href="./vvr-portal-loading.css"></head>'),'<div id="root"></div>',loader.replace(' data-phase="sdk"',' data-phase="sdk" hidden')+'<div id="root" inert aria-busy="true"></div>')
+     .replace('</body>','<script defer src="./vvr-sdk-bootstrap.js" data-target="'+target+'" data-mode="'+mode+'" data-sdk="'+urls[target]+'" data-style="'+styles[0][1]+'" data-entry="'+entry+'"></script></body>');
+   }
    return html.replace(pattern,'').replace('</head>','<link rel="stylesheet" href="./vvr-portal-loading.css"></head>')
     .replace('<div id="root"></div>',loader+'<div id="root" inert aria-busy="true"></div>')
     .replace('</body>','<script defer src="./vvr-sdk-bootstrap.js" data-target="'+target+'" data-mode="'+mode+'" data-sdk="'+urls[target]+'" data-entry="'+entry+'"></script></body>');

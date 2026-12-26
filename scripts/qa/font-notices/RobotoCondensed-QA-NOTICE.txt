@@ -1,0 +1,11 @@
+Roboto Condensed, Regular — QA-only attribution for the exact unchanged bundled font bytes.
+Embedded copyright: Copyright 2011 Google Inc. All Rights Reserved.
+Embedded version: Version 3.008; 2023
+Embedded license URL: http://www.apache.org/licenses/LICENSE-2.0
+
+SHA-256:
+roboto-condensed-cyrillic.woff2 952fba48c212d73793dddc1a4b0589dd8098a335b58babe50dd3e9e03c223c51
+roboto-condensed-latin.woff2 8d230115e58faa2ed303bee567b91d1a792e0c958a0118998b53648b2ab7c057
+
+The accompanying Apache-2.0.txt is the standard license text matching the embedded URL. The upstream Roboto release history records an OFL update in v3.009: https://github.com/googlefonts/roboto-3-classic/releases/tag/v3.009.
+The earlier OFL notice is retained in the source repository, but is not used to identify the license of these exact QA bytes. Exact upstream subset origin and any source-specific NOTICE or modification obligations remain unverified. This engineering attribution is not rights clearance or permission to upload or distribute the QA build.

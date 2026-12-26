@@ -1,29 +1,42 @@
 """Conservative preflight + deterministic root-level ZIP. Not platform approval."""
-import hashlib, os, pathlib, re, zipfile
-from portal_third_party_check import verify_dir, verify_zip
+import hashlib, json, os, pathlib, re, zipfile
+from portal_third_party_check import FONT_FILES, RELEASE_FONT_FILES, verify_dir, verify_zip
 target=os.environ["VVR_PORTAL_PREVIEW"]
+release=os.environ.get("VVR_PORTAL_MODE")=="release"
+assert not release or target=="playgama", "Public package is prepared for Playgama only"
+fonts=RELEASE_FONT_FILES if release else FONT_FILES
+label="PUBLIC" if release else "CABINET-QA-ONLY"
+namespace="lootborn-portal-release-v1:" if release else "lootborn-portal-cabinet-v1:"
+progress="vvr_progress_v1" if release else "vvr_cabinet_progress_v1"
 urls={
     "crazygames":"https://sdk.crazygames.com/crazygames-sdk-v3.js",
     "gamepix":"https://integration.gamepix.com/sdk/v3/gamepix.sdk.js",
     "playgama":"https://bridge.playgama.com/v2/stable/playgama-bridge.js",
 }
-root=pathlib.Path(".tmp/portal-cabinet")/target
+root=pathlib.Path(".tmp/portal-release" if release else ".tmp/portal-cabinet")/target
 output=pathlib.Path(".tmp/cabinet-packages")
 output.mkdir(exist_ok=True)
-archive=output/f"VVR-{target}-CABINET-QA-ONLY.zip"
+archive=output/f"VVR-{target}-{label}.zip"
 checksum=archive.with_suffix(".sha256")
 archive.unlink(missing_ok=True)
 checksum.unlink(missing_ok=True)
-manifest=verify_dir(root,target)
+manifest=verify_dir(root,target,fonts)
 files=sorted(p for p in root.rglob("*") if p.is_file())
 assert files and len(files)<=1000, "File count budget"
 assert not any(p.is_symlink() for p in root.rglob("*")), "Symlink not permitted"
 assert sum(p.stat().st_size for p in files)<=50*1024*1024, "Uncompressed budget >50MiB"
 html=(root/"index.html").read_text()
-assert "CABINET QA ONLY" in html and "REAL SDK LOCAL TEST ONLY" not in html
-assert f'data-target="{target}"' in html and 'data-mode="cabinet"' in html
+if release:
+    assert not re.search(r"QA ONLY|TEST ONLY|Content-Security-Policy",html), "QA fence left in the public page"
+    tag=f'<head><script src="{urls[target]}"></script>'
+    assert tag in html and html.count(f'src="{urls[target]}"')==1, "Bridge must be the first script of <head>, not deferred"
+    assert not re.search(r'<link[^>]+href="\./assets/',html), "Game styles must wait for Bridge"
+    assert all(p.relative_to(root).as_posix().isascii() and " " not in p.name for p in files), "Latin paths only"
+else:
+    assert "CABINET QA ONLY" in html and "REAL SDK LOCAL TEST ONLY" not in html
+assert f'data-target="{target}"' in html and 'data-mode="'+("release" if release else "cabinet")+'"' in html
 assert html.count("data-sdk=")==1 and f'data-sdk="{urls[target]}"' in html
-assert not re.search(r'<script[^>]+src="https?://',html), "Unexpected eager external script"
+assert release or not re.search(r'<script[^>]+src="https?://',html), "Unexpected eager external script"
 entry=re.search(r'data-entry="(\./assets/[^"]+)"',html)
 assert entry and (root/entry.group(1)).is_file()
 assert 'inert aria-busy="true"' in html
@@ -38,13 +51,25 @@ if target=="playgama":
 js=[p for p in files if p.suffix in (".js",".mjs")]
 game_js=[p for p in js if p.parent.name=="assets"]
 assert game_js, "Missing game scripts"
-assert any("lootborn-portal-cabinet-v1:" in p.read_text() for p in game_js), "Missing isolated cabinet save key"
+assert any(namespace in p.read_text() for p in game_js), "Missing isolated save key"
 if target=="playgama":
-    assert any("vvr_cabinet_progress_v1" in p.read_text() for p in game_js)
+    assert any(progress in p.read_text() for p in game_js)
 failures=[]
+if release:
+    for p in game_js:
+        for marker in ("localStorage","sessionStorage","indexedDB","createOscillator"):
+            if marker in p.read_text(): failures.append((p.name,marker))
+    music=[f"music_{mood}.mp3" for mood in ("city","tense","boss")]
+    absent=[name for name in music if not (root/"audio"/name).is_file()]
+    heroes={name:(root/"art"/f"{name}.webp").read_bytes()==(pathlib.Path("public/art")/f"{name}.webp").read_bytes() for name in ("winged_helmet_warrior","strongman_boulder","whitebeard_mage")}
+    art=json.loads(pathlib.Path("assets/portal-art/portal-art.json").read_text())
+    assert all(name in art["clips"] and not same for name,same in heroes.items()), "Old drawing left for a redrawn hero"
+    assert all((root/"art"/f"run-{name}.webp").read_bytes()!=(pathlib.Path("public/art")/f"run-{name}.webp").read_bytes() for name in heroes), "Old run drawing left"
+    assert (root/"art/animation-allies.webp").read_bytes()!=pathlib.Path("public/art/animation-allies.webp").read_bytes(), "Old shared atlas left"
+    if absent: print("NOT READY FOR UPLOAD, music missing:",", ".join(absent))
 for p in game_js:
     content=p.read_text()
-    for marker in ("__VVR_PORTAL_TEST__", "__lootborn", "lootborn-portal-sdk-test-v1:", "vvr_sdk_test_progress_v1"):
+    for marker in ("__VVR_PORTAL_TEST__", "__lootborn", "lootborn-portal-sdk-test-v1:", "vvr_sdk_test_progress_v1")+(("lootborn-portal-cabinet-v1:","vvr_cabinet_progress_v1","Playgama: save") if release else ()):
         if marker in content: failures.append((p.name,marker))
     # Actual provider endpoints, not dormant enum strings or arbitrary text labels.
     for host in re.findall(r'https?://([A-Za-z0-9.-]+)',content):
@@ -65,11 +90,11 @@ with zipfile.ZipFile(archive) as z:
     assert "index.html" in z.namelist() and len(z.namelist())==len(files)
     assert z.testzip() is None, "Corrupt ZIP"
 try:
-    verify_zip(archive,target)
+    verify_zip(archive,target,fonts)
 except Exception:
     archive.unlink(missing_ok=True)
     raise
 print(f"Verified notices for {len(manifest['packages'])} bundled packages")
 sha=hashlib.sha256(archive.read_bytes()).hexdigest()
 checksum.write_text(f"{sha}  {archive.name}\n")
-print(f"CABINET QA ONLY: {target} {len(files)} files, {archive.stat().st_size} ZIP bytes, SHA256 {sha}")
+print(f"{label}: {target} {len(files)} files, {archive.stat().st_size} ZIP bytes, SHA256 {sha}")
