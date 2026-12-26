@@ -1,6 +1,6 @@
 // Dedicated real SDK candidates. Cabinet QA is separate from loopback tests and production.
 import {defineConfig,mergeConfig} from 'vite';
-import {existsSync,readdirSync,readFileSync,rmSync} from 'node:fs';
+import {copyFileSync,existsSync,readdirSync,readFileSync,rmSync} from 'node:fs';
 import standard from './vite.config';
 import {portalThirdPartyNotices} from './scripts/qa/portal-third-party-notices.mjs';
 import {isPortalPreviewTarget} from './src/platform/portalPreviewTarget';
@@ -24,6 +24,10 @@ const policy="default-src 'self'; script-src 'self' "+sdkOrigins+"; style-src 's
 // Recorded sound of the public package only; the Telegram build never reads this folder.
 const audioDir=new URL('./assets/portal-audio/',import.meta.url);
 const audioFiles=release&&existsSync(audioDir)?readdirSync(audioDir).filter(name=>/^[a-z_]+\.mp3$/.test(name)).sort():[];
+// New heroes of the public package (scripts/prepare_portal_art.py). Telegram and the QA builds keep their own drawings.
+const heroArtDir=new URL('./assets/portal-art/',import.meta.url),heroArtData=new URL('portal-art.json',heroArtDir).pathname;
+const heroWords=[['Стрелы издалека','Камни издалека'],['Arrows from afar','Stones from afar'],['Стрелы замедляют цель','Камни замедляют цель'],['Arrows slow the target','Stones slow the target'],
+ ['Воин с крылатым шлемом','Воин в большом шлеме'],['Warrior in a winged helmet','Warrior in an oversized helmet'],['даже при стрельбе из лука','даже издалека'],['even with a bow','even from afar']] as const;
 function exact(code:string,from:string,to:string){if(!code.includes(from))throw Error('SDK test entry changed: '+from);return code.replace(from,to)}
 export default mergeConfig(standard,defineConfig({
  envPrefix:'VVR_REAL_TEST_UNUSED_',
@@ -154,6 +158,34 @@ export default mergeConfig(standard,defineConfig({
    if(!/\/src\/.*\.tsx?$/.test(id)||!/\b(?:localStorage|sessionStorage)\b/.test(code))return;
    return "import {sessionMemory} from '"+new URL('./src/platform/sessionMemory.ts',import.meta.url).pathname+"';\n"+code.replace(/\b(?:localStorage|sessionStorage)\b/g,'sessionMemory');
   },
+ },{
+  // Same hero ids, roles, damage and reach: only drawings and the points measured on them change.
+  name:'vvr-release-heroes',enforce:'pre' as const,
+  transform(code:string,id:string){
+   if(/\/src\/.*\.(?:tsx?|json)$/.test(id))for(const [from,to] of heroWords)code=code.replaceAll(from,to);
+   // The strongman throws a stone where the archer shot an arrow; flight, damage and enemy arrows stay.
+   if(id.endsWith('/src/game/Battle.ts'))return exact(code,"c.rotate(angle);if(b.kind==='arrow'||","c.rotate(angle);if(b.kind==='arrow'&&b.source==='hero'){c.rotate(b.t*14);c.fillStyle=b.stun?'#ffe08a':'#7d7683';c.strokeStyle='#2b2430';c.lineWidth=3;c.beginPath();c.moveTo(-13,-4);c.lineTo(-5,-12);c.lineTo(8,-10);c.lineTo(14,1);c.lineTo(7,11);c.lineTo(-8,10);c.closePath();c.fill();c.stroke();c.fillStyle='#b5afba';c.beginPath();c.moveTo(-5,-8);c.lineTo(5,-7);c.lineTo(1,-1);c.lineTo(-8,-2);c.closePath();c.fill()}else if(b.kind==='arrow'||");
+   const withArt=(from:string,to:string)=>"import portalArt from '"+heroArtData+"';\n"+exact(code,from,to);
+   if(id.endsWith('/src/game/actorGeometry.ts'))return withArt('...registry,...runRegistry}','...registry,...runRegistry,...portalArt.clips}');
+   if(id.endsWith('/src/game/Impact.ts'))return withArt('p=swordTips[poseFrame({attack,hurt})]','p=portalArt.tips.winged_helmet_warrior[poseFrame({attack,hurt})]');
+   if(id.endsWith('/src/game/heroAttachments.ts'))return withArt('const sockets=backSockets[id];','const sockets=((portalArt.sockets as unknown as typeof backSockets)[id]??backSockets[id]);');
+   // The old recolouring boxes fit the old silhouettes; the rarity glow of the weapon stays.
+   if(id.endsWith('/src/game/animation.ts'))return withArt("if(id!==heroArt[p.heroClass]||","if(id in portalArt.clips||id!==heroArt[p.heroClass]||");
+   if(id.endsWith('/src/game/weaponAura.ts')){
+    // Steel is also on the helmet and the shield rim: take the piece the measured blade point lies on.
+    code=exact(code,'function buildMask(img:HTMLImageElement,id:string,','function buildMask(img:HTMLImageElement,id:string,frame:number,');
+    // A radius marks a weapon that is one round piece, the stone hammer.
+    code=exact(code,' const hit=new Uint8Array(w*h);',' const hit=new Uint8Array(w*h),blade=(portalArt.blades as Record<string,number[][]>)[id]?.[frame];');
+    code=exact(code,'weaponPixel(id,px[n],px[n+1],px[n+2],x/w,y/h))','(blade?.[2]?Math.hypot(x-blade[0],y-blade[1])<blade[2]:weaponPixel(id,px[n],px[n+1],px[n+2],x/w,y/h)))');
+    code=exact(code,'m=buildMask(img,id,sx','m=buildMask(img,id,frame,sx');
+    return withArt(' const out=c.createImageData(w,h)',` if(blade&&!blade[2]){let near=0,best=144;for(let i=0;i<label.length;i++){if(!label[i]||sizes[label[i]]<12)continue;const d=(i%w-blade[0])**2+((i-i%w)/w-blade[1])**2;if(d<best){best=d;near=label[i]}}for(let k=0;k<keep.length;k++)keep[k]=k>0&&k===near}
+ const out=c.createImageData(w,h)`);
+   }
+   return code;
+  },
+  closeBundle:{order:'post' as const,handler(){
+   for(const name of readdirSync(heroArtDir).filter(name=>name.endsWith('.webp')))copyFileSync(new URL(name,heroArtDir),outDir+'/art/'+name);
+  }},
  }]:[]),{
   name:'vvr-sdk-gated-module-entry',enforce:'post',
   transformIndexHtml:{order:'post',handler(html){

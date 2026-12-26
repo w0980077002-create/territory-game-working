@@ -1,5 +1,5 @@
 """Conservative preflight + deterministic root-level ZIP. Not platform approval."""
-import hashlib, os, pathlib, re, zipfile
+import hashlib, json, os, pathlib, re, zipfile
 from portal_third_party_check import FONT_FILES, RELEASE_FONT_FILES, verify_dir, verify_zip
 target=os.environ["VVR_PORTAL_PREVIEW"]
 release=os.environ.get("VVR_PORTAL_MODE")=="release"
@@ -61,6 +61,11 @@ if release:
             if marker in p.read_text(): failures.append((p.name,marker))
     music=[f"music_{mood}.mp3" for mood in ("city","tense","boss")]
     absent=[name for name in music if not (root/"audio"/name).is_file()]
+    heroes={name:(root/"art"/f"{name}.webp").read_bytes()==(pathlib.Path("public/art")/f"{name}.webp").read_bytes() for name in ("winged_helmet_warrior","strongman_boulder","whitebeard_mage")}
+    art=json.loads(pathlib.Path("assets/portal-art/portal-art.json").read_text())
+    assert all(name in art["clips"] and not same for name,same in heroes.items()), "Old drawing left for a redrawn hero"
+    assert all((root/"art"/f"run-{name}.webp").read_bytes()!=(pathlib.Path("public/art")/f"run-{name}.webp").read_bytes() for name in heroes), "Old run drawing left"
+    assert (root/"art/animation-allies.webp").read_bytes()!=pathlib.Path("public/art/animation-allies.webp").read_bytes(), "Old shared atlas left"
     if absent: print("NOT READY FOR UPLOAD, music missing:",", ".join(absent))
 for p in game_js:
     content=p.read_text()

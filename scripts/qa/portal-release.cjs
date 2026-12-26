@@ -97,6 +97,10 @@ async function adOutcome(browser,base,seed,mode){
  }else{await page.waitForTimeout(500);assert.equal(await held(page),false,mode+' must not stop the game')}
  const at=await saved(page);await until(page,p=>p.kills>at.kills,45000);
  await page.reload();await ready(page);assert.ok((await saved(page)).kills>=at.kills,mode+': progress lost after reload');
+ if(mode==='show'){ // Same mute after the reload, also once a tap would have woken the sound.
+  assert.equal((await saved(page)).sound,false,'Mute not saved');await page.locator('button.central').click();const n=(await saved(page)).kills;await until(page,p=>p.kills>n,45000);
+  assert.ok((await audio(page)).every(state=>state!=='running'),'Sound came back after reload');
+ }
  await finish(s);console.log('ad outcome',mode,': early stage ends without an ad',early,', battle goes on, progress kept PASS');
 }
 // Taken from a real first save of this build.
