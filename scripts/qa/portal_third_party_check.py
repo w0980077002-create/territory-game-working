@@ -18,6 +18,12 @@ FONT_FILES = {
     'fonts/Apache-2.0.txt': 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30',
     'fonts/RobotoCondensed-QA-NOTICE.txt': 'cd739c4fa4c004d0e7b9f1a756f7af0a5c12e841c470bcefd45c7a76ea0cbfe3',
 }
+# Public package: exact npm source is known (@fontsource-variable/roboto-condensed 5.2.8), see the notice.
+RELEASE_FONT_FILES = {
+    **{k: v for k, v in FONT_FILES.items() if 'QA-NOTICE' not in k},
+    'fonts/RobotoCondensed-NOTICE.txt': '65fcd254e62aea4345dad9fb52b941b450670c4de1c581f0d55c2fba2bb5d35a',
+    'fonts/RobotoCondensed-OFL.txt': '82baba1bc6be17e47b138e90ab99ad134168f931282b68bc560102ab1db743c1',
+}
 FONT_SUFFIXES = ('.woff2', '.woff', '.ttf', '.otf', '.eot', '.ttc', '.otc')
 
 
@@ -30,7 +36,7 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def check(names, read, target):
+def check(names, read, target, fonts=FONT_FILES):
     require(len(names) == len(set(names)), 'Duplicate archive paths')
     for name in names:
         require(not name.startswith('/') and '\\' not in name and all(p not in ('', '.', '..') for p in name.split('/')), 'Unsafe path: '+name)
@@ -67,20 +73,20 @@ def check(names, read, target):
     require(notice_paths | {MANIFEST} == {p for p in names if p.startswith('third-party/')}, 'Unexpected or missing third-party files')
     # Fail closed for new/modified fonts and for a missing or misleading notice.
     font_paths = {p for p in names if p.lower().startswith('fonts/') or p.lower().endswith(FONT_SUFFIXES)}
-    require(font_paths == set(FONT_FILES), 'Unexpected or missing QA font/notice path')
-    for file, expected in FONT_FILES.items():
+    require(font_paths == set(fonts), 'Unexpected or missing QA font/notice path')
+    for file, expected in fonts.items():
         require(sha(read(file)) == expected, 'QA font/notice integrity mismatch: '+file)
     return manifest
 
 
-def verify_dir(root, target):
+def verify_dir(root, target, fonts=FONT_FILES):
     root=pathlib.Path(root)
     paths=list(root.rglob('*'))
     require(root.is_dir() and not root.is_symlink() and not any(p.is_symlink() for p in paths), 'Invalid output directory')
-    return check([p.relative_to(root).as_posix() for p in paths if p.is_file()],lambda name:(root/name).read_bytes(),target)
+    return check([p.relative_to(root).as_posix() for p in paths if p.is_file()],lambda name:(root/name).read_bytes(),target,fonts)
 
 
-def verify_zip(path, target):
+def verify_zip(path, target, fonts=FONT_FILES):
     with zipfile.ZipFile(path) as archive:
         require(not any(info.is_dir() or stat.S_ISLNK(info.external_attr >> 16) for info in archive.infolist()),'Unexpected archive directory or symlink')
-        return check(archive.namelist(),archive.read,target)
+        return check(archive.namelist(),archive.read,target,fonts)

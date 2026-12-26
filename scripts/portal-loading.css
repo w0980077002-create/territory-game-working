@@ -8,3 +8,4 @@
 .vvr-portal-loading[data-phase="failed"] .vvr-portal-spinner{display:none}
 @keyframes vvr-portal-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.vvr-portal-spinner{animation:none;border-color:#f2c66c}}
+#vvr-portal-retry{padding:12px 28px;border:0;border-radius:10px;background:#f2c66c;color:#1b2a33;font:700 17px system-ui,sans-serif;cursor:pointer}

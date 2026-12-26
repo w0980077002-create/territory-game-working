@@ -79,3 +79,28 @@ jobs:
           retention-days: 3
           if-no-files-found: error
           compression-level: 0
+      - name: Build and play the public Playgama package (no deployment)
+        if: matrix.target == 'playgama' && github.head_ref == 'codex/portal-current-save-20261225'
+        env:
+          VVR_PORTAL_MODE: release
+        run: |
+          npx vite build --config vite.portal-real.config.ts
+          python3 scripts/qa/portal-cabinet-package.py
+          node scripts/qa/portal-release.cjs
+      - name: Archive the public Playgama ZIP
+        if: matrix.target == 'playgama' && github.head_ref == 'codex/portal-current-save-20261225'
+        uses: actions/upload-artifact@v4
+        with:
+          name: VVR-playgama-PUBLIC
+          path: .tmp/cabinet-packages/VVR-playgama-PUBLIC.*
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
+      - name: Archive public package screenshots
+        if: always() && matrix.target == 'playgama' && github.head_ref == 'codex/portal-current-save-20261225'
+        uses: actions/upload-artifact@v4
+        with:
+          name: VVR-playgama-PUBLIC-screenshots
+          path: .tmp/portal-release-shots/*.png
+          retention-days: 30
+          if-no-files-found: warn

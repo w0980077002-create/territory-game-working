@@ -1,0 +1,7 @@
+Roboto Condensed (variable, latin and cyrillic subsets)
+Copyright 2011 Google Inc. All Rights Reserved.
+Licensed under the Apache License, Version 2.0 (see Apache-2.0.txt).
+Source: npm package @fontsource-variable/roboto-condensed 5.2.8, files used unchanged:
+roboto-condensed-cyrillic.woff2 = files/roboto-condensed-cyrillic-wght-normal.woff2
+roboto-condensed-latin.woff2 = files/roboto-condensed-latin-wght-normal.woff2
+The font files name the Apache License 2.0; the npm package ships them with the SIL Open Font License 1.1. Both texts are included.
