@@ -35,7 +35,7 @@ verify_zip(out,"gamepix",RELEASE_FONT_FILES)
 sha=lambda data:hashlib.sha256(data).hexdigest()
 git=lambda *a:subprocess.run(["git",*a],capture_output=True,text=True,check=True).stdout.strip()
 manifest={"package":out.name,"purpose":"GamePix cabinet Preview only; not submitted","commit":os.environ.get("SOURCE_SHA") or git("rev-parse","HEAD"),
- "dirty":bool(git("status","--porcelain")),"zipBytes":out.stat().st_size,"zipSha256":sha(out.read_bytes()),"unpackedBytes":sum(f.stat().st_size for f in files),
+ "dirty":bool(git("status","--porcelain","--untracked-files=no")),"zipBytes":out.stat().st_size,"zipSha256":sha(out.read_bytes()),"unpackedBytes":sum(f.stat().st_size for f in files),
  "files":{f.relative_to(root).as_posix():{"bytes":f.stat().st_size,"sha256":sha(f.read_bytes())} for f in files}}
 out.with_suffix(".manifest.json").write_text(json.dumps(manifest,indent=1)+"\n")
 print({k:v for k,v in manifest.items() if k!="files"},len(files),"files")
