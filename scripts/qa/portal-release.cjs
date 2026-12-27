@@ -19,7 +19,7 @@ userService:{getUser:async()=>({isAuthorized:true,id:'guest-double'}),authorizeU
 cloudSaveApi:{getState:()=>__cloudGet(),setItems:v=>__cloudSet(v)}}})()`;
 async function open(browser,url,options,cloud,{lang,mute,sdkGate}={}){
  const context=await browser.newContext(options),errors=[],outside=new Set(),missing=[];
- if(cloud){await context.exposeFunction('__cloudGet',()=>({...cloud.data}));await context.exposeFunction('__cloudSet',v=>{cloud.data={...v}})}
+ if(cloud){await context.exposeFunction('__cloudGet',()=>{if(cloud.refuse>0){cloud.refuse--;throw Error('Timeout')}return {...cloud.data}});await context.exposeFunction('__cloudSet',v=>{cloud.writes=(cloud.writes||0)+1;cloud.data={...v}})}
  await context.addInitScript(()=>{const C=window.AudioContext;window.__audio=[];window.__synth=0;window.__direct=[];
   window.AudioContext=class extends C{constructor(...a){super(...a);window.__audio.push(this)}createOscillator(){window.__synth++;return super.createOscillator()}createBuffer(...a){window.__synth++;return super.createBuffer(...a)}
    // What really starts and what really comes out: every started file by length, and the level before the speakers.
@@ -193,6 +193,21 @@ async function lateStart(browser,base){
  assert.deepEqual(background,{now:{error:null,phase:'game',retry:false},said:0},'Background tab');assert.deepEqual(slow,{now:{error:null,phase:'late',retry:true},said:1},'Slow line');
  console.log('late start: a background tab waits for the player, a slow line offers a reload, both play afterwards PASS');
 }
+// The platform refuses to read the save. One refusal is retried and nobody notices; when it never answers the guest still plays,
+// is told that this visit is not saved, and the copy in the cloud stays byte for byte.
+async function savesRefused(browser,base,seed){
+ const once={data:{[KEY]:seed},refuse:1},a=await open(browser,base+portal,phone,once);
+ assert.equal((await saved(a.page)).level,60,'One refusal must not lose the hero');assert.equal(await a.page.locator('#vvr-portal-unsaved').count(),0);await finish(a);
+ const cloud={data:{[KEY]:seed},refuse:1e9},s=await open(browser,base+portal,{...phone,viewport:{width:320,height:568}},cloud,{lang:'ru'}),{page}=s;
+ const note=page.locator('#vvr-portal-unsaved');await note.waitFor();assert.match(await note.innerText(),/не сохранится/);await page.screenshot({path:shots+'/saves-refused.png'});
+ const box=await note.boundingBox();assert.ok(box.x>=0&&box.x+box.width<=320,'Note outside the screen');
+ await note.locator('button').last().click();assert.equal(await note.count(),0);
+ await page.locator('button.central').click();await page.waitForTimeout(8000);
+ assert.ok((await audio(page)).includes('running'),'The battle does not run');await hide(page,true);await page.waitForTimeout(500);await hide(page,false);
+ assert.equal(cloud.writes||0,0,'A visit without a read save wrote to the cloud');assert.equal(cloud.data[KEY],seed);
+ cloud.refuse=0;await page.reload();await ready(page);assert.equal((await saved(page)).level,60,'The earlier hero did not come back');assert.equal(await note.count(),0);await finish(s);
+ console.log('saves refused: one refusal retried, a full refusal lets play without writing, the earlier hero returns PASS');
+}
 server.listen(0,'127.0.0.1',async()=>{const base='http://127.0.0.1:'+server.address().port+'/';const browser=await chromium.launch({args:['--no-sandbox'],executablePath:process.env.CHROMIUM_PATH||undefined});
- try{const done=await Promise.allSettled([newGuest(browser,base),lateStart(browser,base),startOrder(browser,base),desktopPlayer(browser,base),layout(browser,base,'ru-RU',['Карта','Магазин','Приключения','Тёмная энергия']),layout(browser,base,'en-US',['Map','Shop','Adventures','Dark energy']),strongSave(browser,base).then(async seed=>{const all=await Promise.allSettled([...['show','empty','throw'].map(mode=>adOutcome(browser,base,seed,mode)),music(browser,base,seed)]);for(const r of all)if(r.status==='rejected')throw r.reason})]);for(const r of done)if(r.status==='rejected'){console.error(r.reason);process.exitCode=1}}
+ try{const done=await Promise.allSettled([newGuest(browser,base),lateStart(browser,base),startOrder(browser,base),desktopPlayer(browser,base),layout(browser,base,'ru-RU',['Карта','Магазин','Приключения','Тёмная энергия']),layout(browser,base,'en-US',['Map','Shop','Adventures','Dark energy']),strongSave(browser,base).then(async seed=>{const all=await Promise.allSettled([...['show','empty','throw'].map(mode=>adOutcome(browser,base,seed,mode)),music(browser,base,seed),savesRefused(browser,base,seed)]);for(const r of all)if(r.status==='rejected')throw r.reason})]);for(const r of done)if(r.status==='rejected'){console.error(r.reason);process.exitCode=1}}
  finally{await browser.close();server.close()}});

@@ -10,12 +10,12 @@ const progress=fs.readFileSync('.tmp/qa/gamepix-progress.json','utf8'); // npx t
 const player='https://www.gamepix.com/preview',game='https://games.gamepix.com/vvr/index.html';
 // Served in front of the package's own loader: after the SDK, before the game reads anything.
 const double=`(()=>{const g=window.GamePix;if(!g||window.__double)return;window.__double=true;const hooks={pause:[],resume:[]},state=window.__gpx={asks:[],log:[],mode:'show',hooks,fire:n=>{state.log.push(n);for(const f of [...hooks[n]])f()}};
-const seed=window.__seed;if(seed)for(const k in seed)localStorage.setItem(k,seed[k]);
+const seed=window.__seed;if(seed)try{for(const k in seed)localStorage.setItem(k,seed[k])}catch{/* storage forbidden */}
 window.GamePix={...g,lifecycle:{loading:n=>g.lifecycle.loading(n),loaded:async()=>{state.log.push('loaded');return g.lifecycle.loaded()},gameStart:()=>{state.log.push('gameStart');return g.lifecycle.gameStart()}},
 events:{on(n,f){hooks[n]&&hooks[n].push(f);return g.events.on(n,f)},off:(n,f)=>g.events.off(n,f)},
 ads:{interstitial:async()=>{state.asks.push({at:Date.now(),loaded:state.log.includes('loaded')});if(state.mode==='reject')throw Error('refused');state.fire('pause');
  if(state.mode==='show')await new Promise(r=>state.close=r);else await new Promise(r=>setTimeout(r,250));state.fire('resume');return {success:state.mode==='show'}}}}})();\n`;
-async function open(browser,{width=640,height=480,seed,url=game,outer=player,mode,lang='en-US',phone}={}){
+async function open(browser,{width=640,height=480,seed,url=game,outer=player,mode,lang='en-US',phone,forbid}={}){
  const context=await browser.newContext({viewport:{width:Math.max(width,320),height:Math.max(height,320)},locale:lang,...(phone?{isMobile:true,hasTouch:true}:{})}),errors=[],outside=[],missing=[],asked=[];
  await context.route('**/*',route=>{const u=new URL(route.request().url());
   if(u.href===sdkUrl)return process.env.GAMEPIX_SDK_FILE?route.fulfill({contentType:'text/javascript',body:fs.readFileSync(process.env.GAMEPIX_SDK_FILE)}):route.continue();
@@ -26,6 +26,7 @@ async function open(browser,{width=640,height=480,seed,url=game,outer=player,mod
    const body=fs.readFileSync(f);return route.fulfill({contentType:types[path.extname(f)]??'application/octet-stream',body:path.basename(f)==='vvr-sdk-bootstrap.js'?double+body:body})}
   outside.push(u.origin);return route.abort()});
  await context.addInitScript(({seed})=>{window.__seed=seed;window.__audio=[];window.__synth=0;const C=window.AudioContext;window.AudioContext=class extends C{constructor(...a){super(...a);window.__audio.push(this)}createOscillator(){window.__synth++;return super.createOscillator()}}},{seed});
+ if(forbid)await context.addInitScript(()=>{for(const k of ['localStorage','sessionStorage'])Object.defineProperty(window,k,{configurable:true,get(){throw new DOMException('Access is denied for this document.','SecurityError')}})});
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(outer??url);
  const frame=outer?await (await page.waitForSelector('iframe')).contentFrame():page.mainFrame();
  if(mode)await frame.waitForFunction(()=>window.__gpx,{},{timeout:30000}).then(()=>frame.evaluate(m=>{window.__gpx.mode=m},mode));
@@ -93,7 +94,16 @@ async function sizes(browser){
  await frame.evaluate(()=>window.__gpx.fire('resume'));assert.equal(await held(frame),false);await finish(s);
  console.log('six sizes, Player pause and resume PASS');
 }
+// The browser forbids storage to an embedded game: it still opens and plays, says so, and what the Player kept is not replaced.
+async function forbidden(browser){
+ const s=await open(browser,{seed:{[KEY]:progress},forbid:true,phone:true,width:390,height:844}),{page,frame}=s;await ready(frame);
+ const own=await frame.evaluate(()=>window.__VVR_SDK_BOOT__.unsaved===true),note=frame.locator('#vvr-portal-unsaved');assert.equal(await note.count(),own?1:0,'Unsaved visit without a note');
+ if(own){await page.screenshot({path:shots+'/storage-forbidden.png'});await note.locator('button').last().click()}
+ const start=(await save(frame))?.kills??0;await tap(frame);await until(s,p=>p.kills>start,90000,'No battle without storage');
+ const cloud=await sent(page);if(own)assert.ok(!cloud||!(KEY in cloud),'An unsaved visit reached the Player');else assert.ok(JSON.parse(cloud[KEY]).level>=JSON.parse(progress).level,'The Player copy went back');
+ await finish(s);console.log('storage forbidden by the browser:',own?'plays with an open note, nothing sent to the Player':'the SDK keeps the progress itself','PASS');
+}
 (async()=>{const browser=await chromium.launch({args:['--no-sandbox'],executablePath:process.env.CHROMIUM_PATH||undefined});
- try{const done=await Promise.allSettled([fence(browser),newGuest(browser),sizes(browser),...['nofill','reject'].map(m=>outcome(browser,progress,m))]);
+ try{const done=await Promise.allSettled([fence(browser),newGuest(browser),forbidden(browser),sizes(browser),...['nofill','reject'].map(m=>outcome(browser,progress,m))]);
   for(const r of done)if(r.status==='rejected'){console.error(r.reason);process.exitCode=1}}
  finally{await browser.close()}})();

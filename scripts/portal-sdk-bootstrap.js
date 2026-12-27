@@ -21,8 +21,17 @@
   button.textContent=ru?'Обновить':'Reload';button.addEventListener('click',()=>location.reload());
   message.after(button);
  }
+ // Playing without saving is said openly, over a game that already works.
+ function unsavedNote(){
+  const ru=/^ru(?:[-_]|$)/i.test(language||''),note=document.createElement('div'),text=document.createElement('p');
+  note.id='vvr-portal-unsaved';note.setAttribute('role','status');
+  text.textContent=ru?'Сохранения сейчас недоступны: этот поход не сохранится. Прежний прогресс не тронут.':'Saves are unavailable right now: this visit will not be saved. Your earlier progress is untouched.';
+  const add=(label,act)=>{const button=document.createElement('button');button.type='button';button.textContent=label;button.addEventListener('click',act);note.append(button)};
+  note.append(text);add(ru?'Обновить':'Reload',()=>location.reload());add(ru?'Играть так':'Play anyway',()=>note.remove());
+  document.body.append(note);
+ }
  window.__VVR_PORTAL_LOADING__={
-  finish(){clearTimeout(moduleDeadline);if(status.error)return;finished=true;overlay.hidden=true;root.setAttribute('aria-busy','false');},
+  finish(){clearTimeout(moduleDeadline);if(status.error)return;finished=true;overlay.hidden=true;root.setAttribute('aria-busy','false');if(status.unsaved)unsavedNote();},
   fail(){clearTimeout(moduleDeadline);root.inert=true;root.setAttribute('aria-busy','false');display('failed');}
  };
  if(!release)display('sdk'); // Playgama: no game screen before Bridge is initialized
@@ -44,6 +53,30 @@
    if(seconds>0)return waitForGame(seconds);
    display('late');console.error('Real SDK bootstrap: Game did not become ready');
   },1000);
+ }
+ // Playgama refuses a read after 5 s of silence, or at once where the browser blocks storage. One refusal is not the end:
+ // ask three times, then let the player in without saving. Nothing is written in such a visit, so an earlier copy stays whole.
+ // Damaged stored data is a different case and still stops the start.
+ async function readSave(storage,key){
+  if(!release)return timeout(storage.get([key],false));
+  for(let attempt=1;;attempt++){
+   try{return await timeout(storage.get([key],false))}
+   catch(error){
+    const reason=[error?.message,error?.originalError?.name,error?.originalError?.message].filter(Boolean).join(': ')||String(error);
+    if(attempt<3&&reason!=='SDK initialization timed out'){language=status.language||language;display('sdk');await new Promise(resolve=>setTimeout(resolve,attempt*1000));continue}
+    status.unsaved=true;status.events.push('storage:unavailable');
+    console.error('Real SDK bootstrap: playing without saving:',reason);return [null];
+   }
+  }
+ }
+ // GamePix and CrazyGames play from the browser's own storage. Where the browser forbids it, even looking at it throws and
+ // the game never opened. Such a visit gets a memory of its own and an open note. Its list of keys stays empty: GamePix's SDK
+ // walks through that list and would send this visit to the Player over the copy kept there.
+ function guardStorage(){
+  try{window.localStorage.getItem('vvr');return}catch{/* forbidden by the browser */}
+  const kept=new Map(),memory={getItem:k=>kept.get(String(k))??null,setItem:(k,v)=>void kept.set(String(k),String(v)),removeItem:k=>void kept.delete(String(k)),clear:()=>kept.clear(),key:()=>null,length:0};
+  Object.defineProperty(window,'localStorage',{configurable:true,value:memory});
+  status.unsaved=true;status.events.push('storage:unavailable');
  }
  async function loadSdk(){
   if(player)return; // first script of <head>, already executed
@@ -76,6 +109,7 @@
   if(!['crazygames','gamepix','playgama'].includes(target))throw Error('Unknown portal');
   if(target==='gamepix'&&window.GamePixConfig?.lifecycle!=='manual')throw Error('GamePix manual lifecycle config unavailable');
   await loadSdk();
+  if(target!=='playgama')guardStorage(); // after the SDK: GamePix puts its own synchronized storage here
   if(target==='crazygames'){
    const sdk=window.CrazyGames?.SDK;
    if(!sdk)throw Error('CrazyGames v3 CDN unavailable');
@@ -95,11 +129,13 @@
    const sdk=window.bridge;
    if(!sdk)throw Error('Playgama Bridge v2 CDN unavailable');
    if(!release&&['hero','testProfile','carnivalDay'].some(k=>new URLSearchParams(location.search).has(k)))throw Error('Alternative test profiles are disabled for Bridge storage');
+   // Error reports carry the version only when it is known before the start.
+   if(release)try{sdk.gameVersion=script.dataset.version}catch{/* reports stay without a version */}
    await timeout(sdk.initialize());
    if(mode==='cabinet'&&!['qa_tool','playgama_sandbox'].includes(sdk.platform?.id))throw Error('Playgama QA platform not confirmed');
    status.events.push('initialize');sdk.setGameLoadingProgress(0);status.events.push('loading:0');status.language=sdk.platform.language;
    if(!sdk.storage?.get||!sdk.storage?.set)throw Error('Actual Playgama storage unavailable');
-   const stored=await timeout(sdk.storage.get([release?'vvr_progress_v1':mode==='cabinet'?'vvr_cabinet_progress_v1':'vvr_sdk_test_progress_v1'],false));
+   const stored=await readSave(sdk.storage,release?'vvr_progress_v1':mode==='cabinet'?'vvr_cabinet_progress_v1':'vvr_sdk_test_progress_v1');
    if(!Array.isArray(stored)||stored.length!==1||!(stored[0]===null||(typeof stored[0]==='string'&&stored[0].length>0)))throw Error('Bridge storage returned invalid result');
    window.__VVR_PLAYGAMA_STORAGE_INITIAL__=stored[0];status.events.push('storage:read');
   }else throw Error('Unknown portal');
