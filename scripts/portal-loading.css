@@ -8,4 +8,8 @@
 .vvr-portal-loading[data-phase="failed"] .vvr-portal-spinner{display:none}
 @keyframes vvr-portal-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.vvr-portal-spinner{animation:none;border-color:#f2c66c}}
-#vvr-portal-retry{padding:12px 28px;border:0;border-radius:10px;background:#f2c66c;color:#1b2a33;font:700 17px system-ui,sans-serif;cursor:pointer}
+#vvr-portal-retry,#vvr-portal-unsaved button{padding:12px 28px;border:0;border-radius:10px;background:#f2c66c;color:#1b2a33;font:700 17px system-ui,sans-serif;cursor:pointer}
+#vvr-portal-unsaved{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483000;box-sizing:border-box;width:min(420px,calc(100vw - 16px));padding:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;border:2px solid #f2c66c;border-radius:12px;background:#10242e;color:#f6e8cb;text-align:center}
+#vvr-portal-unsaved p{flex-basis:100%;margin:0;font:500 15px/1.4 system-ui,sans-serif}
+#vvr-portal-unsaved button{min-height:44px;padding:8px 18px;font-size:16px}
+#vvr-portal-unsaved button+button{background:#33505f;color:#f6e8cb}

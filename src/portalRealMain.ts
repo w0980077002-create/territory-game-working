@@ -4,6 +4,7 @@ import {setPortalHold,setPortalMute,portalHeld} from './platform/realPortalGate'
 import {createPortalSuspension,type PortalHoldReason} from './platform/portalSuspension';
 import {platform} from './platform';
 import {playgamaProgress} from './platform/playgamaProgressRuntime';
+import {createFunnel} from './platform/playgamaFunnel';
 import {createStageBreak,requestInterstitial,type InterstitialAds} from './platform/playgamaStageBreak';
 import type {CrazyGamesLifecycleSdk} from './platform/crazygamesLifecycle';
 import type {GamePixLifecycleSdk} from './platform/gamepixLifecycle';
@@ -14,6 +15,7 @@ type Status={target:string;initialized:boolean;events:string[];error:string|null
 type PlaygamaSdk=PlaygamaLifecycleSdk&{
  setGameLoadingProgress(n:number):void;
  advertisement?:InterstitialAds;
+ analytics?:{send?(name:string,data?:Record<string,string|number|boolean>):unknown};
  EVENT_NAME:{PAUSE_STATE_CHANGED:string;AUDIO_STATE_CHANGED:string};
  platform:PlaygamaLifecycleSdk['platform']&{
   on(event:string,handler:(value:boolean)=>void):unknown;
@@ -120,7 +122,8 @@ export function startPortalReal(hooks:Hooks){
  const stageBreak=__VVR_PORTAL_RELEASE__&&target==='playgama'?createStageBreak(()=>setTimeout(()=>{
   if(interactive&&!disposed&&!portalHeld())requestInterstitial(pg?.advertisement);
  },0)):undefined;
- const unsubscribe=hooks.subscribe(()=>{play();if(stageBreak)stageBreak(hooks.read().stage)});
+ const funnel=__VVR_PORTAL_RELEASE__&&target==='playgama'?createFunnel(hooks.read(),(name,data)=>pg?.analytics?.send?.(name,data)):undefined;
+ const unsubscribe=hooks.subscribe(()=>{play();const s=hooks.read();if(stageBreak)stageBreak(s.stage);funnel?.(s)});
  async function ready(){
   if(disposed||interactive||boot!.error)return;
   try{

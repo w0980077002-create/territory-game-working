@@ -8,6 +8,8 @@ import {isPortalPreviewTarget} from './src/platform/portalPreviewTarget';
 const target=process.env.VVR_PORTAL_PREVIEW;
 if(!isPortalPreviewTarget(target))throw Error('Set VVR_PORTAL_PREVIEW to crazygames, gamepix, playgama or itchio');
 const itch=target==='itchio';
+// Shown in Playgama error reports. Raise it with every new public archive.
+const releaseVersion='r11';
 const mode=process.env.VVR_PORTAL_MODE??'local';
 if(mode!=='local'&&mode!=='cabinet'&&mode!=='release')throw Error('Unknown portal build mode');
 // Public guest package for real players: no vendor-host fence, QA labels or strict CSP. Playgama only (#81).
@@ -204,7 +206,7 @@ export default mergeConfig(standard,defineConfig({
     if(styles.length!==1)throw Error('Expected one built stylesheet, found '+styles.length);
     return exact(exact(exact(html.replace(pattern,'').replace(style,''),'<head>','<head><script src="'+urls[target]+'"></script>'),
      '</head>','<link rel="stylesheet" href="./vvr-portal-loading.css"></head>'),'<div id="root"></div>',loader.replace(' data-phase="sdk"',' data-phase="sdk" hidden')+'<div id="root" inert aria-busy="true"></div>')
-     .replace('</body>','<script defer src="./vvr-sdk-bootstrap.js" data-target="'+target+'" data-mode="'+mode+'" data-sdk="'+urls[target]+'" data-style="'+styles[0][1]+'" data-entry="'+entry+'"></script></body>');
+     .replace('</body>','<script defer src="./vvr-sdk-bootstrap.js" data-target="'+target+'" data-mode="'+mode+'" data-sdk="'+urls[target]+'" data-version="'+releaseVersion+'" data-style="'+styles[0][1]+'" data-entry="'+entry+'"></script></body>');
    }
    return html.replace(pattern,'').replace('</head>','<link rel="stylesheet" href="./vvr-portal-loading.css"></head>')
     .replace('<div id="root"></div>',loader+'<div id="root" inert aria-busy="true"></div>')
