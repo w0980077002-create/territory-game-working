@@ -43,6 +43,8 @@ const assert=require('node:assert/strict');
     const key=id+'-'+slot;
     await page.locator('[data-part="'+key+'"]').tap();
     await page.locator('.stat-delta').first().waitFor();
+    assert(await page.locator('.item-decisions button').last().isDisabled());
+    assert.match(await page.locator('.item-confirm').innerText(),lang==='ru'?/нельзя распылить/:/cannot be dismantled/);
     await page.getByRole('button',{name:lang==='ru'?'Надеть':'Equip',exact:true}).first().tap();
     await page.waitForFunction(({key,slot})=>window.__lootborn.useGame.getState().p.equipment[slot]?.id===key,{key,slot});
     await open();
@@ -54,6 +56,17 @@ const assert=require('node:assert/strict');
    await page.locator('[data-part="'+id+'-boots"]').tap();
    await page.getByRole('button',{name:lang==='ru'?'Надеть':'Equip',exact:true}).first().tap();
   }
+  // Include a normal item so the batch selector itself is enabled.
+  await page.evaluate(async()=>{
+   const {makeItem,useGame}=await import('/src/core/store.ts');
+   useGame.getState().mutate(p=>{p.inventory.push(makeItem('belt',1,1))});
+   useGame.getState().open('inventory');
+  });
+  await page.locator('.bulk-mode').last().tap();
+  const guarded=page.locator('.inventory-grid button:disabled:has([data-art])');
+  await guarded.first().waitFor();
+  assert.equal(await guarded.count(),12);
+  assert.match(await guarded.first().innerText(),lang==='ru'?/Куётся один раз/i:/One-time forge/i);
   console.log('PASS',lang,'320 clicks, 320–430 layout');
   await page.close();
  }
