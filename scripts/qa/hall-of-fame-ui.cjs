@@ -19,9 +19,17 @@ async function scenario(browser,width,height,lang,stage,beaten,victories){
    return [...document.querySelectorAll('.hall *,.compact-tabs button')].filter(e=>e.getClientRects().length).filter(e=>{const r=e.getBoundingClientRect();return r.left<dialog.left-1||r.right>dialog.right+1||e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline'}).map(e=>e.className+':'+e.textContent.slice(0,40))});
   assert.deepEqual(cut,[],'nothing leaves the window');
   if(lang==='en')assert.ok(!/[а-яё]/i.test(await hall.innerText()),await hall.innerText());
+  const scout=hall.locator('.hall-scout');assert.equal(await scout.locator('.scout-phases > li').count(),stage===1?0:3,'the first boss has no phases');
+  assert.ok((await scout.locator('.scout-trophy').innerText()).includes(lang==='ru'?(stage===1?'Гарантированный':'Возможный'):(stage===1?'Guaranteed':'Possible')));
+  await scout.scrollIntoViewIfNeeded();await page.screenshot({path:`${out}/scout-${lang}-${width}-${stage}.png`});
   const far=hall.locator('details').nth(victories%60<50?5:0);await far.locator('summary').tap();await page.waitForTimeout(150);assert.equal(await hall.locator('details[open]').count(),2);
   if(victories<50)assert.ok(!(await far.innerText()).includes('Владыка'),'a boss still ahead keeps the secret');
   assert.equal(await page.evaluate(()=>{const p=window.__lootborn.useGame.getState().p;return JSON.stringify([p.gold,p.gems,p.stage,p.saga])}),before,'looking changes nothing');
+  for(const [index,panel] of [[0,'equipment'],[1,'skills']]){
+   const button=page.locator('.scout-prepare button').nth(index);assert.ok((await button.boundingBox()).height>=44);await button.tap();
+   await page.waitForFunction(name=>window.__lootborn.useGame.getState().panel===name,panel);
+   await page.evaluate(()=>window.__lootborn.useGame.getState().open('collection'));await page.getByRole('button',{name:words[lang][0]}).tap();await hall.waitFor();
+  }
   assert.deepEqual(errors,[]);console.log(`${lang} ${width}: ${beaten}/60 beaten, ${victories} wins, next is shown`);
  }finally{await context.close()}
 }
