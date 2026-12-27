@@ -18,7 +18,7 @@ fs.mkdirSync(out,{recursive:true});
  const ready=()=>page.waitForFunction(()=>!!window.__lootborn?.battle,null,{timeout:60000});await ready();
  for(const old of [false,true]){
  if(old){
-  await page.evaluate(()=>window.__lootborn.useGame.getState().mutate(p=>{Object.assign(p,{level:88,stage:61,bosses:60,mission:3,gold:50000,sound:false});p.saga??={v:1,n:{},flags:[],seen:[],box:{},trophies:[]};p.saga.box.honor={rank:7}}));
+  await page.evaluate(()=>window.__lootborn.useGame.getState().mutate(p=>{Object.assign(p,{level:88,daily:'2025-01-01',stage:61,bosses:60,mission:3,gold:50000,sound:false});p.saga??={v:1,n:{},flags:[],seen:[],box:{},trophies:[]};p.saga.box.honor={rank:7}}));
   await page.reload({waitUntil:'domcontentloaded'});await ready();assert.equal((await read()).level,88);
  }
  for(const width of [320,360,390,430]){

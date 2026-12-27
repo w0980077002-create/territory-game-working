@@ -1,7 +1,7 @@
 import type {Player} from '../core/types';
 import {miniIds} from '../data/catalog';
 import {squadState} from '../dark/rules';
-import {dailyGift,dailyGiftReceived} from './events';
+import {dailyGift,hasReceivedDailyGift} from './events';
 import {honorRank,honorRanks} from './honor';
 import {lairCleared,lairRules,isPaidLairAttempt} from './lair';
 import {runeBonuses,runeRules} from './runes';
@@ -18,7 +18,7 @@ export function firstWeek(p:Player,day:string){
   {day:1,key:'fight',done:p.kills>0||p.bosses>0,route:'campaign'},
   {day:1,key:'boss',done:p.bosses>0||p.stage>1,route:'campaign'},
   {day:1,key:'equip',done:count(p,'carnival:equip')>0,route:item?'inventory':'campaign',hint:item?'pack':'loot'},
-  {day:2,key:'gift',done:dailyGiftReceived(p,day),route:'rewards',hint:'today',value:dailyGift(Date.parse(day)).base.gold},
+  {day:2,key:'gift',done:hasReceivedDailyGift(p),route:'rewards',hint:'today',value:dailyGift(Date.parse(day)).base.gold},
   {day:2,key:'honor',done:honorRank(p)>0,route:'honor',value:[first.stage,first.level,first.gold].join(' / '),hint:'needs'},
   {day:3,key:'forge',done:p.forge>1,route:'forge',value:100*p.forge,hint:'gold'},
   {day:4,key:'squad',done:Object.values(squadState(p).own).some(pet=>pet.lv>1),route:'companions'},
