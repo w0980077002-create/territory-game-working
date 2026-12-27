@@ -271,6 +271,10 @@ async function arenaPublisher(request:Request,kind:'gear'|'profile'|'team'|'duel
   if(Object.keys(data).length!==2||typeof data.telegram!=='string'||!/^[1-9][0-9]{0,15}$/.test(data.telegram)||
    typeof data.feature!=='string'||!['arena_ranked','arena_team','arena_chat','brotherhood'].includes(data.feature))
    return reply(400,{error:'invalid_arena_policy'});
+ }else if(kind==='gear'){
+  if(Object.keys(data).length!==(data.receipt===undefined?2:3)||typeof data.telegram!=='string'||
+   !/^[1-9][0-9]{0,15}$/.test(data.telegram)||typeof data.name!=='string'||
+   (data.receipt!==undefined&&!isUuid(data.receipt)))return reply(400,{error:'invalid_arena_gear'});
  }else if(kind==='team'){
   if((Object.keys(data).length!==7&&!(Object.keys(data).length===8&&data.local===true))||!isUuid(data.match)||!['team','chaos'].includes(String(data.mode))||
    !validDate(data.startedAt)||!validDate(data.finishedAt)||!['hp','time','afk'].includes(String(data.reason))||
@@ -283,7 +287,7 @@ async function arenaPublisher(request:Request,kind:'gear'|'profile'|'team'|'duel
    ![2,kind==='potions'?5:6].includes(Object.keys(data).length)||Object.keys(data).length!==2&&
     (!isUuid(data.operation)||!Number.isSafeInteger(data.stage)||!Number.isSafeInteger(data.price)||
      kind==='consumables'&&typeof data.item!=='string'):
-   Object.keys(data).length!==(kind==='profile'||kind==='gear'?2:4))||typeof data.telegram!=='string'||
+   Object.keys(data).length!==(kind==='profile'?2:4))||typeof data.telegram!=='string'||
   !/^[1-9][0-9]{0,15}$/.test(data.telegram)||typeof data.name!=='string'||
   Array.from(data.name).length<1||Array.from(data.name).length>32||
   (kind==='duel'&&(!isUuid(data.match)||!validDate(data.finishedAt)))){
@@ -328,7 +332,7 @@ async function arenaPublisher(request:Request,kind:'gear'|'profile'|'team'|'duel
   return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'arena_potions_rejected'});
  }
  if(kind==='gear'){
-  const result=await rpc('vvr_arena_gear',{p_token_hash:tokenHash,p_telegram:data.telegram});
+  const result=await rpc('vvr_arena_gear',{p_token_hash:tokenHash,p_telegram:data.telegram,p_receipt:data.receipt??null});
   return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'arena_gear_rejected'});
  }
  if(kind==='profile'){
@@ -372,6 +376,18 @@ Deno.serve(async request=>{
  }
  const {botToken,sessionKey}=await readSecrets();
  if(!project||!roleKey||!botToken||sessionKey.length<32||sessionKey===botToken)return reply(503,{error:'unavailable'});
+ if(path.endsWith('/arena-loadout')){
+  const bearer=request.headers.get('authorization');
+  const player=bearer?.startsWith('Bearer ')?await readVvrSession(bearer.slice(7),sessionKey,Date.now()):undefined;
+  if(!player)return reply(401,{error:'session_required'});
+  let data:unknown;
+  try{data=await input(request,524288)}catch{return reply(400,{error:'invalid_loadout'})}
+  if(!isRecord(data)||!isRecord(data.snapshot)||Object.keys(data).length!==1)return reply(400,{error:'invalid_loadout'});
+  try{
+   const result=await rpc('vvr_stage_arena_gear',{p_player:player,p_snapshot:data.snapshot});
+   return result.ok&&isUuid(result.data)?reply(200,result.data):reply(409,{error:'loadout_rejected'});
+  }catch{return reply(503,{error:'unavailable'})}
+ }
  if(new URL(request.url).pathname.endsWith('/backup')){
   try{return await backup(request,sessionKey,reply);}catch{return reply(503,{error:'unavailable'});}
  }

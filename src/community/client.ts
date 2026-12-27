@@ -129,6 +129,10 @@ export function readReferrals(before:string|null){
 }
 
 export type W066Snapshot={revision:number;raw:string;at:string};
+export function stageArenaGear(snapshot:object){
+ return authenticated<string>('',{snapshot},AbortSignal.timeout(7500),'/arena-loadout');
+}
+
 export function readW066Snapshot(previous:boolean){
  return authenticated<W066Snapshot|null>('',{previous},undefined,'/backup');
 }

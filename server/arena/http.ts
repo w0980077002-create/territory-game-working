@@ -215,12 +215,12 @@ async function stockFromW066(publisher:Options['scorePublisher'],input:{telegram
 
 // A network join cannot invent extra slots or stack a passive multiplier in stats.
 // The local two-client fixture has no publisher and never publishes results.
-async function verifyGear(options:Options,profile:{telegram:string;name:string},build:ArenaBuild){
+async function verifyGear(options:Options,profile:{telegram:string;name:string},build:ArenaBuild,receipt?:string){
  if(!build.heroGear||options.local&&!options.scorePublisher)return;
  if(!options.gearV2)throw new ArenaError(409,'Обновление Арены ещё не включено');
  let confirmed=false;
  try{
-  const response=await arenaPublisherRequest(options.scorePublisher,'arena-gear',profile);
+  const response=await arenaPublisherRequest(options.scorePublisher,'arena-gear',receipt?{...profile,receipt}:profile);
   if(!response?.ok)throw Error();
   const p=await response.json();
   const made=p?.saga?.box?.hunt?.made;
@@ -315,9 +315,10 @@ export function createArenaServer(options:Options){
    switch(pathname){
     case '/arena-api/live/join':{
      // `belt` is optional so a client that predates the 7-slot belt keeps today's behaviour (potion in slot 1).
-     const keys=['mode','build',...(Object.hasOwn(input,'stage')?['stage','localPotions']:[]),...(Object.hasOwn(input,'belt')?['belt']:[]),...(Object.hasOwn(input,'stock')?['stock']:[])];
+     const keys=['mode','build',...(Object.hasOwn(input,'gearReceipt')?['gearReceipt']:[]),...(Object.hasOwn(input,'stage')?['stage','localPotions']:[]),...(Object.hasOwn(input,'belt')?['belt']:[]),...(Object.hasOwn(input,'stock')?['stock']:[])];
      exact(input,...keys);
      if(!hasKey(capacities,input.mode)||!validArenaBuild(input.build)||
+      input.gearReceipt!==undefined&&(!input.build.heroGear||typeof input.gearReceipt!=='string'||!uuid.test(input.gearReceipt))||
       input.stage!==undefined&&!boundedInt(input.stage,1,1_000_000)||
       input.localPotions!==undefined&&!boundedInt(input.localPotions,0,Number.MAX_SAFE_INTEGER)||
       input.belt!==undefined&&!validBelt(input.belt)||input.stock!==undefined&&!validStock(input.stock)){
@@ -326,7 +327,7 @@ export function createArenaServer(options:Options){
      }
      const name=service.playerName(actor.id);
      const profile={telegram:actor.id,name};
-     await verifyGear(options,profile,input.build);
+     await verifyGear(options,profile,input.build,input.gearReceipt as string|undefined);
      const allowed=await networkAllowed(options,actor.id,input.mode==='duel'?'arena_ranked':'arena_team');
      const stock=allowed?(await stockFromW066(options.scorePublisher,profile)??await stockFromW066(options.scorePublisher,profile,true)):undefined;
      json(res,200,live.join(actor,input.mode as ArenaMode,input.build,name,clock(),options.local===true||stock?.status==='ok',

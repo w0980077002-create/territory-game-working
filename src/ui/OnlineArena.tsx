@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
 import {art,classNames,heroArt} from '../data/catalog';
-import {communityEnabled,readW066Snapshot,storeW066Snapshot} from '../community/client';
+import {communityEnabled,stageArenaGear} from '../community/client';
 import {telegramProfile} from '../core/profile';
-import {joinWithGearCopy} from '../arena/gearJoin';
-import {exportSave,rewardLocalArenaDuel,useGame} from '../core/store';
+import {gearSnapshot,joinWithGearSnapshot} from '../arena/gearJoin';
+import {rewardLocalArenaDuel,useGame} from '../core/store';
 import type {Player} from '../core/types';
 import {ArenaRequestError,login,request,saveSession,sessionRequest,signedArena,tokenFromSession} from '../arena/client';
 import {arenaBuild} from '../arena/hero';
@@ -249,21 +249,21 @@ export function OnlineArena({player}:{player:Player}){
   setMode(next);setNotice('');setDismissed(candidate?.id);
   if(signed){
    void perform(async()=>{
-    // Capture the loadout and save in the same tick, before login/network waits.
+    // Capture both combat projections in the same tick, before login/network waits.
     const {p,recoveryRequired,storageError}=useGame.getState();
     const join={mode:next,build:arenaBuild(p),stage:p.stage,localPotions:potionStock(p)},belt=playerBelt(p);
-    const copy=join.build.heroGear&&telegramProfile&&communityEnabled&&!recoveryRequired&&!storageError?
-     {raw:exportSave(),server:{read:()=>readW066Snapshot(false),store:storeW066Snapshot}}:undefined;
+    const snapshot=join.build.heroGear&&telegramProfile&&communityEnabled&&!recoveryRequired&&!storageError?
+     gearSnapshot(p):undefined;
     // The default belt is exactly the old behaviour, so it is not sent; a server that predates the belt rejects the
     // extra field with 400 until Railway is redeployed — then the join is repeated without it.
     const custom=JSON.stringify(belt)!==JSON.stringify(DEFAULT_BELT),stock=beltStock(p,belt);
     // Only legacy Solo stock is sent here. The server reserves the network stock from W066.
     const extra=custom?{belt,...(Object.keys(stock).length?{stock}:{})}:{};
-    const send=()=>sessionRequest<LiveView>('live/join',custom?{...join,...extra}:join).catch((error:unknown)=>{
+    const send=(receipt?:string)=>sessionRequest<LiveView>('live/join',{...join,...extra,...(receipt?{gearReceipt:receipt}:{})}).catch((error:unknown)=>{
      if(!join.build.heroGear&&custom&&error instanceof ArenaRequestError&&error.status===400)return sessionRequest<LiveView>('live/join',join);
      throw error;
     });
-    setNetwork(await joinWithGearCopy(join.build,send,copy));
+    setNetwork(await joinWithGearSnapshot(join.build,send,snapshot?()=>stageArenaGear(snapshot):undefined));
     setToken(tokenFromSession());
     return true;
    });

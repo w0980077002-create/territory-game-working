@@ -7,7 +7,7 @@ import {createFighter} from '../server/arena/duel';
 import {hero} from '../scripts/sim/arena';
 import {heroIds,heroSets,parts,type HeroSet} from '../src/saga/heroSets';
 import {boxOf} from '../src/saga/save';
-import {joinWithGearCopy} from '../src/arena/gearJoin';
+import {gearSnapshot,joinWithGearSnapshot} from '../src/arena/gearJoin';
 import {arenaBuild,validArenaBuild,gearCopyRequired} from '../src/arena/hero';
 import {resolveHeroTurn} from '../src/arena/heroCombat';
 import {localArena,startLocalArena,updateLocalArena} from '../src/arena/local';
@@ -107,14 +107,16 @@ async function listen(server:Server){
 }
 test('HTTP v2 checks the authenticated backup before queueing, v1 can join the same duel',async()=>{
  const p=profile('sun'),build=arenaBuild(p);
- const rows=[JSON.stringify(p)];
+ const recovery=JSON.stringify(p);
+ const staged=new Map<string,string>();
  let reads=0;
  const publisher=createServer(async(req,res)=>{
   let raw='';for await(const chunk of req)raw+=chunk;
   if(req.url==='/arena-gear'){
    assert.equal(JSON.parse(raw).telegram,'1001');
    reads++;
-   res.end(rows.at(-1));
+   const {receipt}=JSON.parse(raw);
+   res.end(receipt?staged.get(receipt)??'null':recovery);
   }else res.end('{}');
  });
  const options={dbPath:':memory:',local:true,gearV2:false,botToken:'fixture',sessionKey:'test-key'.repeat(5),
@@ -126,8 +128,8 @@ test('HTTP v2 checks the authenticated backup before queueing, v1 can join the s
    const tab=randomUUID(),headers={'Content-Type':'application/json','X-Arena-Tab':tab};
    const auth=await (await fetch(url+'local?user='+user)).json();
    const {token}=await (await fetch(url+'auth',{method:'POST',headers,body:JSON.stringify(auth)})).json();
-   return (gear=build)=>fetch(url+'live/join',{method:'POST',headers:{...headers,Authorization:'Bearer '+token},
-    body:JSON.stringify({mode:'duel',build:gear})});
+   return (gear=build,gearReceipt?:string)=>fetch(url+'live/join',{method:'POST',headers:{...headers,Authorization:'Bearer '+token},
+    body:JSON.stringify({mode:'duel',build:gear,gearReceipt})});
   }
   const a=await login('alice'),b=await login('boris');
   assert.equal((await a()).status,409);
@@ -137,58 +139,95 @@ test('HTTP v2 checks the authenticated backup before queueing, v1 can join the s
   const upgraded=structuredClone(p);
   upgraded.level++;
   const updated=arenaBuild(upgraded);
-  let attempts=0,backupReads=0;
-  const send=async()=>{
+  let attempts=0;
+  const send=async(receipt?:string)=>{
    attempts++;
-   const response=await a(updated);
+   const response=await a(updated,receipt);
    if(!response.ok)throw Object.assign(Error((await response.json()).error),{status:response.status});
    return response;
   };
-  const copy={raw:JSON.stringify(upgraded),server:{
-   read:async()=>{backupReads++;return {revision:rows.length,raw:rows.at(-1)!}},
-   store:async(revision:number,_id:string,raw:string)=>{
-    assert.equal(revision,rows.length);
-    return rows.push(raw);
-   },
-  }};
-  // A prior manual snapshot, one level gained in Solo, then a single join tap.
-  const queued=await joinWithGearCopy(updated,send,copy);
+  const stage=async()=>{
+   const raw=JSON.stringify(gearSnapshot(upgraded));
+   for(const [id,stored] of staged)if(stored===raw)return id;
+   const id=randomUUID();
+   staged.set(id,raw);
+   return id;
+  };
+  const queued=await joinWithGearSnapshot(updated,send,stage);
   assert.equal(queued.status,200);
   const ticket=(await queued.json()).search;
   assert.equal(attempts,2);
-  assert.deepEqual(rows,[JSON.stringify(p),JSON.stringify(upgraded)]);
-  const unchanged=await joinWithGearCopy(updated,send,copy);
+  const unchanged=await joinWithGearSnapshot(updated,send,stage);
   assert.equal(unchanged.status,200);
   assert.equal((await unchanged.json()).search.id,ticket.id);
-  assert.equal(attempts,3);
-  assert.equal(backupReads,1);
-  assert.equal(rows.length,2);
+  assert.equal(staged.size,1);
+  assert.equal(JSON.parse(recovery).level,35);
+  const receipt=await stage();
+  assert.equal((await a({...updated,stats:{...updated.stats,hp:updated.stats.hp+1}},receipt)).status,409);
+  assert.equal((await a(updated,randomUUID())).status,409);
+  assert.equal((await a(arenaBuild(p,false),receipt)).status,400);
   const old=arenaBuild(p,false);
   assert.equal(Object.keys(old).length,13);
   const response=await b(old);
   assert.equal(response.status,200);
   assert.ok((await response.json()).battle);
-  assert.equal(reads,5);
+  assert.equal(reads,8);
  }finally{server.close();publisher.close()}
 });
 
-test('only one retry for a stale v2 snapshot, no writes for legacy, unavailable or unchanged saves',async()=>{
+test('only one retry, no staging for legacy, matching, offline or disabled joins',async()=>{
  const p=profile('jade'),build=arenaBuild(p);
- const raw=JSON.stringify(p);
- let calls=0,writes=0,reads=0;
- const copy={raw,server:{
-  read:async()=>{reads++;return {revision:1,raw}},
-  store:async()=>{writes++;return 2},
- }};
+ let calls=0,writes=0;
+ const stage=async()=>{writes++;return randomUUID()};
  const stale=Object.assign(Error(gearCopyRequired),{status:409});
  const send=async()=>{calls++;throw stale};
- await assert.rejects(joinWithGearCopy(arenaBuild(p,false),send,copy),stale);
- await assert.rejects(joinWithGearCopy(build,send),stale);
- await assert.rejects(joinWithGearCopy(build,async()=>{throw Object.assign(Error('disabled'),{status:409})},copy),/disabled/);
- assert.deepEqual([calls,writes,reads],[2,0,0]);
- await assert.rejects(joinWithGearCopy(build,send,copy),stale);
- assert.deepEqual([calls,writes,reads],[4,0,1]);
- const offline={raw,server:{...copy.server,read:async()=>{throw Error('offline')}}};
- await assert.rejects(joinWithGearCopy(build,send,offline),stale);
- assert.deepEqual([calls,writes],[5,0]);
+ await assert.rejects(joinWithGearSnapshot(arenaBuild(p,false),send,stage),stale);
+ await assert.rejects(joinWithGearSnapshot(build,send),stale);
+ await assert.rejects(joinWithGearSnapshot(build,async()=>{throw Object.assign(Error('disabled'),{status:409})},stage),/disabled/);
+ assert.equal(await joinWithGearSnapshot(build,async()=>200,stage),200);
+ assert.deepEqual([calls,writes],[2,0]);
+ await assert.rejects(joinWithGearSnapshot(build,send,stage),stale);
+ assert.deepEqual([calls,writes],[4,1]);
+ await assert.rejects(joinWithGearSnapshot(build,send,async()=>{throw Error('offline')}),stale);
+ assert.deepEqual([calls,writes],[5,1]);
+});
+
+for(const order of [[36,80],[80,36]])test('same account device race '+order.join(' → ')+' never writes recovery',async()=>{
+ const devices=order.map(level=>({...profile('sun'),level}));
+ const recovery=[JSON.stringify({...devices[0],level:35})];
+ const staged=new Map<string,ReturnType<typeof gearSnapshot>>();
+ let release!:()=>void;
+ const barrier=new Promise<void>(resolve=>{release=resolve});
+ const join=async(p:typeof devices[number])=>{
+  const build=arenaBuild(p),snapshot=gearSnapshot(p);
+  for(const field of ['inventory','pendingLoot','gold','gems','localArena','encounter'])assert.ok(!Object.hasOwn(snapshot,field));
+  return joinWithGearSnapshot(build,async key=>{
+   if(!key)throw Object.assign(Error(gearCopyRequired),{status:409});
+   const confirmed=staged.get(key)!;
+   assert.deepEqual(arenaBuild(confirmed as unknown as typeof p,true),build);
+   return confirmed.level;
+  },async()=>{
+   const receipt=randomUUID();
+   staged.set(receipt,snapshot);
+   if(staged.size===2){
+    recovery.push(JSON.stringify({...devices[0],level:99}));
+    release();
+   }
+   await barrier;
+   return receipt;
+  });
+ };
+ assert.deepEqual(await Promise.all(devices.map(join)),order);
+ assert.equal(recovery.length,2);
+ assert.equal(parseSave(recovery.at(-1)!,true)!.level,99);
+});
+
+test('the temporary gear request omits unequipped items and keeps combat inputs',()=>{
+ const p=profile('crag');
+ boxOf(p,'dgear',()=>({inv:[{id:'private'}],eq:[]}));
+ boxOf(p,'gems',()=>({bag:{private:42},sock:{}}));
+ const snapshot=gearSnapshot(p);
+ assert.deepEqual(snapshot.saga.box.dgear,{eq:[]});
+ assert.deepEqual(snapshot.saga.box.gems,{sock:{}});
+ assert.deepEqual(arenaBuild(snapshot as unknown as typeof p,true),arenaBuild(p));
 });
