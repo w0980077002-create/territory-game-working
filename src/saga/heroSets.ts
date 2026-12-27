@@ -10,13 +10,13 @@ export const gearPreview=import.meta.env?.DEV===true
 export const heroSets={
  sun:{hero:'berserker',name:'Клятва Северного солнца',tag:'Берсерк',color:'#ffbd57',
   names:['Шаг рассвета','Шлем полудня','Кольчуга углей','Солнечный круг','Багряный стяг','Меч белой ночи'],
-  bonuses:['+6% здоровья','Удар лечит 2% HP раз в 4 с','После поглощения щитом следующий удар +60% раз в 6 с']},
+  bonuses:['+12% здоровья','Удар лечит 3,5% HP раз в 4 с','Лечение набора даёт щит 5% HP. После поглощения удар +110% раз в 6 с']},
  crag:{hero:'ranger',name:'Гром Каменных гор',tag:'Следопыт',color:'#8cdcff',
   names:['Ступни великана','Венец утёса','Мех ледника','Базальтовый наруч','Снежный перевал','Молот лавины'],
-  bonuses:['+4% шанса крита','Критический урон +20 п. п.','Каждое третье попадание +55% раз в 4 с']},
+  bonuses:['+9 п. п. к шансу крита','Критический урон +35 п. п., скорость атаки +12%','После 3 попаданий удар +95% раз в 4 с']},
  jade:{hero:'runologist',name:'Зелёный огонь рун',tag:'Рунолог',color:'#72efac',
   names:['Лапы филина','Капюшон мудреца','Ряса тумана','Печать леса','Лисья мантия','Посох зелёной искры'],
-  bonuses:['+8% урона навыков','Перезарядка навыков −10%','Каждое третье попадание навыком даёт щит 8% HP раз в 6 с']},
+  bonuses:['+24% урона навыков','Перезарядка навыков −20%','За 3 попадания навыками удар +65% и щит 13% HP раз в 6 с']},
 } as const;
 export type HeroSet=keyof typeof heroSets;
 export const heroIds=Object.keys(heroSets) as HeroSet[];
@@ -42,12 +42,15 @@ export function heroContact(p:Player,perk:Record<string,number>,time:number,skil
   if(heal)perk.sunHeal=time+4;
   const counter=n>=6&&perk.sunGuard===1&&time>=(perk.sunNext??0);
   if(counter){perk.sunNext=time+6;perk.sunGuard=0}
-  if(heal||counter)return {heal:heal?.02:0,mult:counter?1.6:1,label:counter?'☀ +60%':'☀ +2% HP'};
+  if(heal||counter)return {
+   heal:heal?.035:0,shield:heal&&n>=6?.05:0,mult:counter?2.1:1,
+   label:counter?'☀ +110%':'☀ +3.5% HP'
+  };
  }else if(n>=6&&(id==='crag'||skill)){
   perk[id]=Math.min(3,(perk[id]??0)+1);
   if(perk[id]>=3&&time>=(perk[id+'Next']??0)){
    perk[id]=0;perk[id+'Next']=time+(id==='crag'?4:6);
-   return id==='crag'?{mult:1.55,label:'⚒ +55%'}:{shield:.08,label:'ᚱ +8% HP'};
+   return id==='crag'?{mult:1.95,label:'⚒ +95%'}:{mult:1.65,shield:.13,label:'ᚱ +65% · 13% HP'};
   }
  }
 }

@@ -22,6 +22,11 @@ export function manage(spend=.5,ordinary=false){
  for(let guard=0;guard<40;guard++){const p=G().p,best=p.inventory.map(i=>({i,d:compareItem(i,p)})).sort((a,b)=>b.d-a.d)[0];if(!best||best.d<=0)break;G().equip(best.i.id)}
  for(const i of [...G().p.inventory])if(!i.locked&&compareItem(i,G().p)<=0)G().salvage(i.id,true);
  if(!G().p.claimed.includes('wings'))G().claim('wings');
+ trainBuild(spend,ordinary);
+ while(G().p.horn>0&&G().p.inventory.length<70){G().hornLoot();const id=G().selected;if(!id)break;const item=G().p.inventory.find(i=>i.id===id);if(item&&compareItem(item,G().p)>0)G().equip(id);else if(item)G().salvage(id,true);G().open(null)}
+}
+/** Spend earned resources without replacing a comparison loadout. */
+export function trainBuild(spend:number,ordinary:boolean){
  for(let guard=0;guard<200;guard++){
   const p=G().p,budget=p.gold*spend;let done=false;
   const free=p.level-1-p.talents.reduce((a,b)=>a+b,0);if(free>0){G().train('talent',p.talents[0]<=p.talents[1]*1.5?0:1);continue}
@@ -31,7 +36,6 @@ export function manage(spend=.5,ordinary=false){
   for(const [type,index,cost] of [['skill',0,120*p.skills[0]],['skill',1,120*p.skills[1]],['skill',2,120*p.skills[2]],['companion',0,120*p.companions[0]],['companion',1,120*p.companions[1]],['relic',0,300*(p.relic+1)],['forge',0,100*p.forge],['blessing',0,150*p.blessing]] as const)if((!ordinary||(type==='skill'?p.skills[index]:type==='companion'?p.companions[index]:type==='relic'?p.relic:type==='forge'?p.forge:p.blessing)<2+Math.floor(p.stage/8))&&cost<=G().p.gold*spend*.25){G().train(type,index);done=true}
   if(!done)break;
  }
- while(G().p.horn>0&&G().p.inventory.length<70){G().hornLoot();const id=G().selected;if(!id)break;const item=G().p.inventory.find(i=>i.id===id);if(item&&compareItem(item,G().p)>0)G().equip(id);else if(item)G().salvage(id,true);G().open(null)}
 }
 /** Plays a fresh campaign up to `untilStage`. Returns one log row per cleared stage.
  * advanceTime lets tests advance a mocked wall clock by the same real seconds as update().
