@@ -65,7 +65,7 @@ const heights={320:568,360:740,390:844,430:932};
   await page.getByRole('button',{name:/^Улучшить · \d+ золота/}).first().tap();await page.waitForTimeout(400);
   s=await st();assert.ok(s.skills[0]===sk0[0]+1&&s.gold<g1,'skill level paid with gold');
   await closeAll();await tap('Задания');const q0=await st();
-  await page.getByRole('button',{name:'Получить награду',exact:true}).first().dblclick();await page.waitForTimeout(500);
+  await page.getByRole('button',{name:'Забрать награду главы',exact:true}).first().dblclick();await page.waitForTimeout(500);
   s=await st();assert.equal(s.mission,q0.mission+1,'chapter quest claimed once');assert.equal(s.gems,q0.gems+15);
   await closeAll();await tap('Награды');const d0=await st();
   await page.getByRole('button',{name:'Забрать подарок',exact:true}).dblclick();await page.waitForTimeout(500);
