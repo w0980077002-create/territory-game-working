@@ -18,3 +18,8 @@ test('GamePix nofill, errors and unavailable SDK are harmless; no concurrent req
  assert.equal(await createGamePixInterstitial({interstitial:()=>{throw Error('unexpected')}})(),false);
  assert.equal(await createGamePixInterstitial({interstitial:async()=>{throw Error('rejected')}})(),false);
 });
+test('Host preview: stages finished within a minute after an ad do not ask again',async()=>{
+ let calls=0,time=5000;const request=createGamePixInterstitial({interstitial:async()=>{calls++;time+=8000;return {success:false}}},60000,()=>time);
+ await request();time+=59999;await request();assert.equal(calls,1);
+ time+=1;await request();assert.equal(calls,2);
+});

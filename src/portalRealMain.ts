@@ -12,6 +12,7 @@ import type {PlaygamaLifecycleSdk} from './platform/playgamaLifecycle';
 
 declare const __VVR_PORTAL_RELEASE__:boolean;
 declare const __VVR_GAMEPIX_CANDIDATE__:boolean;
+declare const __VVR_GAMEPIX_HOST_PREVIEW__:boolean;
 type Status={target:string;initialized:boolean;events:string[];error:string|null};
 type PlaygamaSdk=PlaygamaLifecycleSdk&{
  setGameLoadingProgress(n:number):void;
@@ -123,7 +124,7 @@ export function startPortalReal(hooks:Hooks){
   if(interactive&&!disposed&&!portalHeld())requestInterstitial(pg?.advertisement);
  },0)):undefined;
  // The local-only GamePix candidate exercises the actual v3 API, never another portal's ads.
- const gamepixAd=__VVR_GAMEPIX_CANDIDATE__&&target==='gamepix'?createGamePixInterstitial(gp?.ads):undefined;
+ const gamepixAd=__VVR_GAMEPIX_CANDIDATE__&&target==='gamepix'?createGamePixInterstitial(gp?.ads,__VVR_GAMEPIX_HOST_PREVIEW__?60000:0):undefined;
  const gamepixStageBreak=gamepixAd?createStageBreak(()=>setTimeout(()=>{
   if(interactive&&!disposed&&!portalHeld())void gamepixAd();
  },0)):undefined;

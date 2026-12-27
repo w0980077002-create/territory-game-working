@@ -1,4 +1,4 @@
-name: GamePix local candidate (no deployment)
+name: GamePix packages (no deployment)
 on:
   pull_request:
     branches: [codex/portal-current-save-20261225]
@@ -40,3 +40,41 @@ jobs:
             .tmp/gamepix-local-shots/*.png
           retention-days: 7
           if-no-files-found: warn
+  # The package for GamePix's own Preview. Built from the exact head commit; nothing is uploaded to a cabinet from here.
+  host-preview:
+    if: github.head_ref == 'codex/gamepix-local-candidate-20261226'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VVR_PORTAL_PREVIEW: gamepix
+      VVR_PORTAL_MODE: host-preview
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test scripts/qa/portal-cabinet-guard.cjs
+      - run: npx vite build --config vite.portal-real.config.ts
+      - run: node scripts/qa/gamepix-dist-audit.mjs .tmp/portal-gamepix-host-preview/gamepix --sdk-url https://integration.gamepix.com/sdk/v3/gamepix.sdk.js
+      - run: python3 scripts/qa/gamepix-host-preview.py
+      - run: npx playwright install --with-deps chromium
+      - run: npx tsx scripts/qa/gamepix-progress-fixture.ts
+      - run: node scripts/qa/gamepix-host-preview.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VVR-gamepix-HOST-PREVIEW
+          path: .tmp/gamepix-host-preview/*
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VVR-gamepix-HOST-PREVIEW-screenshots
+          path: .tmp/gamepix-host-preview-shots/*.png
+          retention-days: 30
