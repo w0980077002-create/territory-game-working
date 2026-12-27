@@ -12,10 +12,11 @@ import {LiveArena} from './live';
 import {consumablePrice,healingPotion,type ConsumableId,type ConsumableStock} from '../../src/arena/potion';
 import {isBeltItem,validBelt,validStock} from '../../src/arena/belt';
 import {MAX_PROOF_MOVES,type ProofMove} from '../../src/arena/localProof';
-import {validArenaBuild} from '../../src/arena/hero';
+import {isDeepStrictEqual} from 'node:util';
+import {arenaBuild,validArenaBuild,type ArenaBuild} from '../../src/arena/hero';
 import {capacities,type ArenaMode,type LiveAction} from '../../src/arena/match';
 
-type Options={dbPath:string;botToken:string;sessionKey:string;webRoot?:string;local?:boolean;clock?:()=>number;rng?:()=>number;
+type Options={dbPath:string;botToken:string;sessionKey:string;webRoot?:string;local?:boolean;gearV2?:boolean;clock?:()=>number;rng?:()=>number;
  allowedUsers?:ReadonlySet<string>;testLevels?:string;scorePublisher?:{url:string;token:string}};
 const pagesOrigin='https://w0980077002-create.github.io';
 const uuid=/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
@@ -212,6 +213,24 @@ async function stockFromW066(publisher:Options['scorePublisher'],input:{telegram
  }catch{/* An interrupted purchase can be retried with its operation ID. */}
 }
 
+// A network join cannot invent extra slots or stack a passive multiplier in stats.
+// The local two-client fixture has no publisher and never publishes results.
+async function verifyGear(options:Options,profile:{telegram:string;name:string},build:ArenaBuild){
+ if(!build.heroGear||options.local&&!options.scorePublisher)return;
+ if(!options.gearV2)throw new ArenaError(409,'Обновление Арены ещё не включено');
+ let confirmed=false;
+ try{
+  const response=await arenaPublisherRequest(options.scorePublisher,'arena-gear',profile);
+  if(!response?.ok)throw Error();
+  const p=await response.json();
+  const made=p?.saga?.box?.hunt?.made;
+  const {id,slots}=build.heroGear;
+  confirmed=Array.isArray(made)&&slots.every(slot=>made.includes(id+'-'+slot))&&
+   isDeepStrictEqual(JSON.parse(JSON.stringify(arenaBuild(p,true))),build);
+ }catch{throw new ArenaError(503,'Не удалось проверить экипировку Арены')}
+ if(!confirmed)throw new ArenaError(409,'Обновите облачную копию героя перед боем');
+}
+
 export function createArenaServer(options:Options){
  if(options.sessionKey.length<32||!options.botToken||options.botToken===options.sessionKey)
   throw new Error('Arena requires independent Telegram and session credentials');
@@ -307,6 +326,7 @@ export function createArenaServer(options:Options){
      }
      const name=service.playerName(actor.id);
      const profile={telegram:actor.id,name};
+     await verifyGear(options,profile,input.build);
      const allowed=await networkAllowed(options,actor.id,input.mode==='duel'?'arena_ranked':'arena_team');
      const stock=allowed?(await stockFromW066(options.scorePublisher,profile)??await stockFromW066(options.scorePublisher,profile,true)):undefined;
      json(res,200,live.join(actor,input.mode as ArenaMode,input.build,name,clock(),options.local===true||stock?.status==='ok',

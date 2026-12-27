@@ -13,10 +13,14 @@ export const skillDamageMultiplier=(hero:Player['heroClass'],runicPieces:number,
 export function stats(p:Player,rank=honorRank(p)):Stats {
  return calculateStats(p,rank,soloSetCounts(p));
 }
-export function arenaStats(p:Player,regional=setCounts(p)):Stats {
- return calculateStats(p,honorRank(p),{...regional,sun:0,crag:0,jade:0});
+// Duel initiative is deterministic. Match Storm speed at four Crag parts.
+export const arenaCragSpeed=1.10;
+export function arenaStats(p:Player,regional=setCounts(p),gear?:{id:'sun'|'crag'|'jade';slots:readonly string[]}):Stats {
+ const counts={...regional,sun:0,crag:0,jade:0};
+ if(gear)counts[gear.id]=gear.slots.length;
+ return calculateStats(p,honorRank(p),counts,arenaCragSpeed);
 }
-function calculateStats(p:Player,rank:ReturnType<typeof honorRank>,n:ReturnType<typeof soloSetCounts>):Stats {
+function calculateStats(p:Player,rank:ReturnType<typeof honorRank>,n:ReturnType<typeof soloSetCounts>,cragSpeed=1.12):Stats {
  let hp=balance.new_player_test_start.hp+(p.level-1)*18,attack=balance.new_player_test_start.attack+(p.level-1)*4,defense=balance.new_player_test_start.defense+(p.level-1)*2;
  for(const i of Object.values(p.equipment)){if(i){hp+=i.hp;attack+=i.attack;defense+=i.defense;}}
  // Dark Energy, gems, relics and companions: one aggregated bonus, so no percent is ever counted twice.
@@ -33,7 +37,7 @@ function calculateStats(p:Player,rank:ReturnType<typeof honorRank>,n:ReturnType<
  hp*=1+honor.hp/100;attack*=1+honor.attack/100;defense*=1+honor.defense/100;
  const crit=Math.min(.9,dark.crit+.07+(n.crag>=2&&p.heroClass==='ranger'?.09:0)+(p.heroClass==='ranger'?.15:0)+p.talents[0]*.005+(n.storm>=4?.12:0)+eng.edge*.01+(spec==='deadeye'?.1:0)),critDamage=1.5+(n.crag>=4&&p.heroClass==='ranger'?.35:0)+(spec==='deadeye'?.3:0)+dark.critDamage;
  const lifesteal=Math.max(.02,(p.heroClass==='berserker'?.1:.02)+(n.ember>=2?.06:0)+(spec==='onslaught'?.06:0)-(spec==='bastion'?.05:0))+Math.min(.4,dark.lifesteal), dodge=Math.min(.45,p.talents[1]*.003+(hasPerk(p,'duskwings')?.05:0)+dark.dodge),reduction=Math.min(.5,dark.reduction);
- return {hp:Math.round(hp),attack:Math.round(attack),defense:Math.round(defense),aspd:balance.new_player_test_start.attacks_per_second*(p.heroClass==='ranger'?1.2:1)*(n.storm>=2?1.1:1)*(n.crag>=4&&p.heroClass==='ranger'?1.12:1),crit,critDamage,lifesteal,dodge,skillDamage:skillDamageMultiplier(p.heroClass,n.rune,dark.skill)*(n.jade>=2&&p.heroClass==='runologist'?1.24:1),reduction,cp:Math.floor(hp*.2+attack*2.5+defense*1.8+crit*500+critDamage*200+lifesteal*600+dodge*500)};
+ return {hp:Math.round(hp),attack:Math.round(attack),defense:Math.round(defense),aspd:balance.new_player_test_start.attacks_per_second*(p.heroClass==='ranger'?1.2:1)*(n.storm>=2?1.1:1)*(n.crag>=4&&p.heroClass==='ranger'?cragSpeed:1),crit,critDamage,lifesteal,dodge,skillDamage:skillDamageMultiplier(p.heroClass,n.rune,dark.skill)*(n.jade>=2&&p.heroClass==='runologist'?1.24:1),reduction,cp:Math.floor(hp*.2+attack*2.5+defense*1.8+crit*500+critDamage*200+lifesteal*600+dodge*500)};
 }
 /** Armour never absorbs more than this share of a hit, so late-game enemies stay dangerous. TEST_ONLY. */
 export const MITIGATION_CAP=balance.campaign_curve_test.mitigation_cap;

@@ -260,7 +260,7 @@ async function backup(request:Request,sessionKey:string,reply:(status:number,bod
  return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'snapshot_request_rejected'});
 }
 
-async function arenaPublisher(request:Request,kind:'profile'|'team'|'duel'|'potions'|'consumables'|'spending'|'policy',reply:(status:number,body:unknown)=>Response){
+async function arenaPublisher(request:Request,kind:'gear'|'profile'|'team'|'duel'|'potions'|'consumables'|'spending'|'policy',reply:(status:number,body:unknown)=>Response){
  const bearer=request.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
  if(!bearer)return reply(401,{error:'arena_publisher_required'});
  let data:unknown;
@@ -283,7 +283,7 @@ async function arenaPublisher(request:Request,kind:'profile'|'team'|'duel'|'poti
    ![2,kind==='potions'?5:6].includes(Object.keys(data).length)||Object.keys(data).length!==2&&
     (!isUuid(data.operation)||!Number.isSafeInteger(data.stage)||!Number.isSafeInteger(data.price)||
      kind==='consumables'&&typeof data.item!=='string'):
-   Object.keys(data).length!==(kind==='profile'?2:4))||typeof data.telegram!=='string'||
+   Object.keys(data).length!==(kind==='profile'||kind==='gear'?2:4))||typeof data.telegram!=='string'||
   !/^[1-9][0-9]{0,15}$/.test(data.telegram)||typeof data.name!=='string'||
   Array.from(data.name).length<1||Array.from(data.name).length>32||
   (kind==='duel'&&(!isUuid(data.match)||!validDate(data.finishedAt)))){
@@ -327,6 +327,10 @@ async function arenaPublisher(request:Request,kind:'profile'|'team'|'duel'|'poti
   });
   return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'arena_potions_rejected'});
  }
+ if(kind==='gear'){
+  const result=await rpc('vvr_arena_gear',{p_token_hash:tokenHash,p_telegram:data.telegram});
+  return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'arena_gear_rejected'});
+ }
  if(kind==='profile'){
   const result=await rpc('vvr_arena_hero',{p_token_hash:tokenHash,p_telegram:data.telegram,p_name:data.name});
   return result.ok?reply(200,{attack:result.data}):reply(rpcError(result.data),{error:'arena_profile_rejected'});
@@ -358,7 +362,7 @@ Deno.serve(async request=>{
  }
  if(request.method!=='POST')return reply(405,{error:'method_not_allowed'});
  const publisherRoutes={
-  'arena-result':'duel','arena-profile':'profile','arena-team-result':'team','arena-potions':'potions',
+  'arena-result':'duel','arena-profile':'profile','arena-gear':'gear','arena-team-result':'team','arena-potions':'potions',
   'arena-consumables':'consumables','arena-consumable-spending':'spending','arena-policy':'policy',
  } as const;
  const route=path.slice(path.lastIndexOf('/')+1);

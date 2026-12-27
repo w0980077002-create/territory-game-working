@@ -21,7 +21,7 @@ export function HeroHunt({p,compact=false}:{p:Player;compact?:boolean}){
  const plans=parts.map((_,i)=>planPart(p,target,i));
  const g=useGame.getState();
  return <details className="hero-hunt" open={!compact}>
-  <summary>{tr('Цель охоты')} · {plans.filter(r=>r.owned).length}/6 · TEST</summary>
+  <summary>{tr('Цель охоты')} · {plans.filter(r=>r.owned).length}/6{import.meta.env.DEV?' · TEST':''}</summary>
   <div className="hunt-switch">{heroIds.map(id=><button key={id} aria-pressed={id===target}
     onClick={()=>selectSet(id)}>{heroSets[id].tag}</button>)}</div>
   <HeroBonuses p={p} id={target}/>

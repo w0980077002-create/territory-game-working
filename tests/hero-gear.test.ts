@@ -277,7 +277,7 @@ for(const id of heroIds)test(id+' tiers are exclusive to the specialist and surv
  }
 });
 
-for(const id of heroIds)test(id+' only Solo applies 2/4/6 bonuses, Arena retains regional gear',()=>{
+for(const id of heroIds)test(id+' Arena v2 applies 2/4/6 including regional bonuses exactly once',()=>{
  g().setClass(heroSets[id].hero);
  g().mutate(p=>{
   p.equipment.ring1=asSetItem(makeItem('ring1',10,3),'rune');
@@ -293,9 +293,22 @@ for(const id of heroIds)test(id+' only Solo applies 2/4/6 bonuses, Arena retains
   for(const slot of parts.slice(0,i+1))delete control.equipment[slot]!.set;
   const build=arenaBuild(p);
   assert.notDeepEqual(stats(p),stats(control));
-  assert.deepEqual(build.stats,arenaBuild(control).stats);
-  assert.deepEqual(build,arenaBuild(control));
-  assert.deepEqual(soloArenaPreview(p),soloArenaPreview(control));
+  const {cp:_,...expected}=stats(p);
+  if(id==='crag'&&i>=3){
+   assert.equal(expected.aspd,stats(control).aspd*1.12);
+   expected.aspd=stats(control).aspd*1.10;
+  }
+  assert.deepEqual(build.stats,expected);
+  assert.deepEqual(build.heroGear,{v:2,id,slots:parts.slice(0,i+1)});
+  assert.equal(soloArenaPreview(p).hp,Math.min(1000,expected.hp/10));
+  assert.deepEqual(arenaBuild(p,false),arenaBuild(control));
+  assert.ok(validArenaBuild(arenaBuild(control)));
+  const gear=build.heroGear!;
+  for(const invalid of [{...gear,v:3},{...gear,id:'unknown'},{...gear,id:id==='jade'?'sun':'jade'},
+   {...gear,slots:['boots','boots']},{...gear,slots:['helmet']},{...gear,slots:['helmet','ring1']},
+   {...gear,bonus:100},null,undefined])assert.equal(validArenaBuild({...build,heroGear:invalid}),false);
+  assert.equal(validArenaBuild({...build,sets:{...build.sets,storm:10}}),false);
+  assert.equal(validArenaBuild({...build,stats:{...build.stats,aspd:build.stats.aspd*1.12}}),false);
   assert.equal(build.sets.rune,2);
   assert.equal(validArenaBuild(build),true);
  }
@@ -310,9 +323,9 @@ for(const id of heroIds)test(id+' only Solo applies 2/4/6 bonuses, Arena retains
   boxOf(p,'runes',()=>({v:1,revision:0,ranks:Array(9).fill(runeRules.rankCosts.length),
    dust:0,passive:null,last:null,path:[2,null,null,0]}));
   const build=arenaBuild(p);
-  assert.ok(Math.abs(build.stats.skillDamage-skillDamageMultiplier(p.heroClass,2,maxSkillPowerBonus(p.level)))<1e-12);
+  assert.ok(Math.abs(build.stats.skillDamage-skillDamageMultiplier(p.heroClass,2,maxSkillPowerBonus(p.level))*1.24)<1e-12);
   assert.ok(validArenaBuild(build));
-  assert.equal(validArenaBuild({...build,stats:{...build.stats,skillDamage:stats(p).skillDamage}}),false);
+  assert.equal(validArenaBuild({...build,stats:{...build.stats,skillDamage:build.stats.skillDamage+.01}}),false);
  }
 });
 

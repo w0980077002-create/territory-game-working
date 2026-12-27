@@ -1,4 +1,4 @@
-import {itemPower,arenaStats} from '../core/formulas';
+import {itemPower,stats} from '../core/formulas';
 import type {Item,Player} from '../core/types';
 import {gearSlots} from './protocol';
 
@@ -16,7 +16,7 @@ const bounded=(value:number,max:number)=>Math.round(Math.min(max,Math.max(0,Numb
 
 /** Local comparison only. The transport and the duel engine have no Solo projection input. */
 export function soloArenaPreview(player:Player){
- const summary=arenaStats(player);
+ const summary=stats(player);
  const gear=gearSlots.map(slot=>{
   const item=player.equipment[slot];
   const {cap,divisor,value}=limits[slot];

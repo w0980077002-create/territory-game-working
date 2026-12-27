@@ -3,7 +3,7 @@
  * Pure rules. Combat hooks live in game/Battle.ts and read only the helpers exported here.
  * All numbers TEST_ONLY.
  */
-import {gearPreview,heroSetOf} from './heroSets';
+import {gearPreview,heroSlots,heroIds} from './heroSets';
 import type {Item,Player,Slot} from '../core/types';
 export type SetId='frost'|'storm'|'rune'|'stone'|'legion'|'ember';
 export const setIds:SetId[]=['frost','storm','rune','stone','legion','ember'];
@@ -53,13 +53,10 @@ export const perkOf=(item?:Item)=>item?.perk&&Object.hasOwn(perks,item.perk)?per
 export const hasPerk=(p:Player,id:PerkId)=>Object.values(p.equipment).some(i=>i?.perk===id);
 export const setOf=(item?:Item)=>item?.set&&Object.hasOwn(sets,item.set)?item.set as SetId:undefined;
 export function setCounts(p:Player){const n:Record<SetId,number>={frost:0,storm:0,rune:0,stone:0,legion:0,ember:0};for(const i of Object.values(p.equipment)){const s=setOf(i);if(s)n[s]++}return n}
-// Arena serializes the exact six-key regional contract. Only Solo opts in.
+// The six regional keys stay stable. Arena sends the active specialty separately.
 export function soloSetCounts(p:Player){
  const n={...setCounts(p),sun:0,crag:0,jade:0};
- if(gearPreview)for(const item of Object.values(p.equipment)){
-  const id=heroSetOf(item);
-  if(id)n[id]++;
- }
+ if(gearPreview)for(const id of heroIds)n[id]=heroSlots(p,id).length;
  return n;
 }
 /** 0, 1, 2 or 3 active bonuses of a set (2/4/6 pieces). */
