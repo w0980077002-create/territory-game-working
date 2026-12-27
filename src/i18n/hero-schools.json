@@ -11,7 +11,7 @@
     "chain": "Молот Тора поражает до трёх целей. Рунный круг усиливает навыки.",
     "active": "Активна",
     "preview": "Примерить",
-    "solo": "Тактика Solo",
+    "solo": "Тактика похода",
     "current": "С текущими вещами и рунами",
     "defense": "Защита",
     "lifesteal": "Вампиризм",
@@ -42,7 +42,11 @@
     "talents": "Каждый уровень героя даёт очко. Герой → Таланты.",
     "gear": "Подойдут",
     "switchHint": "Примерка ничего не меняет. Для смены открой «Сборка класса» или «Сохранённые сборки».",
-    "hero": "К герою"
+    "hero": "К герою",
+    "campaign": "Поход",
+    "freeze": "Заморозка ударом",
+    "multiple": "Сфера по второй цели",
+    "comparison": "Сейчас → примерка"
   },
   "en": {
     "berserker": "Warrior school",
@@ -87,6 +91,10 @@
     "talents": "Each hero level grants a point. Hero → Talents.",
     "gear": "Suggested gear",
     "switchHint": "Preview makes no changes. Switch via Class build or Saved builds.",
-    "hero": "Go to hero"
+    "hero": "Go to hero",
+    "campaign": "Solo",
+    "freeze": "Freeze on strike",
+    "multiple": "Orb hits a second target",
+    "comparison": "Active → preview"
   }
 }

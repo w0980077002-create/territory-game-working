@@ -1,6 +1,6 @@
 .hero-school {margin:6px 0}
 .school-body {display:grid;gap:7px;padding:10px;color:#f5e7cd;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
-.school-body p,.school-body h4 {margin:0}
+.saga-modal .modal-body .school-body p,.school-body h4 {margin:0}
 .school-body h4 {color:#ffda89;border-top:1px solid #bd905860;padding-top:7px;margin-bottom:3px}
 .school-body small {display:block;color:#d4c7b0;font-size:12px}
 .school-choice {display:grid;grid-template-columns:1fr 1fr;gap:6px}

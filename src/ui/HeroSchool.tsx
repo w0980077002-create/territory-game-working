@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import type {Player} from '../core/types';
+import {stats} from '../core/formulas';
 import {lang} from '../i18n';
 import words from '../i18n/hero-schools.json';
 import {specIndex,specs} from '../saga/specs';
@@ -26,6 +27,11 @@ function SchoolBody({p,openHero,inspectRune}:Props){
  const selected=specIndex(p);
  const [index,setIndex]=useState(selected);
  const {spec,skills,attributes:s}=schoolPreview(p,index);
+ const comparing=index!==selected;
+ const active=comparing?stats(p):s;
+ const change=(from:string,to:string)=>comparing&&from!==to?from+' → '+to:to;
+ const percent=(value:number)=>num(value*100)+'%';
+ const mageEffect=(chain:boolean)=>chain?w.multiple:w.freeze;
  const state=runeState(p);
  const routes=dailyVictoryRewards.map(r=>`№${r.win} +${r.scroll}`).join(' · ');
  return <div className="school-body">
@@ -34,10 +40,19 @@ function SchoolBody({p,openHero,inspectRune}:Props){
      <small>{i===selected?w.active:w.preview}</small>
     </button>)}</div>
    <p>{w.solo} · {w[spec.id]}</p>
-   <p>{w.current} · {p.heroClass==='berserker'?
-    <>{w.defense} {s.defense} · {w.lifesteal} {num(s.lifesteal*100)}%</>:p.heroClass==='ranger'?
-    <>{num(s.aspd)} {w.speed} · {w.crit} {num(s.crit*100)}% ×{num(s.critDamage)}</>:
-    <>{w.skillDamage} ×{num(s.skillDamage)}</>}</p>
+   <div className="school-comparison">
+    <small>{comparing?w.comparison:w.current}</small>
+    {p.heroClass==='berserker'?<>
+     <div>{w.defense} {change(num(active.defense),num(s.defense))}</div>
+     <div>{w.lifesteal} {change(percent(active.lifesteal),percent(s.lifesteal))}</div>
+    </>:p.heroClass==='ranger'?<>
+     <div>{num(s.aspd)} {w.speed}</div>
+     <div>{w.crit} {change(percent(active.crit)+' ×'+num(active.critDamage),percent(s.crit)+' ×'+num(s.critDamage))}</div>
+    </>:<>
+     <div>{w.skillDamage} ×{num(s.skillDamage)}</div>
+     <div>{change(mageEffect(specs[p.heroClass][selected].id==='chain'),mageEffect(spec.id==='chain'))}</div>
+    </>}
+   </div>
    <small>{w.unlock}</small>
    <h4>{w.strike}</h4>
    <small>{w.explanation}</small>
@@ -48,7 +63,7 @@ function SchoolBody({p,openHero,inspectRune}:Props){
      <strong>{k.name}</strong> · {w.level} {k.level}
      <div>{num(k.current)}{unit}{k.next===null||k.cost===null?w.max:` → ${num(k.next)}${unit} · ${num(k.cost)} ${w.gold}`}</div>
      {k.id===1&&<div>{w.basic} +{num(30*k.power)}%</div>}
-     <small>Solo {num(k.solo)}{w.seconds} · {w.arena} {num(k.arena)}{w.seconds}</small>
+     <small>{w.campaign} {num(k.solo)}{w.seconds} · {w.arena} {num(k.arena)}{w.seconds}</small>
     </div>;
    })}
    <h4>{w.runes}</h4>

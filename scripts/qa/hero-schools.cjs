@@ -35,6 +35,10 @@ const assert=require('node:assert/strict');
       if(process.env.DEBUG_SCHOOL&&width===320)console.log(content);
       assert.match(content,/\+0% → \+4%/);
       if(lang==='en')assert.doesNotMatch(content,/[а-яё]/i);
+      if(lang==='ru')assert.doesNotMatch(content,/Solo/);
+      const comparison=await page.locator('.school-comparison').innerText();
+      assert.equal(/→/.test(comparison.split('\n').slice(1).join(' ')),i===1);
+      assert.equal(await page.locator('.school-body p').first().evaluate(el=>getComputedStyle(el).marginTop),'0px');
       assert.equal(await body.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth),true);
       assert.deepEqual(await read(),before);
      }
