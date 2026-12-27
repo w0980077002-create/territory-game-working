@@ -36,7 +36,7 @@ export function startPortalReal(hooks:Hooks){
  // No vendor SDK or simulated SDK events on itch.io; use the normal guest adapter.
  const boot:Status|undefined=itch?{target:'itchio',initialized:true,events:[],error:null}:w.__VVR_SDK_BOOT__;
  if(!target||!boot||boot.target!==target||!boot.initialized||boot.error)throw Error('Real SDK bootstrap required');
- if(itch&&(platform().id!=='web'||platform().auth.signed()||platform().payments.providers.length||platform().ads.provider))throw Error('Local QA guest adapter required');
+ if(itch&&(platform().id!=='web'||platform().auth.signed()||platform().payments.providers.length||platform().ads.provider))throw Error('Guest adapter required');
  const root=document.getElementById('root')!,cg=w.CrazyGames?.SDK,gp=w.GamePix,pg=w.bridge;
  let interactive=false,disposed=false,started=false,playing=false;
  const suspension=createPortalSuspension();
@@ -46,7 +46,7 @@ export function startPortalReal(hooks:Hooks){
  function fail(error:unknown){
   boot!.error=String(error instanceof Error?error.message:error);
   interactive=false;setPortalHold(true);root.inert=true;hooks.pause();hooks.audio();
-  if(itch){const message=document.getElementById('vvr-portal-loading-message');if(message)message.textContent='Local QA preview unavailable';}
+  if(itch){const message=document.getElementById('vvr-portal-loading-message');if(message)message.textContent='Unable to start the game. Try reloading the page.';}
   else w.__VVR_PORTAL_LOADING__?.fail();
   console.error('Real SDK runtime:',boot!.error);
  }

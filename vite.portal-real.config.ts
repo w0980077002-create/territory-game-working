@@ -12,11 +12,14 @@ const itch=target==='itchio';
 // Shown in Playgama error reports. Raise it with every new public archive.
 const releaseVersion='r11';
 const mode=process.env.VVR_PORTAL_MODE??'local';
-if(mode!=='local'&&mode!=='cabinet'&&mode!=='release'&&mode!=='host-preview')throw Error('Unknown portal build mode');
+if(mode!=='local'&&mode!=='cabinet'&&mode!=='release'&&mode!=='host-preview'&&mode!=='player')throw Error('Unknown portal build mode');
 // Public guest package for real players: no vendor-host fence, QA labels or strict CSP. Playgama only (#81).
 const release=mode==='release';
 if(release&&target!=='playgama')throw Error('Public package is prepared for Playgama only');
-if(itch&&mode!=='local')throw Error('itch.io is local QA only; no cabinet package');
+// Clean guest package to upload to CrazyGames or itch.io: no QA labels, vendor-host fence, strict CSP or test hook (#237, #243).
+const upload=mode==='player';
+if(upload&&!itch&&target!=='crazygames')throw Error('Player package is prepared for CrazyGames and itch.io only');
+if(itch&&mode!=='local'&&!upload)throw Error('itch.io has local QA and player packages only');
 // GamePix candidate is strictly local: reuse the redrawn heroes and audio without repurposing a Playgama ZIP or removing the SDK QA host fence.
 const gamepixCandidate=process.env.VVR_GAMEPIX_CANDIDATE==='1';
 if(gamepixCandidate&&(target!=='gamepix'||mode!=='local'))throw Error('GamePix player-assets candidate is local QA only');
@@ -25,9 +28,9 @@ const hostPreview=mode==='host-preview';
 if(hostPreview&&target!=='gamepix')throw Error('Host preview is prepared for GamePix only');
 const gamepixPlayer=gamepixCandidate||hostPreview;
 // CrazyGames' cabinet and the itch.io package show the same approved heroes and recorded sound as Playgama and GamePix.
-const guestPlayer=target==='crazygames'&&mode==='cabinet'||itch,playerAssets=release||gamepixPlayer||guestPlayer;
-const cabinet=mode==='cabinet',stripped=cabinet||itch||playerAssets,namespace=itch?'itch-local-qa-v1':release?'portal-release-v1':hostPreview?'gamepix-host-preview-v1':gamepixCandidate?'gamepix-candidate-v1':cabinet?'portal-cabinet-v1':'portal-sdk-test-v1';
-const outDir='.tmp/'+(itch?'itch-local-qa':release?'portal-release':hostPreview?'portal-gamepix-host-preview':gamepixCandidate?'portal-gamepix-candidate':cabinet?'portal-cabinet':'portal-real')+'/'+target;
+const guestPlayer=target==='crazygames'&&(mode==='cabinet'||upload)||itch,playerAssets=release||gamepixPlayer||guestPlayer;
+const cabinet=mode==='cabinet',stripped=cabinet||itch||playerAssets,namespace=upload?'portal-release-v1':itch?'itch-local-qa-v1':release?'portal-release-v1':hostPreview?'gamepix-host-preview-v1':gamepixCandidate?'gamepix-candidate-v1':cabinet?'portal-cabinet-v1':'portal-sdk-test-v1';
+const outDir='.tmp/'+(upload?'portal-player':itch?'itch-local-qa':release?'portal-release':hostPreview?'portal-gamepix-host-preview':gamepixCandidate?'portal-gamepix-candidate':cabinet?'portal-cabinet':'portal-real')+'/'+target;
 const urls={crazygames:'https://sdk.crazygames.com/crazygames-sdk-v3.js',gamepix:'https://integration.gamepix.com/sdk/v3/gamepix.sdk.js',playgama:'https://bridge.playgama.com/v2/stable/playgama-bridge.js',itchio:''} as const;
 const provider=itch?'':new URL(urls[target]).origin;
 // Deliberately strict in local tests. Additional provider endpoints require separate review.
@@ -74,9 +77,9 @@ export default mergeConfig(standard,defineConfig({
     if(stripped)code=exact(code,"const requested=params.get('hero')??params.get('testProfile')\n  ??(launch==='mail_acceptance'?'mail-acceptance':acceptanceLaunch?'carnival-acceptance':null);","const requested=null as string|null;");
     return code;
    }
-   if(release&&id.endsWith('/src/platform/playgamaProgress.ts'))return exact(exact(code,"'vvr_sdk_test_progress_v1'","'vvr_progress_v1'"),"'lootborn-portal-sdk-test-v1:playgama'","'lootborn-portal-release-v1:playgama'");
+   if((release||upload)&&id.endsWith('/src/platform/playgamaProgress.ts'))return exact(exact(code,"'vvr_sdk_test_progress_v1'","'vvr_progress_v1'"),"'lootborn-portal-sdk-test-v1:playgama'","'lootborn-portal-release-v1:playgama'");
    if(cabinet&&id.endsWith('/src/platform/playgamaProgress.ts'))return exact(exact(code,"'vvr_sdk_test_progress_v1'","'vvr_cabinet_progress_v1'"),"'lootborn-portal-sdk-test-v1:playgama'","'lootborn-portal-cabinet-v1:playgama'");
-   if((cabinet||release||hostPreview)&&id.endsWith('/src/portalRealMain.ts')){
+   if((cabinet||release||hostPreview||upload)&&id.endsWith('/src/portalRealMain.ts')){
     const begin=code.indexOf(' Object.assign(window,{__VVR_PORTAL_TEST__');
     const end=code.indexOf(' return true;',begin);
     if(begin<0||end<begin)throw Error('SDK test hook changed');
@@ -97,8 +100,9 @@ export default mergeConfig(standard,defineConfig({
      "const saved=getPlaygamaLanguage();if(saved)return saved;"),
      "try{localStorage.setItem(KEY,next)}catch{/* storage blocked */}\n location.reload();",
      "void commitPlaygamaLanguage(next).then(ok=>{if(ok)location.reload()});");
-    return exact(exact(code,"const KEY='vvr-lang';","const KEY='vvr-"+(itch?'itch-local-qa':release?'release':hostPreview?'gamepix-host-preview':gamepixCandidate?'gamepix-candidate':cabinet?'cabinet':'sdk-test')+"-lang:"+target+"';"),
-    "const tg=telegramLanguage();","const sdkLang=(window as unknown as {__VVR_SDK_BOOT__?:{language?:string}}).__VVR_SDK_BOOT__?.language;\n if(sdkLang)return /^ru(?:[-_]|$)/i.test(sdkLang)?'ru':'en';\n const tg=undefined as string|undefined;");
+    return exact(exact(code,"const KEY='vvr-lang';","const KEY='vvr-"+(upload?'release':itch?'itch-local-qa':release?'release':hostPreview?'gamepix-host-preview':gamepixCandidate?'gamepix-candidate':cabinet?'cabinet':'sdk-test')+"-lang:"+target+"';"),
+    "const tg=telegramLanguage();",// itch.io has no SDK to ask, so its visitors get the language of their browser.
+    (itch?"const sdkLang=navigator.language||'en';\n":"const sdkLang=(window as unknown as {__VVR_SDK_BOOT__?:{language?:string}}).__VVR_SDK_BOOT__?.language;\n")+" if(sdkLang)return /^ru(?:[-_]|$)/i.test(sdkLang)?'ru':'en';\n const tg=undefined as string|undefined;");
    }
    if(id.endsWith('/src/ui/App.tsx')){
     if(target==='crazygames')code=exact(code,'return Math.min(width/864,height/1536);','return window.matchMedia("(min-aspect-ratio: 4/3)").matches?Math.min(width/1728,height/960):Math.min(width/864,height/1536);');
@@ -159,7 +163,7 @@ export default mergeConfig(standard,defineConfig({
    const telegram='<script src="https://telegram.org/js/telegram-web-app.js"></script>';
    if(target==='gamepix')html=exact(html,'maximum-scale=1,viewport-fit=cover','maximum-scale=1,user-scalable=no,viewport-fit=cover');
    const configScript=hostPreview?'<script>'+manualConfig+'</script><script src="'+urls.gamepix+'"></script>':target==='gamepix'?'<script defer src="./vvr-gamepix-config.js"></script>':'';
-   if(release)return exact(exact(exact(exact(html,telegram,''),'<html lang="ru">','<html lang="en">'),'<title>Viking vs Rome · Lootborn Saga</title>','<title>VIKING VS ROME</title>'),
+   if(release||upload)return exact(exact(exact(exact(html,telegram,''),'<html lang="ru">','<html lang="en">'),'<title>Viking vs Rome · Lootborn Saga</title>','<title>VIKING VS ROME</title>'),
     'Сражайся в Ледяных вершинах. Добыча, герои и крылья — Viking vs Rome.','Fight the legions, collect gear and lead your Viking hero.');
    if(hostPreview)html=exact(exact(html,'<html lang="ru">','<html lang="en">'),'Сражайся в Ледяных вершинах. Добыча, герои и крылья — Viking vs Rome.','Fight the legions, collect gear and lead your Viking hero.');
    return exact(exact(html,telegram,''),'<head>','<head><meta http-equiv="Content-Security-Policy" content="'+policy+'">'+configScript)
@@ -222,7 +226,7 @@ export default mergeConfig(standard,defineConfig({
    const entry=found[0][1];if(!entry.startsWith('./assets/'))throw Error('Unexpected built module path: '+entry);
    const loader='<div id="vvr-portal-loading" class="vvr-portal-loading" data-phase="sdk"><div class="vvr-portal-loading-inner"><h1>VIKING VS ROME</h1><div class="vvr-portal-spinner" aria-hidden="true"></div><p id="vvr-portal-loading-message" role="status" aria-live="polite">Loading game services…</p></div></div>';
    if(itch)return html.replace('<title>','<script src="./vvr-itch-storage.js"></script><title>').replace('</head>','<link rel="stylesheet" href="./vvr-portal-loading.css"></head>')
-    .replace('<div id="root"></div>',loader.replace('Loading game services…','Local QA only · Loading…')+'<div id="root" inert aria-busy="true"></div>');
+    .replace('<div id="root"></div>',loader.replace('Loading game services…',upload?'Loading game…':'Local QA only · Loading…')+'<div id="root" inert aria-busy="true"></div>');
    if(release){
     // Playgama required steps: Bridge is the first script of <head>, and nothing of the game loads or shows before initialize().
     const style=/<link rel="stylesheet"[^>]*href="(\.\/assets\/[^"]+\.css)"[^>]*>/g,styles=[...html.matchAll(style)];

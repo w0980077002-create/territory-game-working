@@ -78,11 +78,22 @@ jobs:
             sleep 1
           done
           node scripts/qa/itch-local-preview.cjs
+      # Clean packages the owner can upload himself: no QA labels, host fence or test hook.
+      - name: Player packages
+        env:
+          VVR_PORTAL_MODE: player
+        run: |
+          for target in crazygames itchio; do VVR_PORTAL_PREVIEW=$target npx vite build --config vite.portal-real.config.ts; done
+          VVR_PORTAL_PREVIEW=crazygames python3 scripts/qa/portal-cabinet-package.py
+          VVR_PORTAL_PREVIEW=itchio python3 scripts/qa/itch-local-package.py
+          node scripts/qa/crazygames-cabinet-preview.cjs
+          node scripts/qa/itch-player-preview.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: VVR-crazygames-CABINET-QA-ONLY-new-heroes
           path: |
             .tmp/cabinet-packages/*
+            .tmp/VVR-itchio-UPLOAD.zip
             .tmp/crazygames-cabinet-shots/*.png
           retention-days: 30
           if-no-files-found: error

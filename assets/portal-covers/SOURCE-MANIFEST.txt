@@ -12,3 +12,7 @@ SHA256:
 CrazyGames portrait, 2026-12-27 UTC: crazygames/cover-portrait-800x1200.jpg
 Made from cover-portrait.jpg by scripts/crazygames_cover_portrait.py. Heroes are only cropped and scaled evenly, not redrawn; the title is smaller and moved, the sky behind it is filled from the same picture. Landscape and square covers are used unchanged.
 9e619033beb2a8a1698df1fbe9d0a43e3db9d057ded37727696d3353a8a57ab8  crazygames/cover-portrait-800x1200.jpg
+
+itchio/cover-1260x1000.jpg
+  Left part of cover-landscape.jpg (0,0,1361,1080), scaled to 1260x1000. Nothing redrawn.
+  SHA-256 cd2238b5553999dea581213abd7d9090f547ef08c3acbfa44241f2b8cb4be7b0

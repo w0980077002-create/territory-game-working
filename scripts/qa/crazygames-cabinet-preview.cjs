@@ -1,9 +1,10 @@
 // CrazyGames cabinet package inside a page of that domain. The SDK is a double written after the public v3 guide: it proves our side
 // of the contract only (portal-real-*.cjs run the real SDK locally, the real Preview is in the CrazyGames cabinet).
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const dir=path.resolve('.tmp/portal-cabinet/crazygames'),shots=path.resolve('.tmp/crazygames-cabinet-shots');fs.mkdirSync(shots,{recursive:true});
+const player=process.env.VVR_PORTAL_MODE==='player';
+const dir=path.resolve(player?'.tmp/portal-player/crazygames':'.tmp/portal-cabinet/crazygames'),shots=path.resolve('.tmp/crazygames-cabinet-shots');fs.mkdirSync(shots,{recursive:true});
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.png':'image/png','.mp3':'audio/mpeg'};
-const game='https://games.crazygames.com/vvr/',host='https://www.crazygames.com/preview',KEY='lootborn-portal-cabinet-v1:crazygames';
+const game='https://games.crazygames.com/vvr/',host='https://www.crazygames.com/preview',KEY=player?'lootborn-portal-release-v1:crazygames':'lootborn-portal-cabinet-v1:crazygames';
 const sdk=`(()=>{const log=window.__cg=[],listeners=new Set(),settings={muteAudio:false,disableChat:false},note=n=>()=>{log.push(n)};
 window.__site=mute=>{settings.muteAudio=mute;for(const f of listeners)f({...settings})};
 window.CrazyGames={SDK:{environment:'crazygames',init:async()=>{},user:{systemInfo:{locale:'en-US'}},game:{get settings(){return {...settings}},
@@ -33,6 +34,7 @@ async function visit(browser,width,height,forbid){
  await frame.evaluate(()=>window.__site(false));await running(true);
  const seen=await frame.evaluate(()=>({text:document.body.innerText,over:document.documentElement.scrollWidth>innerWidth+1||document.documentElement.scrollHeight>innerHeight+1,links:[...document.querySelectorAll('a[href]')].filter(a=>/^https?:/.test(a.href)).length}));
  assert.ok(!/[а-яё]/i.test(seen.text),tag+': Russian text in English');assert.ok(!/Telegram|USDT|\bTON\b/i.test(seen.text),tag+': another platform is named');assert.equal(seen.over,false,tag+': page scrolls');assert.equal(seen.links,0,tag+': external link');
+ if(player){assert.ok(!/\bQA\b|TEST ONLY/.test(seen.text+await frame.title()),tag+': QA label');assert.equal(await frame.evaluate(()=>typeof window.__VVR_PORTAL_TEST__),'undefined')}
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);await context.close();console.log('crazygames',tag,'start, first battle, site mute, no scroll PASS');
 }
 (async()=>{const browser=await chromium.launch({args:['--no-sandbox'],executablePath:process.env.CHROMIUM_PATH||undefined});

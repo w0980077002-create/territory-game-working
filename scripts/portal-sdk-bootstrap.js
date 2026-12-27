@@ -4,15 +4,17 @@
  const script=document.currentScript;
  const target=script.dataset.target, entry=script.dataset.entry, sdkUrl=script.dataset.sdk;
  const mode=script.dataset.mode||'local',release=mode==='release',hostPreview=mode==='host-preview',player=release||hostPreview;
+ // CrazyGames upload: real players on the site, but its SDK is still loaded here and not in <head>.
+ const upload=mode==='player',forPlayers=player||upload;
  const root=document.getElementById('root');
  const overlay=document.getElementById('vvr-portal-loading'),message=document.getElementById('vvr-portal-loading-message');
  const status={target,initialized:false,events:[],error:null};
- let moduleDeadline,finished=false,language=target==='crazygames'||player?'en':navigator.language;
+ let moduleDeadline,finished=false,language=target==='crazygames'||forPlayers?'en':navigator.language;
  function display(phase){
   const ru=/^ru(?:[-_]|$)/i.test(language||''),late=phase==='late';
   const labels=ru?{sdk:'Подключение игровых сервисов…',game:'Загрузка игры…',late:'Игра загружается дольше обычного…',failed:finished?'Игра остановлена для защиты прогресса. Последние изменения могли не сохраниться.':'Не удалось запустить игру. Попробуйте обновить страницу.'}:{sdk:'Loading game services…',game:'Loading game…',late:'Loading takes longer than usual…',failed:finished?'Game stopped to protect progress. Recent changes may not be saved.':'Unable to start the game. Try reloading the page.'};
   overlay.hidden=false;overlay.dataset.phase=phase;message.setAttribute('role',phase==='failed'?'alert':'status');message.textContent=labels[phase];
-  if(player&&(phase==='failed'||late))retryButton(ru);
+  if(forPlayers&&(phase==='failed'||late))retryButton(ru);
  }
  // Players need a way back in: the last confirmed copy is kept by Bridge.
  function retryButton(ru){
@@ -89,7 +91,7 @@
   }catch(e){provider.remove();throw e}
  }
  async function boot(){
-  if(!['local','cabinet','release','host-preview'].includes(mode))throw Error('Unknown portal build mode');
+  if(!['local','cabinet','release','host-preview','player'].includes(mode))throw Error('Unknown portal build mode');
   if(mode==='local'){
    if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname))throw Error('SDK TEST ONLY: not a submission or production build');
   }else if(hostPreview){
@@ -97,6 +99,8 @@
    const own=host=>host==='gamepix.com'||host.endsWith('.gamepix.com'),around=Array.from(location.ancestorOrigins||[]);
    if(target!=='gamepix'||location.protocol!=='https:'||window.top===window||!(own(location.hostname.toLowerCase())||around.some(o=>o.startsWith('https://')&&own(new URL(o).hostname))))throw Error('GAMEPIX HOST-PREVIEW ONLY: GamePix Player required');
    if(['hero','testProfile','carnivalDay','launch'].some(k=>new URLSearchParams(location.search).has(k)))throw Error('Test overrides are forbidden in host preview');
+  }else if(upload){
+   if(target!=='crazygames')throw Error('Unknown portal');
   }else if(!release){
    const domains={crazygames:'crazygames.com',gamepix:'gamepix.com',playgama:'playgama.com'};
    const domain=domains[target],host=location.hostname.toLowerCase(),params=new URLSearchParams(location.search);
@@ -142,7 +146,7 @@
   language=status.language||language;
   display('game');
   status.initialized=true;
-  if(player)waitForGame(45);
+  if(forPlayers)waitForGame(45);
   else moduleDeadline=setTimeout(()=>fail(Error('Game did not become ready')),45000);
   if(release)await new Promise((resolve,reject)=>{
    const style=document.createElement('link');style.rel='stylesheet';style.href=script.dataset.style;
