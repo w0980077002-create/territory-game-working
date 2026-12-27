@@ -1,3 +1,4 @@
+import {heroSetOf} from '../saga/heroSets';
 import {repeatSupply} from './economyBalance';
 import {migrateNews} from '../saga/news';
 import {migrateProgression,validProgression,glacierUpgradeCost} from './progression';
@@ -143,6 +144,8 @@ const isDuskWing=(item:Item)=>item.slot==='wings'&&item.perk==='duskwings';
 const duskWings=(p:Player)=>[...p.inventory,...(p.pendingLoot??[]),...(p.equipment.wings?[p.equipment.wings]:[])].filter(isDuskWing);
 const lastDuskWing='Крылья Сумрака выдаются один раз за 20-й этаж. Последний экземпляр нельзя распылить.';
 export function salvageRestriction(p:Player,item:Item){
+ // Each hero part uses its art key as the unique save ID. No second copy can exist.
+ if(heroSetOf(item))return 'Вещь комплекта куётся один раз. Её нельзя распылить.';
  return isDuskWing(item)&&duskWings(p).length<=1?lastDuskWing:undefined;
 }
 export function bulkSalvageRestriction(p:Player,item:Item){

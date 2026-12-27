@@ -1,7 +1,9 @@
+import {reforge,reforgePlan} from '../src/saga/actions';
 import {test,beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {installHeadless} from '../scripts/sim/bot';
-import {freshPlayer,useGame,makeItem,parseSave,exportSave,grantMaterial,shouldAutoSalvage,bestUpgrades,asSetItem} from '../src/core/store';
+import {previewBulkSalvage,salvageYield,salvageProtection,salvageRestriction,SAVE_KEY,
+ freshPlayer,useGame,makeItem,parseSave,exportSave,grantMaterial,shouldAutoSalvage,bestUpgrades,asSetItem} from '../src/core/store';
 import {heroIds,heroSets,parts,artKey,gearPreview} from '../src/saga/heroSets';
 import {hunt,forgePart,planPart,selectSet} from '../src/saga/hunt';
 import {noteLairWin} from '../src/saga/lair';
@@ -165,4 +167,63 @@ for(const fps of [30,60,120])for(const auto of [true,false])test('bounded procs 
   const times=[...triggers];
   for(let i=1;i<times.length;i++)assert.ok(times[i]-times[i-1]>=4-1e-6);
  }finally{b.destroy()}
+});
+
+for(const source of ['backpack','storage'] as const)for(const bulk of [false,true])
+test('one-time part survives confirmed '+(bulk?'bulk':'single')+' salvage from '+source,()=>{
+ const storage=source==='storage';
+ if(storage)g().mutate(p=>{p.inventory=Array.from({length:80},()=>makeItem('belt',1,1))});
+ assert.ok(selectSet('sun'));
+ assert.ok(forgePart('sun',0));
+ const item=planPart(g().p,'sun',0).owned!;
+ assert.ok((storage?g().p.pendingLoot!:g().p.inventory).includes(item));
+ const before=structuredClone(g().p),raw=localStorage.getItem(SAVE_KEY);
+ const backup=localStorage.getItem(SAVE_KEY+':before-bulk-salvage');
+ if(bulk){
+  // Reproduce the exact pre-guard quote, including reward and warning.
+  const quote=JSON.stringify([[[source,item,salvageProtection(before,item)]],salvageYield(item)]);
+  assert.equal(g().bulkSalvage([item.id],quote),0);
+  assert.equal(previewBulkSalvage(g().p,[item.id]),null);
+ }else g().salvage(item.id,true);
+ assert.deepEqual(g().p,before);
+ assert.equal(localStorage.getItem(SAVE_KEY),raw);
+ assert.equal(localStorage.getItem(SAVE_KEY+':before-bulk-salvage'),backup);
+ useGame.setState({p:parseSave(raw,true)!});
+ assert.ok(salvageRestriction(g().p,planPart(g().p,'sun',0).owned!));
+ assert.equal(forgePart('sun',0),false);
+ for(let i=1;i<6;i++)assert.ok(forgePart('sun',i));
+ for(let i=0;i<6;i++)g().equip(artKey('sun',i));
+ assert.equal(soloSetCounts(parseSave(exportSave(),true)!).sun,6);
+});
+
+test('guard uses exact identity, not legacy lock, and rejects a mixed batch atomically',()=>{
+ selectSet('jade');forgePart('jade',5);
+ const item=planPart(g().p,'jade',5).owned!;
+ assert.ok(salvageRestriction(g().p,{...item,locked:false}));
+ for(const changed of [{id:'other'},{set:'sun'},{slot:'boots' as const},{perk:'echo'}])
+  assert.equal(salvageRestriction(g().p,{...item,...changed}),undefined);
+ const plain={...makeItem('helmet',1,1),locked:true};
+ g().mutate(p=>{p.inventory.push(plain)});
+ const quote=previewBulkSalvage(g().p,[plain.id])!.quote;
+ const before=structuredClone(g().p);
+ assert.equal(g().bulkSalvage([plain.id,item.id],quote),0);
+ assert.deepEqual(g().p,before);
+ assert.equal(g().bulkSalvage([plain.id],quote),1);
+});
+
+test('early hunt boots retain identity, upgrade and protection after real reforge and reload',()=>{
+ g().mutate(p=>{p.stage=3;p.bosses=2;p.level=2;p.gold=100000});
+ selectSet('crag');assert.ok(forgePart('crag',0));
+ g().equip('crag-boots');g().upgrade('boots');
+ const early=g().p.equipment.boots!;
+ assert.equal(early.upgrade,1);
+ g().mutate(p=>{p.level=19;p.stage=35});
+ const plan=reforgePlan(early,g().p)!;
+ assert.ok(reforge('boots'));
+ const saved=parseSave(exportSave(),true)!,later=saved.equipment.boots!;
+ assert.deepEqual(later,plan.next);
+ assert.ok(later.level>early.level&&later.defense>early.defense);
+ for(const k of ['id','slot','name','rarity','set','perk','upgrade'] as const)assert.equal(later[k],early[k]);
+ assert.ok(salvageRestriction(saved,later));
+ assert.equal(soloSetCounts(saved).crag,1);
 });
