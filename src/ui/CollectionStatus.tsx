@@ -1,5 +1,8 @@
 import {useEffect,useState} from 'react';
-import {mineBufferHours,previewMine} from '../core/mine';
+import {ReturnSummary} from './ReturnSummary';
+import {lang} from '../i18n';
+import copy from '../i18n/return-summary.json';
+import {previewMine} from '../core/mine';
 import {useGame} from '../core/store';
 
 export function useCollectionClock(active=true){
@@ -27,20 +30,22 @@ function countdown(ms:number){
 export function CollectionStatus({title,waitMs,progress,readyText}:{
  title:string;waitMs:number;progress:number;readyText:string;
 }){
- return <div className="collection-status">
+ return <span className="collection-status">
   <span>{waitMs>0?<>{title} через <strong>{countdown(waitMs)}</strong></>:readyText}</span>
   <progress aria-label={title} value={progress} max={1}/>
- </div>;
+ </span>;
 }
 
 export function MineCollection({compact=false}:{compact?:boolean}){
  const lastAt=useGame(s=>s.p.mineAt),claim=useGame(s=>s.claim);
- const mine=previewMine(lastAt,useCollectionClock());
+ const [show,setShow]=useState(false);
+ const now=useCollectionClock(),mine=previewMine(lastAt,now);
+ const status=<CollectionStatus title="Следующий сбор" {...mine} readyText={`К сбору · ${mine.gold} золота · ${mine.chaosite} Хаосита`}/>;
  return <div className="mine-collection">
-  <div>
-   {!compact&&<p className="mine-summary">{`Северная шахта · накопление до ${mineBufferHours} ч`}</p>}
-   <CollectionStatus title="Следующий сбор" {...mine} readyText={`К сбору · ${mine.gold} золота · ${mine.chaosite} Хаосита`}/>
-  </div>
+  {compact?<div>{status}</div>:<button type="button" className="mine-overview" onClick={()=>setShow(true)}>
+   <span className="mine-summary">{copy[lang].open}</span>{status}
+  </button>}
+  {show&&<ReturnSummary now={now} close={()=>setShow(false)}/>}
   <button className="action" aria-label={compact?undefined:'Собрать добычу шахтёров'} disabled={mine.waitMs>0} onClick={()=>claim('mine')}>
    {compact&&mine.waitMs>0?'Копится':'Собрать'}
   </button>
