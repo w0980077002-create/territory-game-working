@@ -10,13 +10,14 @@ import {collectionPages,collectionMilestones,claimCollection,gearFound,gearSlots
 import {rewardText} from '../saga/rewards';
 import {soloAction} from '../saga/soloAction';
 import {Album} from './SagaPanels';
+import {HallOfFame} from './HallOfFame';
 import {GameTabs} from './CompactGame';
 import {Icon,gearIcon} from './Icon';
 import {MiniReward} from './MiniReward';
 import './collections.css';
 
-type Tab='album'|CollectionId;
-const tabs:readonly (readonly [Tab,string])[]=[['album','Персонажи'],['gear','Снаряжение'],['wings','Крылья'],['companions','Спутники'],['relics','Реликвии']];
+type Tab='album'|'hall'|CollectionId;
+const tabs:readonly (readonly [Tab,string])[]=[['album','Персонажи'],['hall','Зал славы'],['gear','Снаряжение'],['wings','Крылья'],['companions','Спутники'],['relics','Реликвии']];
 
 function Progress({found,total,label}:{found:number;total:number;label:string}){
  return <div className="coll-progress"><span>{label}</span><b>{found}/{total}</b><progress value={found} max={total} aria-label={label}/></div>;
@@ -35,10 +36,11 @@ function Milestones({p,id}:{p:Player;id:CollectionId}){
 export function CollectionHub({p}:{p:Player}){
  const [tab,setTab]=useState<Tab>('album');
  const pages=collectionPages(p),found=new Set(gearFound(p)),squad=squadState(p);
- const page=tab==='album'?undefined:pages.find(c=>c.id===tab);
+ const page=tab==='album'||tab==='hall'?undefined:pages.find(c=>c.id===tab);
  return <section className="collection-hub">
   <GameTabs label="Коллекции" value={tab} items={tabs} onChange={setTab}/>
   {tab==='album'&&<Album p={p}/>}
+  {tab==='hall'&&<HallOfFame p={p}/>}
   {page&&<><Progress found={page.found} total={page.total} label={page.name}/><Milestones p={p} id={page.id}/></>}
   {tab==='gear'&&<>
    <h3>Именные вещи</h3>
