@@ -1,0 +1,130 @@
+VIKING VS ROME — Playgama music asset provenance
+
+Original composition and offline production using individual sampled instrument recordings from VSCO 2 Community Edition, Versilian Studios / Sam Gossner and Simon Dalzell; sample cutting Elan Hickler. The sample library is dedicated to the public domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Official source: https://versilian-studios.com/vsco-community/ and https://github.com/sgossner/VSCO-2-CE/blob/52ceb8232052f43e60090dbdccc6eff7d0252ac2/LICENSE. No fees, royalties, attribution obligation from CC0 (credit included voluntarily). Only rendered audio will ship; no third-party scores, no underlying library files or MIDI needed at runtime.
+
+music_city.mp3 — original score and recording arrangement produced offline by ChatGPT for S$s Interactive on 2026-12-26. Tempo 96 BPM; bars 32. This is not a cover or reconstruction of existing music. May be freely used in the commercial VIKING VS ROME game without payment; all instrument recordings used below are CC0 1.0. No third-party songs or recordings of musical works; no runtime procedural synthesis.
+  Woodwinds/Bassoon/stac/PSBassoon_C3_v2_rr1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_C3_v2_rr1.wav (SHA-256 e2c3473ab074c1c8e2330c96c379e3896d77cf30b6f4a3abced62d616ee6bb1c)
+  Woodwinds/Bassoon/stac/PSBassoon_C4_v2_rr1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_C4_v2_rr1.wav (SHA-256 f433f2e1c06d11f0410dccc8f502ef3372150046022a0f96ef6e99d1e92efeee)
+  Strings/Cello Section/pizzT/pizzT_A2_v1_RR1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/pizzT/pizzT_A2_v1_RR1.wav (SHA-256 3ef328e9c07e58797bb65831edef89b1fc946013a736826b6e380776c91b1f83)
+  Strings/Cello Section/pizzT/pizzT_C3_v2_RR1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/pizzT/pizzT_C3_v2_RR1.wav (SHA-256 fbc86686ef092e92e473dce4d1ff5f1e351dcc76ed2d94b0d336c1346f314e59)
+  Strings/Cello Section/susvib/susvib_A2_v3_1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/susvib/susvib_A2_v3_1.wav (SHA-256 b7f226f19b9616abe5fa4a27ef50116667e19eb0127f30eacfa6d1a83e9149f0)
+  Strings/Cello Section/susvib/susvib_C3_v3_1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/susvib/susvib_C3_v3_1.wav (SHA-256 51e884d54eea3bf4ba7ee35289a09f15ddb6a52cd849248d01bf18477ccbd07b)
+  Woodwinds/Flute/stac/LDFlute_stac_A4_v2_rr1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_A4_v2_rr1.wav (SHA-256 92b4993b763f185209a6b2aad79cc163465ed9f94dcec360a2e3b24cc0b57ed8)
+  Woodwinds/Flute/susNV/LDFlute_susNV_A4_v1_1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/susNV/LDFlute_susNV_A4_v1_1.wav (SHA-256 c8fd15bb561dbdac6d35ffd9c5e49413131d96f8948d5bdf03d4a03fa344c5c0)
+  Woodwinds/Flute/susNV/LDFlute_susNV_C5_v1_1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/susNV/LDFlute_susNV_C5_v1_1.wav (SHA-256 46a335b804c9b2f081efa8e6c695f155d05b3700c69bf73950cc9cb40ed53d41)
+  Strings/Harp/KSHarp_A4_mf.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Harp/KSHarp_A4_mf.wav (SHA-256 3665f3975cad4a33f46784aa4f896f4b4319ba2b7831e892d975bc38c9f09f23)
+  Strings/Harp/KSHarp_C3_mf.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Harp/KSHarp_C3_mf.wav (SHA-256 e5d232771704e140959819de8cf2a3e0ba49d021ca77354c42664ce4fce6d9f3)
+  Strings/Harp/KSHarp_D4_mf.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Harp/KSHarp_D4_mf.wav (SHA-256 ebfde8aab4411019e37e3426f4dd88d6a52a38c2d0261d7f10ec63d8ff584dc7)
+  Percussion/LogDrumHi_MedM_v2_rr1_Sum.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Percussion/LogDrumHi_MedM_v2_rr1_Sum.wav (SHA-256 8c4f61b36a13a8559f1777845ee9795bec52e07d2e86f05d50097bee6abd08b0)
+  Percussion/LogDrumLo_MedM_v2_rr1_Sum.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Percussion/LogDrumLo_MedM_v2_rr1_Sum.wav (SHA-256 609a9ae5441a007371e0dc3120d7e6d4ad5d23073f5f4fb3f16d0dc08823dfc4)
+  Percussion/Tamb1-Hit_v2_rr1_Sum.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Percussion/Tamb1-Hit_v2_rr1_Sum.wav (SHA-256 7bfc01a7d8b51bcc0a2e3dab986de8e06980d136f0ad645b798820d8ecd5eb37)
+music_tense.mp3 — original score and recording arrangement produced offline by ChatGPT for S$s Interactive on 2026-12-26. Tempo 126 BPM; bars 32. This is not a cover or reconstruction of existing music. May be freely used in the commercial VIKING VS ROME game without payment; all instrument recordings used below are CC0 1.0. No third-party songs or recordings of musical works; no runtime procedural synthesis.
+  Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_D1_v3_rr1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Solo%20Contrabass/SusNV/BKCtbss_SusNV_D1_v3_rr1.wav (SHA-256 da9f42632d703a139d051b4c0de3f8c5fbcece5242f06e397e910c2e3f57c1a9)
+  Strings/Cello Section/spic/spic_A2_v2_RR1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/spic/spic_A2_v2_RR1.wav (SHA-256 a0f0d6a225e5a31debd902b518b96987b322e064bd38c29f891196c06ed4b7be)
+  Strings/Cello Section/spic/spic_C3_v2_RR2.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/spic/spic_C3_v2_RR2.wav (SHA-256 8ac75e28eaeaf48e92c536bf16b01eaa6b21172a0072cf96650a0e80cb443438)
+  Percussion/BDrumNewhit_v5_rr1_Sum.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Percussion/BDrumNewhit_v5_rr1_Sum.wav (SHA-256 642aaf3375eaff1307973f7de3ccbf74d18e71fb3cf9412e021b08fc3bf1981c)
+  Percussion/BDrumNewhit_v4_rr2_Sum.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Percussion/BDrumNewhit_v4_rr2_Sum.wav (SHA-256 ddc1495aed34b595ad91e30f7bda2e81a4e4e1e5aa69b5296a2f2587dc9e96e9)
+  Woodwinds/Flute/stac/LDFlute_stac_A4_v2_rr1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_A4_v2_rr1.wav (SHA-256 92b4993b763f185209a6b2aad79cc163465ed9f94dcec360a2e3b24cc0b57ed8)
+  Brass/F Horn/stac/MOHorn_stac_A2_v3_rr1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/F%20Horn/stac/MOHorn_stac_A2_v3_rr1.wav (SHA-256 71941b2d1ee773e2330aba86d0dc02985cac76cd3ea59d2f6a083935dc8d8410)
+  Brass/F Horn/stac/MOHorn_stac_C3_v2_rr1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/F%20Horn/stac/MOHorn_stac_C3_v2_rr1.wav (SHA-256 fdaf3d5ad1e732a6e8e466ee232b101fe83b4cc79e79941315fba3037666eedf)
+  Percussion/Snare2-HitSN_v5_rr1_Sum.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Percussion/Snare2-HitSN_v5_rr1_Sum.wav (SHA-256 8deb654b739f6dfb01f192b7043a9aad92b7973995246252571240fe712d0876)
+  Percussion/Snare2-HitNS_v3_rr2_Sum.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Percussion/Snare2-HitNS_v3_rr2_Sum.wav (SHA-256 40bf99f21a408c40b5fa5e8801cc0b06ac38a9904a40df9e1426a94f7f02df48)
+  Percussion/Tamb1-Hit_v2_rr1_Sum.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Percussion/Tamb1-Hit_v2_rr1_Sum.wav (SHA-256 7bfc01a7d8b51bcc0a2e3dab986de8e06980d136f0ad645b798820d8ecd5eb37)
+  Percussion/Timpani/Timpani2_Hit_v3_rr1_Sum.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Percussion/Timpani/Timpani2_Hit_v3_rr1_Sum.wav (SHA-256 69e5d604effd3f29c86117d22ad2335f73e43f5d47868dc57d8fa593975ee241)
+  Strings/Violin Section/Spic/VlnEns_Spic_A3_v2_rr1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Violin%20Section/Spic/VlnEns_Spic_A3_v2_rr1.wav (SHA-256 ce5d025e7c2ac71e220a3f6487c5a2ce431a150e808c93276570f19536568a5e)
+music_boss.mp3 — original score and recording arrangement produced offline by ChatGPT for S$s Interactive on 2026-12-26. Tempo 112 BPM; bars 32. This is not a cover or reconstruction of existing music. May be freely used in the commercial VIKING VS ROME game without payment; all instrument recordings used below are CC0 1.0. No third-party songs or recordings of musical works; no runtime procedural synthesis.
+  Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_D1_v3_rr1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Solo%20Contrabass/SusNV/BKCtbss_SusNV_D1_v3_rr1.wav (SHA-256 da9f42632d703a139d051b4c0de3f8c5fbcece5242f06e397e910c2e3f57c1a9)
+  Strings/Cello Section/spic/spic_A2_v2_RR1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/spic/spic_A2_v2_RR1.wav (SHA-256 a0f0d6a225e5a31debd902b518b96987b322e064bd38c29f891196c06ed4b7be)
+  Strings/Cello Section/susvib/susvib_A2_v3_1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/susvib/susvib_A2_v3_1.wav (SHA-256 b7f226f19b9616abe5fa4a27ef50116667e19eb0127f30eacfa6d1a83e9149f0)
+  Percussion/BDrumNewhit_v5_rr1_Sum.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Percussion/BDrumNewhit_v5_rr1_Sum.wav (SHA-256 642aaf3375eaff1307973f7de3ccbf74d18e71fb3cf9412e021b08fc3bf1981c)
+  Percussion/BDrumNewhit_v4_rr2_Sum.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Percussion/BDrumNewhit_v4_rr2_Sum.wav (SHA-256 ddc1495aed34b595ad91e30f7bda2e81a4e4e1e5aa69b5296a2f2587dc9e96e9)
+  Percussion/gongHit_mf.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Percussion/gongHit_mf.wav (SHA-256 7e520ad14acda55db7906984f7efc2430961419435d951f55c8cdd9cd7a71108)
+  Brass/F Horn/stac/MOHorn_stac_A2_v3_rr1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/F%20Horn/stac/MOHorn_stac_A2_v3_rr1.wav (SHA-256 71941b2d1ee773e2330aba86d0dc02985cac76cd3ea59d2f6a083935dc8d8410)
+  Brass/F Horn/stac/MOHorn_stac_C3_v2_rr1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/F%20Horn/stac/MOHorn_stac_C3_v2_rr1.wav (SHA-256 fdaf3d5ad1e732a6e8e466ee232b101fe83b4cc79e79941315fba3037666eedf)
+  Brass/F Horn/sus/MOHorn_sus_A2_v2_1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/F%20Horn/sus/MOHorn_sus_A2_v2_1.wav (SHA-256 8fab29daee8570e8a272b373e7ad906bbe6b4845c1994897e45112e71233c708)
+  Brass/F Horn/sus/MOHorn_sus_C3_v3_1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/F%20Horn/sus/MOHorn_sus_C3_v3_1.wav (SHA-256 75156ce041d9c60e4de0099b4c6d81cafffd34f45be7bca3e6fa7ebff0eadb80)
+  Percussion/Snare2-HitSN_v5_rr1_Sum.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Percussion/Snare2-HitSN_v5_rr1_Sum.wav (SHA-256 8deb654b739f6dfb01f192b7043a9aad92b7973995246252571240fe712d0876)
+  Percussion/Snare2-HitNS_v3_rr2_Sum.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Percussion/Snare2-HitNS_v3_rr2_Sum.wav (SHA-256 40bf99f21a408c40b5fa5e8801cc0b06ac38a9904a40df9e1426a94f7f02df48)
+  Percussion/Timpani/Timpani2_Hit_v3_rr1_Sum.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Percussion/Timpani/Timpani2_Hit_v3_rr1_Sum.wav (SHA-256 69e5d604effd3f29c86117d22ad2335f73e43f5d47868dc57d8fa593975ee241)
+  Percussion/Timpani/Timpani3_Hit_v3_rr1_Sum.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Percussion/Timpani/Timpani3_Hit_v3_rr1_Sum.wav (SHA-256 46cd2ba3798f9e3a6be515b13dbc37d2ef65c82afb0d0e9e34121e4524bfcd3a)
+  Strings/Violin Section/Spic/VlnEns_Spic_A3_v2_rr1.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Violin%20Section/Spic/VlnEns_Spic_A3_v2_rr1.wav (SHA-256 ce5d025e7c2ac71e220a3f6487c5a2ce431a150e808c93276570f19536568a5e)
+  Strings/Violin Section/susVib/VlnEns_susVib_C4_v2.wav — https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Violin%20Section/susVib/VlnEns_susVib_C4_v2.wav (SHA-256 5857387b40c412f756ef281c1171247664432a4e5078c98142d595d15cd92ef9)
+Playgama-only sound effects — VIKING VS ROME — 2026-12-26 UTC
+All eight clips are short edits of recorded/foley audio advertised under CC0 1.0 public-domain dedication by the source pages. Commercial game use, editing and redistribution are permitted without fee or compulsory attribution; credits below are provided for provenance. No new waveform synthesis, commercial music, borrowed music samples or account-required downloads used.
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+BigSoundBank / LaSonotheque licensing: https://bigsoundbank.com/licences.html
+Source pages and downloadable audio verified 2026-12-26 UTC. The Freesound assets used the public HQ MP3 preview bytes (same CC0 sound, not an account-only master); BigSoundBank assets used BWF WAV originals.
+Processing: trim the documented time range, high-pass to remove low rumble, brief 6 ms entry/70 ms exit fade, normalize to about -3 dB before encoding, export MP3 mono 44,100 Hz 96 kbps. All measured decoded true peaks <= -1 dBFS. No runtime sound synthesis.
+
+fx_honk.mp3
+Navadaux — Geese Honking (Freesound #554039, Sony PCM D-100 recording).
+Source: https://freesound.org/people/Navadaux/sounds/554039/
+Downloaded: https://cdn.freesound.org/previews/554/554039_5576856-hq.mp3
+CC0 1.0. Segment 7.00–8.05 seconds. Source SHA-256 4183bb3f5fdd5aa6887a5d4e30c6c63a9dbef346ee32ae47ac729f6568bcf92a
+
+fx_bark.mp3
+Joseph SARDIN — Barking Dog #2 (BigSoundBank #2954).
+Source: https://bigsoundbank.com/barking-dog-2-s2954.html
+Downloaded: https://bigsoundbank.com/UPLOAD/bwf-en/2954.wav
+CC0. Segment 8.00–8.70 seconds. Source SHA-256 0100921b39362744e7038e3ccc9f222a205f58c9782fd6b46df4e74604780df7
+
+fx_growl.mp3
+qubodup — Dog Growling Snarling Grumbling (Freesound #122183, Zoom H2 recording).
+Source: https://freesound.org/people/qubodup/sounds/122183/
+Downloaded: https://cdn.freesound.org/previews/122/122183_71257-hq.mp3
+CC0 1.0 (as explicitly listed on current sound page; credit supplied regardless). Segment 6.75–7.51 seconds. Source SHA-256 cd49ef0f47cc5b487727c29863c994824fbbc66e1945d3e4fd3b0979fe2c4687
+
+fx_skill.mp3
+Pierre SIBANARCO — Cluster Chimes #1 (BigSoundBank #2687, physical wind-chime recording, used as magic effect).
+Source: https://bigsoundbank.com/cluster-chimes-1-s2687.html
+Downloaded: https://bigsoundbank.com/UPLOAD/bwf-en/2687.wav
+CC0. Segment 56.50–57.55 seconds. Source SHA-256 3a7a0f6160c005a683a65b2b77379a8edde78badabd2c558113a1d775f16ba96
+
+fx_whoosh.mp3
+Joseph SARDIN — Whoosh #1 (BigSoundBank #0572, sword-through-air foley).
+Source: https://bigsoundbank.com/whoosh-1-s0572.html
+Downloaded: https://bigsoundbank.com/UPLOAD/bwf-en/0572.wav
+CC0. Segment 6.48–6.90 seconds. Source SHA-256 ff06c297efb8cf1c9438473ed558d5ba0063638b0727687b8ab78fd6e9733769
+
+fx_flutter.mp3
+Joseph SARDIN — Flight bird #2 (BigSoundBank #2892, wing-flapping foley).
+Source: https://bigsoundbank.com/flight-bird-2-s2892.html
+Downloaded: https://bigsoundbank.com/UPLOAD/bwf-en/2892.wav
+CC0. Segment 0.18–1.19 seconds. Source SHA-256 b7857ad6f7d59d790192381a98df9470c875bc0000d47cf247ccf7cb9d1b462c
+
+fx_dig.mp3
+Joseph SARDIN — Dig With a Shovel (BigSoundBank #1305, field recording).
+Source: https://bigsoundbank.com/dig-with-a-shovel-s1305.html
+Downloaded: https://bigsoundbank.com/UPLOAD/bwf-en/1305.wav
+CC0. Segment 54.15–54.96 seconds. Source SHA-256 034fc52802ec109897c75da84e246fae88d2671192fee610aafe86d8bf0a48bd
+
+fx_alarm.mp3
+Joseph SARDIN — Bell (BigSoundBank #0897, garden entrance bell recording).
+Source: https://bigsoundbank.com/bell-s0897.html
+Downloaded: https://bigsoundbank.com/UPLOAD/bwf-en/0897.wav
+CC0. Segment 2.18–3.22 seconds. Source SHA-256 d32b387205c8692b981fd2c8f2ce2e5a372b75c6a73d40e9e22d83e8ad2f67b2
+
+Output SHA-256s:
+43cb25c5cafff7e9086278b6ce246f32752b470c27f928d649f38aa9fb1b6ec0  fx_alarm.mp3
+e3a21bcdcc813750fa218da443b15a29a7343fe75f0c328ea05fb4f0b4efd900  fx_bark.mp3
+b8a053a84b53ca07452de03e894120af6008584338a0ab84592cd4e352d4a0c8  fx_dig.mp3
+1d4b1b7a72c45f77459ede7f80b0123f7d69755d56bfbef04755dc1b3b402443  fx_flutter.mp3
+3df9d995952152ba9f5f7ba4bc634b527183b9a5161edb33d3948f2a59eb5eb7  fx_growl.mp3
+073a3b15afc3e264d685a40ce2c3e52735415d3565102fa5c8e2e11947e6aa0b  fx_honk.mp3
+15e272c02ddf0001d24d1e33f78c2607aeee2bc08ae4917334cb6e143f77eabe  fx_skill.mp3
+ee290777306fbfe733c85c0001fecd717a8aa6b7462f42c0886a5c8eded4ff53  fx_whoosh.mp3
+
+Final production checks: three original circularly arranged music mixes are offline rendered from recorded samples; city 80.000s (96 BPM, 32 bars), tense 60.952s (126 BPM, 32 bars), boss 68.571s (112 BPM, 32 bars). Stereo 44.1 kHz 128 kbps MP3, LAME/Xing gapless metadata; decoded sample counts equal PCM master duration. End/start samples matched using periodic room tail and short boundary interpolation. City mix lowered 4dB to serve ambient travel; verify continuous loops on actual Bridge device. All music true peaks below -1 dBFS. Eight FX mono 44.1 kHz 96 kbps. No synthesized runtime tones or purchased recordings used.
+
+Final output SHA-256:
+43cb25c5cafff7e9086278b6ce246f32752b470c27f928d649f38aa9fb1b6ec0  fx_alarm.mp3
+e3a21bcdcc813750fa218da443b15a29a7343fe75f0c328ea05fb4f0b4efd900  fx_bark.mp3
+b8a053a84b53ca07452de03e894120af6008584338a0ab84592cd4e352d4a0c8  fx_dig.mp3
+1d4b1b7a72c45f77459ede7f80b0123f7d69755d56bfbef04755dc1b3b402443  fx_flutter.mp3
+3df9d995952152ba9f5f7ba4bc634b527183b9a5161edb33d3948f2a59eb5eb7  fx_growl.mp3
+073a3b15afc3e264d685a40ce2c3e52735415d3565102fa5c8e2e11947e6aa0b  fx_honk.mp3
+15e272c02ddf0001d24d1e33f78c2607aeee2bc08ae4917334cb6e143f77eabe  fx_skill.mp3
+ee290777306fbfe733c85c0001fecd717a8aa6b7462f42c0886a5c8eded4ff53  fx_whoosh.mp3
+1e6dda2065d687a18ce290eded2b97d8f705283447e57f9f9919c60eb2dc8e04  music_boss.mp3
+ad86f1d38475950a8862c9db8301318ee163bd0cc6444985fdbf56d36c52810a  music_city.mp3
+024a98db3d53242319edae47d7b2991e1e74a33bf4fd517ded179000622cc68e  music_tense.mp3

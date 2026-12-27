@@ -1,0 +1,10 @@
+VIKING VS ROME — Playgama-only source sheets, generation date 2026-12-26 UTC.
+Original concepts generated with ChatGPT ImageGen without third-party character images. Approved identity and comedy from owner, revised by owner; initial unprocessed generations retained privately in the owner's dated archive (including failed alpha attempts). The warrior Battle PNG was approved and is byte-identical to the delivered original. Five subsequent PNGs use technical alpha cleanup; strongman Run cells uniformly formatted at 94% for safe gutters. Strongman Battle uses native alpha matte cleanup, not removing white pixels by color. All 1774x887 RGBA, 4x2 cells; source frame order as specified in #246. Not yet integrated, performed in-game QA, or approved for publication. Use dedicated Playgama build only. See #246 independent import contract, no production art changes.
+
+SHA-256:
+1cf77ff7274ed908e0cdfafd7a352daee56725a9ec65878c03df58d4fb824f6d  mage-battle.png
+62175acc58f0715ba1e7cc7a50dfafcebcc9921e8da8473265c6d7bad160211f  mage-run.png
+370103adf7a5688c042f19921c3dfe9be326fb0637d32691ce2a069f9ee40ea9  strongman-battle.png
+bce56f4cd950a46c54453a07d25a584cf4090a0e814bd68d07753283e0ef7944  strongman-run.png
+7173d8f9425e78c38e059221a3ccf3dbb6c0041d9727512d73a15f08155c7453  warrior-battle.png
+2136af04d859694af48dbc3b6b2bf8dfef1bbc149a30b820279797000dc17d98  warrior-run.png

@@ -1,0 +1,10 @@
+VIKING VS ROME — Playgama card assets, 2026-12-26 UTC
+Original ImageGen illustrations produced from the approved original new three-hero concept and corrected strongman combat atlas, not legacy reference characters. Three separate compositions; no external characters or logos. No Ballerina Cappuccina. Game title as in cabinet. Exported JPEG sRGB. Not uploaded or published; for existing Playgama DRAFT only.
+Source generation mapping:
+cover-square.jpg -- exec-6773c993-7bdd-4b87-827b-f2f99789011c.png -- 800x800
+cover-portrait.jpg -- exec-673a4035-3edb-442c-8d11-a09c3aa6c5fc.png -- 1080x1920
+cover-landscape.jpg -- exec-9a37fefb-7e76-4f74-a7d2-0c3ae8953198.png -- 1920x1080
+SHA256:
+1444678dfa8ca30a79f74696c6835fbe098244940f3fc037df4b13d6dd2549ed  cover-landscape.jpg
+2bb09e91c96a06ce38468bd634affdeab1e5a87fff689bc602475a3d69347274  cover-portrait.jpg
+22962c221e676532839b0772064adfdf97eef6ae243b7ddf1eeb50d344fe6685  cover-square.jpg

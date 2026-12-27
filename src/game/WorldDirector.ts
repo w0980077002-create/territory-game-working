@@ -22,8 +22,12 @@ const haptic=(success?:boolean)=>platform().lifecycle.haptic(success);
 type State='none'|'approach'|'decide'|'act'|'after';
 const decideSeconds:Record<EventKind,number>={cache:6,caravan:6,altar:9,ambush:6,omen:0};
 /** The very first walk of a new player: the find is offered on the move, so the first enemy is met sooner. */
-const FIRST_LEG=legOf(1,1),firstDecideSeconds=4;
-const decideTime=(ev:LegPlan)=>ev.leg===FIRST_LEG?firstDecideSeconds:decideSeconds[ev.kind];
+const FIRST_LEG=legOf(1,1);
+/** Stage 1 asks on the move: a newcomer who does not answer never stands still between the first fights.
+ * The answer is due just before the party would brake at the find (the very first leg is shorter).
+ * Not from stage 2: the server replays those waves tick by tick (waveProof), so their walk may change only together with it. */
+const onTheMove=(ev:LegPlan)=>ev.kind!=='omen'&&ev.leg<legOf(2,1);
+const decideTime=(ev:LegPlan)=>!onTheMove(ev)?decideSeconds[ev.kind]:ev.leg===FIRST_LEG?4:4.5;
 const actSeconds:Record<EventKind,number>={cache:2.6,caravan:3.2,altar:1.5,ambush:1,omen:0};
 const INK='#1b2b44';
 const raiders:Record<string,string[]>={sled:['03_pirate_bandit','04_club_raider'],courier:['02_roman_spearman','01_sword_shield_veteran'],boar:['08_armored_boar']};
@@ -97,7 +101,7 @@ export class WorldDirector {
   if(b.phase==='walk'&&this.life.flock>.25&&this.life.flock<.4&&this.saluted!==Math.floor(b.clock/47)){this.saluted=Math.floor(b.clock/47);b.brain.emote('goose','♪',1.6);this.sfx('honk')}
   if(b.phase!=='walk'&&(this.state==='approach'||this.state==='decide')){this.state='none';this.ev=null;this.open=false}
   const ev=this.ev;if(!ev){this.publish();return}
-  if(this.state==='approach'&&ev.leg===FIRST_LEG){b.brain.emote('dog','?',1.6);this.ask(ev)}
+  if(this.state==='approach'&&onTheMove(ev)){b.brain.emote('dog',ev.kind==='ambush'?'!':'?',1.6);this.ask(ev)}
   else if(this.state==='approach'){
    const near=this.stopX()-j.worldX<260||ev.kind==='omen'&&this.x-j.worldX<520;
    if(near&&!this.signaled){this.signaled=true;
@@ -114,7 +118,7 @@ export class WorldDirector {
    this.t+=realDt;if(this.t>=decideTime(ev))this.choose('pass');
   }else if(this.state==='act'){
    // Answered on the move: the digging starts at the find, not on the way to it.
-   if(ev.leg===FIRST_LEG&&j.worldX<this.stopX()-1){this.publish();return}
+   if(onTheMove(ev)&&j.worldX<this.stopX()-1){this.publish();return}
    this.t+=dt;this.act(ev);
    if(this.t>=actSeconds[ev.kind]){this.state='after';this.t=0;this.reward(ev)}
   }else if(this.state==='after')this.t+=dt;
