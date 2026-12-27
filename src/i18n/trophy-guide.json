@@ -1,0 +1,20 @@
+{
+ "ru":{
+ "guide":"Где искать трофеи","note":"Галочка — находили хотя бы раз. Первая победа над Матриархом даёт Клинок ледяного шёлка. В Логове первый трофей хранителя заменяет случайный предмет.",
+ "preview":"Примерка крыльев","noteWing":"Облики общие для трёх героев. Примерка не меняет класс, силу и выбранный вид.",
+ "worn":"Боевое снаряжение героя","look":"Примерка","active":"Вид в бою","off":"Крылья не видны","tales":"Саги спутников",
+ "grow":"Повышайте уровень за золото в окне спутников.","go":"К спутникам","have":"В коллекции","seek":"Ещё не найден",
+ "goose_aviator":"Когда у дозорного лопнула тетива, гусь уже летел вниз. Стрелок так и не выстрелил. С тех пор Гусь-Обнимусь прикрывает паузы между ударами героя.",
+ "brown_white_dog":"Пёс принёс из прибоя щит и лёг на него у костра. Наутро он сам встал между хозяином и молотом. Теперь делит тяжёлый удар с героем и помогает залечить раны.",
+ "08_armored_boar":"Кузнец снял с ворот помятый лист железа и выковал из него броню для виновника. С тех пор вепрь таранит вражеские щиты и бьёт сильнее по тем, кто держит блок."
+ },
+ "en":{
+ "guide":"Trophy sources","note":"A tick means found at least once. Your first Matriarch win grants the Ice Silk Blade. A keeper’s first Lair trophy replaces the random drop.",
+ "preview":"Wing fitting","noteWing":"All three heroes share looks. Preview keeps your class, stats and selected look unchanged.",
+ "worn":"Active hero’s combat gear","look":"Preview","active":"In battle","off":"Wings hidden","tales":"Companion tales",
+ "grow":"Spend gold in Companions to level up.","go":"Go to Companions","have":"Collected","seek":"Not found yet",
+ "goose_aviator":"The lookout’s bowstring snapped. The goose was already diving. The archer never fired. Now Hug-Goose covers the gaps between the hero’s strikes.",
+ "brown_white_dog":"The dog hauled a shield from the surf and slept on it by the fire. At dawn he stood between his master and a hammer. Now he shares heavy blows and helps heal wounds.",
+ "08_armored_boar":"The smith took the dented iron off the gate and made armor for the culprit. Now the boar rams enemy shields and hits harder against a block."
+ }
+}
