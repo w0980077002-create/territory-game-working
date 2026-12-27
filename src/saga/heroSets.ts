@@ -24,7 +24,11 @@ export const parts=['boots','helmet','armor','shield','cloak','weapon'] as const
 export const artKey=(id:HeroSet,index:number)=>id+'-'+parts[index];
 export const specialty=(hero:HeroClass)=>heroIds.find(id=>heroSets[id].hero===hero)!;
 export function heroSetOf(i?:Item){
- if(!gearPreview||!i?.set||!Object.hasOwn(heroSets,i.set))return;
+ return gearPreview?issuedHeroSet(i):undefined;
+}
+// Issued items remain irreplaceable even while the hunt is disabled.
+export function issuedHeroSet(i?:Item){
+ if(!i?.set||!Object.hasOwn(heroSets,i.set))return;
  const id=i.set as HeroSet;
  if(parts.some(slot=>slot===i.slot)&&i.perk==='hero'&&i.id===id+'-'+i.slot)return id;
 }

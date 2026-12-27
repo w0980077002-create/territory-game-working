@@ -1,4 +1,4 @@
-import {odinCallMaxLevel,skillDamageMultiplier,stats} from '../core/formulas';
+import {odinCallMaxLevel,skillDamageMultiplier,arenaStats} from '../core/formulas';
 import balance from '../../config/test-balance.v1.json';
 import {gearRules,equippedUniques} from '../core/gear';
 import type {GearEffectId,Player,Stats} from '../core/types';
@@ -18,13 +18,14 @@ export type ArenaBuild={
 };
 
 export function arenaBuild(p:Player):ArenaBuild{
- const {cp: _cp,...combatStats}=stats(p);
+ const sets=setCounts(p);
+ const {cp: _cp,...combatStats}=arenaStats(p,sets);
  const squad=squadCombat(p);
  return {
   level:p.level,hero:p.heroClass,stats:combatStats,
   skills:[p.skills[0],p.skills[1],p.skills[2]],runes:[p.runes[0],p.runes[1],p.runes[2]],
   runePower:[runeMultiplier(p,0),runeMultiplier(p,1),runeMultiplier(p,2)],
-  spec:specId(p),sets:setCounts(p),perks:perkIds.filter(id=>hasPerk(p,id)),
+  spec:specId(p),sets,perks:perkIds.filter(id=>hasPerk(p,id)),
   unique:[...new Set(equippedUniques(p).map(({def})=>def.effect))],aura:combatAura(p,squad),
   followers:[squad.striker,squad.guardian,...(squad.reserve?[squad.reserve]:[])].map(({id,power,interval,role,awake})=>({id,power,interval,role,awake})),
   branches:[branchOf(p,0),branchOf(p,1)],

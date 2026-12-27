@@ -2,7 +2,7 @@ import {wingRank,wingBonuses} from '../saga/soloProgress';
 import type {Player,Stats,Item} from './types';
 import balance from '../../config/test-balance.v1.json';
 import economy from '../../config/solo-economy.v1.json';
-import {soloSetCounts,engraveTotals,hasPerk} from '../saga/gear';
+import {setCounts,soloSetCounts,engraveTotals,hasPerk} from '../saga/gear';
 import {specId} from '../saga/specs';
 import {glacierAttackBonus} from './progression';
 import {powerBonus,companionBalance} from '../dark/rules';
@@ -11,6 +11,12 @@ export function itemPower(i:Item){return i.hp*.2+i.attack*2.5+i.defense*1.8+(i.p
 export const skillDamageMultiplier=(hero:Player['heroClass'],runicPieces:number,bonus:number)=>
  (hero==='runologist'?1.3:1)*(runicPieces>=2?1.15:1)*(1+bonus);
 export function stats(p:Player,rank=honorRank(p)):Stats {
+ return calculateStats(p,rank,soloSetCounts(p));
+}
+export function arenaStats(p:Player,regional=setCounts(p)):Stats {
+ return calculateStats(p,honorRank(p),{...regional,sun:0,crag:0,jade:0});
+}
+function calculateStats(p:Player,rank:ReturnType<typeof honorRank>,n:ReturnType<typeof soloSetCounts>):Stats {
  let hp=balance.new_player_test_start.hp+(p.level-1)*18,attack=balance.new_player_test_start.attack+(p.level-1)*4,defense=balance.new_player_test_start.defense+(p.level-1)*2;
  for(const i of Object.values(p.equipment)){if(i){hp+=i.hp;attack+=i.attack;defense+=i.defense;}}
  // Dark Energy, gems, relics and companions: one aggregated bonus, so no percent is ever counted twice.
@@ -19,7 +25,7 @@ export function stats(p:Player,rank=honorRank(p)):Stats {
  const growth=wingBonuses(p.equipment.wings?wingRank(p):0);
  hp*=1+((wings?.hp??0)+growth.hp)/100;attack*=1+((wings?.attack??0)+growth.attack)/100;defense*=1+((wings?.defense??0)+growth.defense)/100;
  // Saga layer: set bonuses, engravings, named perks and the chosen class build. Old saves have none of them.
- const n=soloSetCounts(p),eng=engraveTotals(p),spec=specId(p);
+ const eng=engraveTotals(p),spec=specId(p);
  hp*=1+p.talents[1]*.05+(p.heroClass==='berserker'?.25:0)+Math.min(companionBalance.gooseHpCap,p.companions[0]*companionBalance.gooseHpPerLevel)+(n.stone>=2?.08:0)+eng.vigor*.025+dark.hpPct;
  attack*=1+p.talents[0]*.04+glacierAttackBonus(p)+eng.might*.02+dark.atkPct;defense*=1+p.talents[1]*.03+(n.stone>=2?.12:0)+eng.ward*.03+(spec==='bastion'?.15:0)+dark.defPct;
  if(n.sun>=2&&p.heroClass==='berserker')hp*=1.12;
