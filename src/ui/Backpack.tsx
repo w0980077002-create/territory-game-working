@@ -1,4 +1,3 @@
-import {backTarget,goBack} from './navStack';
 import {CompactFilter} from './CompactFilter';
 import {useEffect,useState} from 'react';
 import type {CSSProperties} from 'react';
@@ -9,6 +8,7 @@ import type {LootFilter} from '../core/loot';
 import balance from '../../config/test-balance.v1.json';
 import {CardDialog,DialogShell} from './SagaUI';
 import {Icon} from './Icon';
+import {backTarget,goBack} from './navStack';
 import {consumables,consumableStacks,consumableStock,type ConsumableId,type ConsumablesQuote} from '../arena/potion';
 import {consumablesRequest,signedArena} from '../arena/client';
 import {beltSlotOpen,playerBelt,setBeltSlot} from '../arena/belt';
