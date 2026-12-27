@@ -209,3 +209,12 @@
 .red-shop > button { min-height: 44px; padding: 4px 6px; border: 2px solid #9e6a43; border-radius: 8px; background: #2c2625;
   color: #e9d5ad; font-weight: 800; font-size: .78rem; line-height: 1.15; }
 .red-shop > button:disabled { opacity: .55; }
+
+.harbor-building[data-status] > span::after {content:'';position:absolute;right:-4px;top:-5px;width:8px;height:8px;background:#b5c8d1;border:1px solid #21180d;border-radius:50%}
+.harbor-building:is([data-status=ready],[data-status=resume]) > span::after {background:#8ce682;box-shadow:0 0 4px #83ff69}
+.harbor-building[data-status=need] > span::after {background:#ff9e54}
+.harbor-routes {position:absolute;top:1%;left:50%;transform:translateX(-50%);height:44px;min-width:76px;color:#ffe5a8;background:#132333de;border:1px solid #d4ad6d;border-radius:8px;font-size:12px}
+.port-routes .context-body button {width:100%;display:flex;justify-content:space-between;gap:6px;align-items:center;text-align:left;border:1px solid #907344;background:#192433;border-radius:6px;margin:3px 0;min-height:46px;color:#ffe9bb;padding:7px;font-size:13px}
+.port-routes small {display:block;color:#c9cfdd}
+.port-routes b {font-size:12px;text-align:right;color:#f5cf83}
+.harbor-building[data-place=realm] > span {white-space:normal;max-width:100%;padding-block:2px}
