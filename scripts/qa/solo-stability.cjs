@@ -75,14 +75,20 @@ const url=base+'?testProfile=stability';
    await page.waitForFunction(()=>window.__lootborn?.useGame.getState().persist());
 
    await open('quests');
-   const chapter=page.locator('.chapter-claim');
-   const claim=chapter.getByRole('button',{name:'Получить награду',exact:true});
+   const chapter=page.locator('[data-next-step="chapter"]');
+   const claim=chapter.getByRole('button',{name:'Забрать награду главы',exact:true});
+   assert.equal(await page.locator('.chapter-claim').count(),0,'chapter claim has one visible entry point');
+   assert.ok(await chapter.evaluate(el=>el.getBoundingClientRect().height<=175),'chapter card stays compact');
+   assert.ok(await chapter.locator('.next-step-heading').evaluate(el=>{
+    const title=el.querySelector('.next-step-title').getBoundingClientRect(),progress=el.querySelector('.next-step-progress').getBoundingClientRect();
+    return title.width>0&&progress.width>0&&title.right<=progress.left+1&&Math.abs((title.top+title.bottom-progress.top-progress.bottom)/2)<=4;
+   }),'day and week progress sit beside the chapter heading');
    assert.deepEqual(await chapter.locator('.reward-piece strong').allTextContents(),['200','15']);
    await refuse(true);await claim.tap();
    await page.locator('.dialog-error').waitFor();
    assert.equal((await state()).mission,0);
    assert.equal(await page.locator('.dialog-notice .reward-piece').count(),0);
-   await refuse(false);await claim.tap();
+   await refuse(false);await page.waitForTimeout(360);await claim.tap();
    const notice=page.locator('.dialog-notice');
    assert.deepEqual(await notice.locator('.reward-piece strong').allTextContents(),['200','15']);
    assert.equal((await state()).mission,1);
