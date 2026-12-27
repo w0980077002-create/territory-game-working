@@ -9,10 +9,10 @@
  const status={target,initialized:false,events:[],error:null};
  let moduleDeadline,finished=false,language=target==='crazygames'||release?'en':navigator.language;
  function display(phase){
-  const ru=/^ru(?:[-_]|$)/i.test(language||'');
-  const labels=ru?{sdk:'Подключение игровых сервисов…',game:'Загрузка игры…',failed:finished?'Игра остановлена для защиты прогресса. Последние изменения могли не сохраниться.':'Не удалось запустить игру. Попробуйте обновить страницу.'}:{sdk:'Loading game services…',game:'Loading game…',failed:finished?'Game stopped to protect progress. Recent changes may not be saved.':'Unable to start the game. Try reloading the page.'};
+  const ru=/^ru(?:[-_]|$)/i.test(language||''),late=phase==='late';
+  const labels=ru?{sdk:'Подключение игровых сервисов…',game:'Загрузка игры…',late:'Игра загружается дольше обычного…',failed:finished?'Игра остановлена для защиты прогресса. Последние изменения могли не сохраниться.':'Не удалось запустить игру. Попробуйте обновить страницу.'}:{sdk:'Loading game services…',game:'Loading game…',late:'Loading takes longer than usual…',failed:finished?'Game stopped to protect progress. Recent changes may not be saved.':'Unable to start the game. Try reloading the page.'};
   overlay.hidden=false;overlay.dataset.phase=phase;message.setAttribute('role',phase==='failed'?'alert':'status');message.textContent=labels[phase];
-  if(release&&phase==='failed')retryButton(ru);
+  if(release&&(phase==='failed'||late))retryButton(ru);
  }
  // Players need a way back in: the last confirmed copy is kept by Bridge.
  function retryButton(ru){
@@ -35,6 +35,15 @@
  function timeout(promise){
   let timer;
   return Promise.race([promise,new Promise((_,reject)=>timer=setTimeout(()=>reject(new Error('SDK initialization timed out')),release?40000:18000))]).finally(()=>clearTimeout(timer));
+ }
+ // Players: a tab opened in the background draws nothing until it is shown, and a slow line is not a failure.
+ // Count only visible seconds, then offer a reload; the game still opens by itself once it is ready.
+ function waitForGame(seconds){
+  moduleDeadline=setTimeout(()=>{
+   if(!document.hidden)seconds--;
+   if(seconds>0)return waitForGame(seconds);
+   display('late');console.error('Real SDK bootstrap: Game did not become ready');
+  },1000);
  }
  async function loadSdk(){
   if(release)return; // first script of <head>, already executed
@@ -92,7 +101,8 @@
   language=status.language||language;
   display('game');
   status.initialized=true;
-  moduleDeadline=setTimeout(()=>fail(Error('Game did not become ready')),45000);
+  if(release)waitForGame(45);
+  else moduleDeadline=setTimeout(()=>fail(Error('Game did not become ready')),45000);
   if(release)await new Promise((resolve,reject)=>{
    const style=document.createElement('link');style.rel='stylesheet';style.href=script.dataset.style;
    style.onload=resolve;style.onerror=()=>reject(Error('Game styles failed'));document.head.appendChild(style);
