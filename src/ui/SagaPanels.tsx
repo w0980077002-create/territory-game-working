@@ -8,6 +8,7 @@ import type {Player} from '../core/types';
 import {regions,regionIndex,stageInRegion,legendLap,hazards,STORY_STAGES} from '../saga/regions';
 import {count} from '../saga/save';
 import {squadState} from '../dark/rules';
+import {FirstWeek} from './FirstWeek';
 import {characters,art,heroArt} from '../data/catalog';
 import {battle} from '../game/Battle';
 import './sagaPanels.css';
@@ -239,6 +240,7 @@ export function QuestBoard({p,tab,setTab,onGo}:{p:Player;tab:QuestTab;setTab:(ta
  return <div className="quest-board">
   {tab!=='mastery'&&<div className="tabs compact-tabs">{([['day','День',count(daily)],['week','Неделя',count(weekly)],['story','Сага',count(story)]] as const).map(([id,name,n])=><button key={id} className={tab===id?'selected':''} aria-pressed={tab===id} onClick={()=>setTab(id)}>{name}{n?<em>{n}</em>:null}</button>)}</div>}
   {tab==='day'&&<ActivityTrack p={p}/>}
+  {tab==='day'&&<FirstWeek p={p} onGo={onGo}/>}
   {tab==='day'&&<QuestRows rows={daily.map(q=>({id:q.def.id,route:questActivity(q.def.keys),q:boardRow(q),onGo:()=>onGo(questActivity(q.def.keys)),onClaim:()=>claim(p=>claimBoard(p,'day',q.def.id))}))}/>}
   {tab==='week'&&<QuestRows rows={weekly.map(q=>({id:q.def.id,route:questActivity(q.def.keys),q:boardRow(q),onGo:()=>onGo(questActivity(q.def.keys)),onClaim:()=>claim(p=>claimBoard(p,'week',q.def.id))}))}/>}
   {tab==='story'&&<>{p.stage>STORY_STAGES&&<small>Награды завершённой кампании</small>}<QuestRows rows={story.map(q=>({id:q.id,route:'campaign',q,onGo:()=>onGo('campaign'),onClaim:()=>claim(p=>claimStory(p,q.id))}))}/></>}
