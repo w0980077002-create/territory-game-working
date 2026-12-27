@@ -1,0 +1,277 @@
+{
+  "created": "2026-12-27",
+  "source": "VVR_Gear_18_Cartoon.png (original AI-generated artwork based on approved VVR_Heroes_Comedy.png)",
+  "source_sha256": "3d359880012362701449f2512e9532da6a1c8ae5247aa809cc78ce0c50d7539c",
+  "items": {
+    "sun-boots": {
+      "filename": "sun-boots.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "2b0ed1d8bb63fcc7f01e4a9f2253c633d9cb96122e993b1baa1211c916499383",
+      "size_bytes": 13708,
+      "source_box": [
+        28,
+        9,
+        280,
+        251
+      ]
+    },
+    "crag-boots": {
+      "filename": "crag-boots.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "0054fc71ebb307d673dff3bf8240a50f3ad7c1419114b88ffa2801fb62de5fa5",
+      "size_bytes": 13656,
+      "source_box": [
+        363,
+        3,
+        640,
+        251
+      ]
+    },
+    "jade-boots": {
+      "filename": "jade-boots.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "4b210a7a217060dab2149d1c2be908ba803207281c567e66a12258564ab4ec8f",
+      "size_bytes": 13398,
+      "source_box": [
+        715,
+        21,
+        999,
+        252
+      ]
+    },
+    "sun-helmet": {
+      "filename": "sun-helmet.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "c6523b055fc64ef0036a4f9f8e9aee52b6b80e79189bd7d9224c95cfd93341b9",
+      "size_bytes": 12134,
+      "source_box": [
+        22,
+        268,
+        292,
+        500
+      ]
+    },
+    "crag-helmet": {
+      "filename": "crag-helmet.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "3ac336a79f04040fdeab3e643d162dccaf476649a8277d42f658af154ccdb655",
+      "size_bytes": 13090,
+      "source_box": [
+        363,
+        258,
+        656,
+        500
+      ]
+    },
+    "jade-helmet": {
+      "filename": "jade-helmet.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "8374aa647cb2aae7016ff822f81f1ae844f4ff78eeb1f9a98cabcbd408bba949",
+      "size_bytes": 12860,
+      "source_box": [
+        698,
+        258,
+        997,
+        507
+      ]
+    },
+    "sun-armor": {
+      "filename": "sun-armor.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "9c6839795b7fdb6c4c750a17d41975f69587d66c5b58cc69a1d2ddbe53f9d73e",
+      "size_bytes": 14866,
+      "source_box": [
+        20,
+        515,
+        299,
+        759
+      ]
+    },
+    "crag-armor": {
+      "filename": "crag-armor.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "c1d0e5eabc9997b0c0b7f370d7a386b51d14dbcda62ffb2795427181748c4cb0",
+      "size_bytes": 14832,
+      "source_box": [
+        339,
+        508,
+        666,
+        763
+      ]
+    },
+    "jade-armor": {
+      "filename": "jade-armor.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "efc1c8b6514614746a32d7a802fd2c0f6ef767f436226eb987dd4b38ecab0048",
+      "size_bytes": 13970,
+      "source_box": [
+        698,
+        516,
+        999,
+        765
+      ]
+    },
+    "sun-shield": {
+      "filename": "sun-shield.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "d4173c7515064ad8a001632c62af2ab3d248f5c81a856cb18f36fa256ba8688e",
+      "size_bytes": 15074,
+      "source_box": [
+        30,
+        770,
+        294,
+        1031
+      ]
+    },
+    "crag-shield": {
+      "filename": "crag-shield.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "ade59c0a55d1f05dcf3eb76def9a193c72e0664a9b4aad65cc38c8708144037b",
+      "size_bytes": 12526,
+      "source_box": [
+        364,
+        767,
+        634,
+        1029
+      ]
+    },
+    "jade-shield": {
+      "filename": "jade-shield.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "f4aff1efcde6a16bc895176f823281052eda669e42e85462c38201b5ad127081",
+      "size_bytes": 13554,
+      "source_box": [
+        723,
+        767,
+        971,
+        1026
+      ]
+    },
+    "sun-cloak": {
+      "filename": "sun-cloak.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "63913fe2fd3aed874bd5864c7449cb4fd4985256f8612afadff0bd7f28c241b8",
+      "size_bytes": 13698,
+      "source_box": [
+        11,
+        1033,
+        309,
+        1289
+      ]
+    },
+    "crag-cloak": {
+      "filename": "crag-cloak.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "a36a94e5b58b54863eb059c72443cc557cbad9251cc5d0ae50363c4577c8227b",
+      "size_bytes": 14802,
+      "source_box": [
+        345,
+        1033,
+        657,
+        1283
+      ]
+    },
+    "jade-cloak": {
+      "filename": "jade-cloak.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "f8cad53eeb413ab94ae9f7f188b5880b76f90cc05f85443cdab5f8b8b7c258d8",
+      "size_bytes": 12184,
+      "source_box": [
+        690,
+        1029,
+        1011,
+        1287
+      ]
+    },
+    "sun-weapon": {
+      "filename": "sun-weapon.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "90ffff0ab5618b0ffe3a2722df456120a85771ea43374edcc9373112fa0726bc",
+      "size_bytes": 9522,
+      "source_box": [
+        14,
+        1294,
+        311,
+        1533
+      ]
+    },
+    "crag-weapon": {
+      "filename": "crag-weapon.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "e4cfd35f937ca911ef86f3d2c3f08b99ece266f488f3d1cfb39411c1e49eb342",
+      "size_bytes": 11078,
+      "source_box": [
+        351,
+        1288,
+        643,
+        1533
+      ]
+    },
+    "jade-weapon": {
+      "filename": "jade-weapon.webp",
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "9f8d933be8697ef7c3a2ea85624470c0e416b6e0172298a6157fdba1862a8518",
+      "size_bytes": 9962,
+      "source_box": [
+        725,
+        1288,
+        993,
+        1533
+      ]
+    }
+  }
+}
