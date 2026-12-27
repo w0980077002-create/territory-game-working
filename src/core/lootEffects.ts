@@ -1,6 +1,7 @@
+import {heroSetOf,heroSets} from '../saga/heroSets';
 import type {Item,Player} from './types';
 import {effectText,uniqueOf} from './gear';
-import {perkOf,setOf,setCounts,sets} from '../saga/gear';
+import {perkOf,setOf,soloSetCounts,sets} from '../saga/gear';
 
 function effects(item?:Item){
  const unique=uniqueOf(item),perk=perkOf(item);
@@ -16,8 +17,8 @@ export function compareLootEffects(item:Item,p:Player){
   ...after.map(effect=>({...effect,change:before.some(entry=>entry.id===effect.id)?'Сохраняется':'Получите'})),
   ...before.filter(effect=>!after.some(entry=>entry.id===effect.id)).map(effect=>({...effect,change:'Потеряете'})),
  ];
- const oldSet=setOf(old),newSet=setOf(item),counts=setCounts(p);
- const bonuses=Object.entries(sets).flatMap(([id,def])=>{
+ const oldSet=setOf(old)??heroSetOf(old),newSet=setOf(item)??heroSetOf(item),counts=soloSetCounts(p);
+ const bonuses=Object.entries({...sets,...heroSets}).flatMap(([id,def])=>{
   if(id!==oldSet&&id!==newSet)return [];
   const from=counts[id],to=from-Number(id===oldSet)+Number(id===newSet);
   const thresholds=def.bonuses.flatMap((bonus,i)=>{
