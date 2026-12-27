@@ -10,6 +10,8 @@ import {specId,type SpecId} from '../saga/specs';
 import {arenaHeroes,type ArenaHero} from './protocol';
 import {gearPreview,heroSlots,parts,specialty,type HeroSet} from '../saga/heroSets';
 
+export const gearCopyRequired='Обновите облачную копию героя перед боем';
+
 // Absent = legacy 13-field build. Stats already include passives exactly once.
 // Only slot identities cross the wire, never client-defined effects or timers.
 export type ArenaGear={v:2;id:HeroSet;slots:(typeof parts[number])[]};

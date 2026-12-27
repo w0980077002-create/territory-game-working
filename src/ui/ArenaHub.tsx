@@ -1,3 +1,4 @@
+import {gearCopyRequired} from '../arena/hero';
 import {useEffect,useState} from 'react';
 import {platform} from '../platform';
 import {useGame} from '../core/store';
@@ -98,7 +99,7 @@ export function ArenaHub({player,onMode,pending,pendingMode,notice,onResume,rece
    </button></li>)}</ul>
   </details>}
   {notice&&<p role="status" className="online-status">{notice}</p>}
-  {notice==='Обновите облачную копию героя перед боем'&&<button className="action secondary" onClick={()=>open('save-tools')}>Открыть сохранения</button>}
+  {notice===gearCopyRequired&&<button className="action secondary" onClick={()=>open('save-tools')}>Открыть сохранения</button>}
   {pending&&pendingMode&&<span role="status">Подключение · {arenaModes[pendingMode].size}</span>}
   {onResume&&<button className="action secondary" type="button" onClick={onResume}>Чат прошлого боя</button>}
   <div className="vvr-arena-modes" aria-label="Режимы боя">{Object.values(arenaModes).map(item=>

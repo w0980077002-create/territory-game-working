@@ -10,10 +10,14 @@ const doneKey=SAVE_KEY+':server-copies',mark=(raw:string)=>raw.length+':'+cloudD
 function done():string[]{try{const list=JSON.parse(localStorage.getItem(doneKey)??'[]');return Array.isArray(list)?list:[]}catch{return []}}
 function remember(raw:string){try{localStorage.setItem(doneKey,JSON.stringify([...done().filter(m=>m!==mark(raw)),mark(raw)].slice(-12)))}catch{/* stored once more next time */}}
 /** Stores every copy that is not on the server yet, in the given order: the last one becomes the latest. */
-export async function storeCopies(raws:string[],server:CopyServer){
- const missing=raws.filter((raw,i)=>raws.indexOf(raw)===i&&!done().includes(mark(raw)));
+export async function storeCopies(raws:string[],server:CopyServer,mode:'missing'|'latest'='missing'){
+ // Arena needs the current revision. A historical local marker cannot tell
+ // whether another device has appended a newer backup in the meantime.
+ const missing=raws.filter((raw,i)=>raws.indexOf(raw)===i&&(mode==='latest'||!done().includes(mark(raw))));
  if(!missing.length)return 0;
- let revision=(await server.read())?.revision??0;
+ const current=await server.read();
+ if(mode==='latest'&&missing.length===1&&current?.raw===missing[0])return 0;
+ let revision=current?.revision??0;
  for(const raw of missing){
   const id=crypto.randomUUID();
   try{revision=await server.store(revision,id,raw)}

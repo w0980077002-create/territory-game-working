@@ -7,7 +7,8 @@ import {createFighter} from '../server/arena/duel';
 import {hero} from '../scripts/sim/arena';
 import {heroIds,heroSets,parts,type HeroSet} from '../src/saga/heroSets';
 import {boxOf} from '../src/saga/save';
-import {arenaBuild,validArenaBuild} from '../src/arena/hero';
+import {joinWithGearCopy} from '../src/arena/gearJoin';
+import {arenaBuild,validArenaBuild,gearCopyRequired} from '../src/arena/hero';
 import {resolveHeroTurn} from '../src/arena/heroCombat';
 import {localArena,startLocalArena,updateLocalArena} from '../src/arena/local';
 import {replayProof} from '../src/arena/localProof';
@@ -106,13 +107,14 @@ async function listen(server:Server){
 }
 test('HTTP v2 checks the authenticated backup before queueing, v1 can join the same duel',async()=>{
  const p=profile('sun'),build=arenaBuild(p);
+ const rows=[JSON.stringify(p)];
  let reads=0;
  const publisher=createServer(async(req,res)=>{
   let raw='';for await(const chunk of req)raw+=chunk;
   if(req.url==='/arena-gear'){
    assert.equal(JSON.parse(raw).telegram,'1001');
    reads++;
-   res.end(JSON.stringify(p));
+   res.end(rows.at(-1));
   }else res.end('{}');
  });
  const options={dbPath:':memory:',local:true,gearV2:false,botToken:'fixture',sessionKey:'test-key'.repeat(5),
@@ -132,12 +134,61 @@ test('HTTP v2 checks the authenticated backup before queueing, v1 can join the s
   options.gearV2=true;
   assert.equal((await a({...build,stats:{...build.stats,hp:build.stats.hp+1}})).status,409);
   assert.equal((await a({...build,heroGear:{...build.heroGear!,slots:['boots','helmet']}})).status,409);
-  assert.equal((await a()).status,200);
+  const upgraded=structuredClone(p);
+  upgraded.level++;
+  const updated=arenaBuild(upgraded);
+  let attempts=0,backupReads=0;
+  const send=async()=>{
+   attempts++;
+   const response=await a(updated);
+   if(!response.ok)throw Object.assign(Error((await response.json()).error),{status:response.status});
+   return response;
+  };
+  const copy={raw:JSON.stringify(upgraded),server:{
+   read:async()=>{backupReads++;return {revision:rows.length,raw:rows.at(-1)!}},
+   store:async(revision:number,_id:string,raw:string)=>{
+    assert.equal(revision,rows.length);
+    return rows.push(raw);
+   },
+  }};
+  // A prior manual snapshot, one level gained in Solo, then a single join tap.
+  const queued=await joinWithGearCopy(updated,send,copy);
+  assert.equal(queued.status,200);
+  const ticket=(await queued.json()).search;
+  assert.equal(attempts,2);
+  assert.deepEqual(rows,[JSON.stringify(p),JSON.stringify(upgraded)]);
+  const unchanged=await joinWithGearCopy(updated,send,copy);
+  assert.equal(unchanged.status,200);
+  assert.equal((await unchanged.json()).search.id,ticket.id);
+  assert.equal(attempts,3);
+  assert.equal(backupReads,1);
+  assert.equal(rows.length,2);
   const old=arenaBuild(p,false);
   assert.equal(Object.keys(old).length,13);
   const response=await b(old);
   assert.equal(response.status,200);
   assert.ok((await response.json()).battle);
-  assert.equal(reads,3);
+  assert.equal(reads,5);
  }finally{server.close();publisher.close()}
+});
+
+test('only one retry for a stale v2 snapshot, no writes for legacy, unavailable or unchanged saves',async()=>{
+ const p=profile('jade'),build=arenaBuild(p);
+ const raw=JSON.stringify(p);
+ let calls=0,writes=0,reads=0;
+ const copy={raw,server:{
+  read:async()=>{reads++;return {revision:1,raw}},
+  store:async()=>{writes++;return 2},
+ }};
+ const stale=Object.assign(Error(gearCopyRequired),{status:409});
+ const send=async()=>{calls++;throw stale};
+ await assert.rejects(joinWithGearCopy(arenaBuild(p,false),send,copy),stale);
+ await assert.rejects(joinWithGearCopy(build,send),stale);
+ await assert.rejects(joinWithGearCopy(build,async()=>{throw Object.assign(Error('disabled'),{status:409})},copy),/disabled/);
+ assert.deepEqual([calls,writes,reads],[2,0,0]);
+ await assert.rejects(joinWithGearCopy(build,send,copy),stale);
+ assert.deepEqual([calls,writes,reads],[4,0,1]);
+ const offline={raw,server:{...copy.server,read:async()=>{throw Error('offline')}}};
+ await assert.rejects(joinWithGearCopy(build,send,offline),stale);
+ assert.deepEqual([calls,writes],[5,0]);
 });

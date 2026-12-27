@@ -13,7 +13,7 @@ import {consumablePrice,healingPotion,type ConsumableId,type ConsumableStock} fr
 import {isBeltItem,validBelt,validStock} from '../../src/arena/belt';
 import {MAX_PROOF_MOVES,type ProofMove} from '../../src/arena/localProof';
 import {isDeepStrictEqual} from 'node:util';
-import {arenaBuild,validArenaBuild,type ArenaBuild} from '../../src/arena/hero';
+import {arenaBuild,validArenaBuild,gearCopyRequired,type ArenaBuild} from '../../src/arena/hero';
 import {capacities,type ArenaMode,type LiveAction} from '../../src/arena/match';
 
 type Options={dbPath:string;botToken:string;sessionKey:string;webRoot?:string;local?:boolean;gearV2?:boolean;clock?:()=>number;rng?:()=>number;
@@ -228,7 +228,7 @@ async function verifyGear(options:Options,profile:{telegram:string;name:string},
   confirmed=Array.isArray(made)&&slots.every(slot=>made.includes(id+'-'+slot))&&
    isDeepStrictEqual(JSON.parse(JSON.stringify(arenaBuild(p,true))),build);
  }catch{throw new ArenaError(503,'Не удалось проверить экипировку Арены')}
- if(!confirmed)throw new ArenaError(409,'Обновите облачную копию героя перед боем');
+ if(!confirmed)throw new ArenaError(409,gearCopyRequired);
 }
 
 export function createArenaServer(options:Options){
