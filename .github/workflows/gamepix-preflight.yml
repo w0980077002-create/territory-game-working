@@ -1,0 +1,24 @@
+name: GamePix preflight fixtures
+on:
+  pull_request:
+    branches: [codex-build]
+    paths:
+      - 'scripts/qa/gamepix-dist-audit*.mjs'
+      - '.github/workflows/gamepix-preflight.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gamepix-preflight-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  fixture-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Static audit fixtures
+        run: node --test scripts/qa/gamepix-dist-audit.test.mjs
