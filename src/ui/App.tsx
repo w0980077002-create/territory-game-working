@@ -15,6 +15,8 @@ import {RuneWorkshop} from './RuneWorkshop';
 import {useShallow} from 'zustand/react/shallow';
 import {lazy,Suspense,useMemo} from 'react';
 import {GiftHorn} from './GiftHorn';
+import {NextHeroStep} from './NextHeroStep';
+import {nextHeroStep} from '../saga/nextHeroStep';
 import {hornRefillDue} from '../core/store';
 import {CompactFilter} from './CompactFilter';
 import {Backpack,type BackpackTab,type BackpackView} from './Backpack';
@@ -351,7 +353,7 @@ function FirstRegionTip({p,onOpen}:{p:Player;onOpen:()=>void}){
   </div>
  </div>;
 }
-function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestTab)=>void}){const g=useGame(),p=g.p,panel=g.panel!,s=stats(p);const currentLegend=campaignGoal(p.stage);const chapterReward=<div className="chapter-claim"><span><Icon name="scroll"/> {p.bosses>p.mission?'Награда · '+(campaignGoal(p.mission+1)??stageLabel(p.mission+1)):'Следующий босс · '+(currentLegend??stageLabel(p.stage))}{p.bosses>p.mission&&<RewardArt reward={chapterRewardFor(p.mission)}/>}</span><Action disabled={p.bosses<=p.mission} onClick={()=>g.claim('mission',p.mission)}>Получить награду</Action></div>;const shipClock=useCollectionClock(panel==='port'||panel==='shipyard');
+function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestTab)=>void}){const g=useGame(),p=g.p,panel=g.panel!,s=stats(p);const currentLegend=campaignGoal(p.stage);const questStep=panel==='quests'?nextHeroStep(p):undefined;const chapterReward=<div className="chapter-claim"><span><Icon name="scroll"/> {p.bosses>p.mission?'Награда · '+(campaignGoal(p.mission+1)??stageLabel(p.mission+1)):'Следующий босс · '+(currentLegend??stageLabel(p.stage))}{p.bosses>p.mission&&<RewardArt reward={chapterRewardFor(p.mission)}/>}</span><Action disabled={p.bosses<=p.mission} onClick={()=>g.claim('mission',p.mission)}>Получить награду</Action></div>;const shipClock=useCollectionClock(panel==='port'||panel==='shipyard');
  const {fleet,amount:claimable,waitMs:shipWait,progress:shipProgress}=shipCollection(p.shipyard??starterShipyard(shipClock),shipClock);
  const shipLimit=(p.redDiamonds??0)+claimable>1_000_000_000;
  const [selectedShipId,setSelectedShipId]=useState('drakkar-1');const currentShip=fleet.ships.find(s=>s.id===selectedShipId)??fleet.ships[0];const [forgeTab,setForgeTab]=useState('forge');const [harborHelp,setHarborHelp]=useState(false);const [classOpen,setClassOpen]=useState(false);const [backpackTab,setBackpackTab]=useState<BackpackTab>('pack');const [filter,setFilter]=useState<LootFilter>('all');const [order,setOrder]=useState('power');const [confirmHero,setConfirmHero]=useState(false);const newHero=()=>{battle?.pause();g.persist();if(useGame.getState().storageError){g.notice('Сначала сохраните текущего героя · проверьте место в браузере');return}const id='hero-'+Date.now().toString(36);const url=new URL(location.href);url.search='';url.searchParams.set('hero',id);location.assign(url.href)};const openHero=(id:string)=>{battle?.pause();g.persist();if(useGame.getState().storageError){g.notice('Не удалось сохранить героя · используйте экспорт');return}const url=new URL(location.href);url.search='';url.searchParams.set('hero',id);location.assign(url.href)};const mainHero=()=>{battle?.pause();g.persist();if(useGame.getState().storageError){g.notice('Не удалось сохранить героя · используйте экспорт');return}const url=new URL(location.href);url.search='';if(mailAcceptanceProfile)url.searchParams.set('hero','');location.assign(url.href)};const purchase=hornPurchase(p);const slot=panel==='wings'?'wings':panel.startsWith('gear:')?panel.split(':')[1] as Slot:undefined;const item=[...p.inventory,...(p.pendingLoot??[])].find(i=>i.id===g.selected);const old=slot?p.equipment[slot]:item?p.equipment[item.slot]:undefined;const isTrophy=!!item&&p.rewardOffer?.itemId===item.id&&!p.rewardOffer.resolved;const finish=()=>{if(useGame.getState().p.rewardOffer?.resolved){g.open(null);battle?.continueAfterLoot()}};
@@ -434,8 +436,19 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
  {panel==='quests'&&<>
   <GameTabs label="Журнал героя" value={journal} items={[['tasks','Задания'],['path','Путь героя'],['achievements','Достижения']]} onChange={setJournal}/>
   {journal==='tasks'&&<>
+   {questStep&&<NextHeroStep p={p} step={questStep} onAction={step=>{
+    if(step.kind==='trophy'&&step.itemId){g.select(step.itemId);return}
+    if(step.kind==='chapter'){g.claim('mission',p.mission);return}
+    if(step.kind==='gift'){goFromQuest('rewards');return}
+    if(step.kind==='daily'||step.kind==='weekly'){
+     setQuestTab(step.kind==='daily'?'day':'week');
+     requestAnimationFrame(()=>document.querySelector('.quest-board')?.scrollIntoView({block:'start'}));
+     return;
+    }
+    g.open(null);
+   }}/>}
    {currentLegend&&<PanelIntro icon="map" title={currentLegend}>Шесть регионов открываются снова, с более сильными врагами. Продолжайте поход: проходите волны, побеждайте боссов и забирайте награды за этапы.</PanelIntro>}
-   {chapterReward}
+   {questStep?.kind!=='chapter'&&chapterReward}
    <FirstRegionTip p={p} onOpen={()=>goFromQuest('relic')}/>
    <QuestBoard p={p} tab={questTab} setTab={setQuestTab} onGo={goFromQuest}/>
    <details className="saga-disclosure"><summary><Icon name="map"/><span>Цели охоты и источники добычи</span></summary><HuntGoals p={p}/></details>
