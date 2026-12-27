@@ -1,4 +1,4 @@
-import {heroSetOf} from '../saga/heroSets';
+import {issuedHeroSet} from '../saga/heroSets';
 import {useEffect,useRef,useState} from 'react';
 import type {CSSProperties,ReactNode} from 'react';
 import balance from '../../config/test-balance.v1.json';
@@ -100,7 +100,7 @@ export function InventoryGrid({p,filter,slot,order,onSelect,onBulkSalvage,storag
       {mode&&allowed&&<span className="bulk-tick" aria-hidden="true">{checked?'✓':'□'}</span>}
       <Icon name={gearIcon(item.slot,item)}/>
       <strong>{item.uniqueId||item.perk?'✦ ':item.set?'◆ ':''}{slotNames[item.slot]}</strong>
-      {reason?<small className="bulk-reason" title={reason}>{heroSetOf(item)?'Куётся один раз':item.perk==='duskwings'?'Единственные крылья':'Решите судьбу награды'}</small>
+      {reason?<small className="bulk-reason" title={reason}>{issuedHeroSet(item)?'Куётся один раз':item.perk==='duskwings'?'Единственные крылья':'Решите судьбу награды'}</small>
        :<small>Ур. {item.level}{item.upgrade>0&&<em> +{item.upgrade}</em>}</small>}
       {cp>0&&<b className="pack-better" aria-label={`Сильнее на ${cp} CP`}>↑</b>}
      </button>;

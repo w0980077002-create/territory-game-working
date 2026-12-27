@@ -1,3 +1,9 @@
+import {execFileSync} from 'node:child_process';
+import {arenaBuild,validArenaBuild} from '../src/arena/hero';
+import {soloArenaPreview} from '../src/arena/soloPreview';
+import {darkBox,darkMaxUpgrade,darkRarity,darkSlots,gemBox,gemCode,gemSlots,GEM_MAX,RELIC_MAX,maxSkillPowerBonus} from '../src/dark/rules';
+import {runeRules} from '../src/saga/runes';
+import {boxOf} from '../src/saga/save';
 import {reforge,reforgePlan} from '../src/saga/actions';
 import {test,beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +17,7 @@ import {miniIds} from '../src/data/catalog';
 import {soloSetCounts} from '../src/saga/gear';
 import {compareLootEffects} from '../src/core/lootEffects';
 import {Battle} from '../src/game/Battle';
-import {stats} from '../src/core/formulas';
+import {stats,skillDamageMultiplier} from '../src/core/formulas';
 import {validEncounter} from '../src/game/snapshot';
 import {upgradePreview} from '../src/core/forge';
 installHeadless();
@@ -269,4 +275,54 @@ for(const id of heroIds)test(id+' tiers are exclusive to the specialist and surv
   p.heroClass=plain.heroClass=hero==='ranger'?'runologist':'ranger';
   assert.deepEqual(stats(p),stats(plain));
  }
+});
+
+for(const id of heroIds)test(id+' only Solo applies 2/4/6 bonuses, Arena retains regional gear',()=>{
+ g().setClass(heroSets[id].hero);
+ g().mutate(p=>{
+  p.equipment.ring1=asSetItem(makeItem('ring1',10,3),'rune');
+  p.equipment.ring2=asSetItem(makeItem('ring2',10,3),'rune');
+ });
+ assert.ok(selectSet(id));
+ for(let i=0;i<6;i++){
+  assert.ok(forgePart(id,i));
+  g().equip(artKey(id,i));
+  if(i%2===0)continue;
+  const p=g().p,control=structuredClone(p);
+  assert.equal(soloSetCounts(p)[id],i+1);
+  for(const slot of parts.slice(0,i+1))delete control.equipment[slot]!.set;
+  const build=arenaBuild(p);
+  assert.notDeepEqual(stats(p),stats(control));
+  assert.deepEqual(build.stats,arenaBuild(control).stats);
+  assert.deepEqual(build,arenaBuild(control));
+  assert.deepEqual(soloArenaPreview(p),soloArenaPreview(control));
+  assert.equal(build.sets.rune,2);
+  assert.equal(validArenaBuild(build),true);
+ }
+ if(id==='jade'){
+  const p=structuredClone(g().p);
+  p.level=110;p.stage=190;p.darkFloor=41;
+  const gems=gemBox(p);
+  for(const slot of gemSlots)gems.sock[slot]=[gemCode('amethyst',GEM_MAX),null,null];
+  const s=darkSlots.findIndex(slot=>slot.stat==='skill'),r=darkRarity.length-1;
+  darkBox(p).eq[s]={id:'grimoire',s,r,l:40,u:darkMaxUpgrade(r)};
+  boxOf(p,'relics',()=>({lv:{gjallar:RELIC_MAX}}));
+  boxOf(p,'runes',()=>({v:1,revision:0,ranks:Array(9).fill(runeRules.rankCosts.length),
+   dust:0,passive:null,last:null,path:[2,null,null,0]}));
+  const build=arenaBuild(p);
+  assert.ok(Math.abs(build.stats.skillDamage-skillDamageMultiplier(p.heroClass,2,maxSkillPowerBonus(p.level)))<1e-12);
+  assert.ok(validArenaBuild(build));
+  assert.equal(validArenaBuild({...build,stats:{...build.stats,skillDamage:stats(p).skillDamage}}),false);
+ }
+});
+
+test('issued gear survives export and reload outside the preview',()=>{
+ g().mutate(p=>{p.inventory=Array.from({length:74},()=>makeItem('belt',1,1))});
+ for(const id of heroIds){
+  assert.ok(selectSet(id));
+  for(let i=0;i<6;i++)assert.ok(forgePart(id,i));
+ }
+ const env={...process.env};
+ delete env.NODE_TEST_CONTEXT;
+ execFileSync(process.execPath,['--import','tsx','tests/hero-gear-disabled.ts'],{input:exportSave(),env});
 });
