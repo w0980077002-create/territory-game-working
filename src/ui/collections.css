@@ -36,3 +36,16 @@
 .mini-reward .reward-piece, .mini-reward .reward-piece strong { white-space: nowrap; }
 .mini-reward .reward-piece { flex-direction: column; gap: 0; line-height: 1.1; }
 .mini-reward { max-width: 100%; }
+.hall-next { display: grid; grid-template-columns: 64px minmax(0,1fr) auto; align-items: center; gap: 8px; margin: 0 0 8px; padding: 6px 8px; border: 1px solid #e4ad43; border-radius: 8px; background: #120f0d; }
+.hall-next img { width: 64px; height: 64px; object-fit: contain; }
+.hall-next p { display: grid; gap: 1px; min-width: 0; margin: 0; color: #cbb88f; font-size: 11px; }
+.hall-next strong { color: #fff0d6; font-size: 14px; line-height: 1.15; overflow-wrap: anywhere; }
+.hall-next p > span { font-size: 11px; line-height: 1.25; }
+.hall-next p > span > span { font-size: inherit; }
+.hall-next small { color: #cbb88f; font-size: 10px; }
+.hall-count { justify-items: center; text-align: center; }
+.hall-count b { color: #ffe08a; font-size: 16px; }
+.hall .coll-cell img { width: 56px; height: 56px; }
+.hall .coll-cell.ahead { border-color: #e4ad43; box-shadow: 0 0 6px #e4ad4380; }
+.hall .coll-cell.ahead strong { color: #fff0d6; }
+.hall .coll-cell.ahead small { color: #ffd36b; font-weight: 700; }
