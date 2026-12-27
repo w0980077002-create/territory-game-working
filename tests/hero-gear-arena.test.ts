@@ -1,3 +1,4 @@
+import {schoolPreview} from '../src/ui/schoolPreview';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createServer,type Server} from 'node:http';
@@ -230,4 +231,20 @@ test('the temporary gear request omits unequipped items and keeps combat inputs'
  assert.deepEqual(snapshot.saga.box.dgear,{eq:[]});
  assert.deepEqual(snapshot.saga.box.gems,{sock:{}});
  assert.deepEqual(arenaBuild(snapshot as unknown as typeof p,true),arenaBuild(p));
+});
+
+test('school shows actual Arena speed and hammer recovery across hero gear thresholds',()=>{
+ for(const id of heroIds)for(const n of [0,2,4,6]){
+  const p=profile(id,n),a=fighter(id,n);
+  const before=structuredClone(p);
+  hit(a,fighter('sun',0),1000,'hammer');
+  for(const index of [0,1]){
+   const view=schoolPreview(p,index),hammer=view.skills[2];
+   assert.equal(view.arenaSpeed,a.combat!.build.stats.aspd);
+   assert.ok(Math.abs(hammer.arena*1000-(a.ready.hammer-1000))<1e-6);
+   assert.equal(hammer.solo,skillData[2].cd*(id==='jade'&&n>=4?.8:1));
+   assert.equal(view.attributes.aspd>view.arenaSpeed,id==='crag'&&n>=4);
+  }
+  assert.deepEqual(p,before);
+ }
 });

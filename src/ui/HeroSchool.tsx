@@ -26,7 +26,7 @@ export function HeroSchool(props:Props){
 function SchoolBody({p,openHero,inspectRune}:Props){
  const selected=specIndex(p);
  const [index,setIndex]=useState(selected);
- const {spec,skills,attributes:s}=schoolPreview(p,index);
+ const {spec,skills,arenaSpeed,attributes:s}=schoolPreview(p,index);
  const comparing=index!==selected;
  const active=comparing?stats(p):s;
  const change=(from:string,to:string)=>comparing&&from!==to?from+' → '+to:to;
@@ -46,7 +46,7 @@ function SchoolBody({p,openHero,inspectRune}:Props){
      <div>{w.defense} {change(num(active.defense),num(s.defense))}</div>
      <div>{w.lifesteal} {change(percent(active.lifesteal),percent(s.lifesteal))}</div>
     </>:p.heroClass==='ranger'?<>
-     <div>{num(s.aspd)} {w.speed}</div>
+     <div>{arenaSpeed===s.aspd?num(s.aspd):<>{w.campaign} {num(s.aspd)} · {w.arena} {num(arenaSpeed)}</>} {w.speed}</div>
      <div>{w.crit} {change(percent(active.crit)+' ×'+num(active.critDamage),percent(s.crit)+' ×'+num(s.critDamage))}</div>
     </>:<>
      <div>{w.skillDamage} ×{num(s.skillDamage)}</div>

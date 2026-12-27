@@ -1,5 +1,5 @@
 import './passivePath.css';
-import {combatAura,statNames} from '../dark/rules';
+import {statNames} from '../dark/rules';
 import {useState} from 'react';
 import type {Player} from '../core/types';
 import {useGame} from '../core/store';
@@ -10,7 +10,8 @@ import {balanceOf,dailyVictoryRewards} from '../saga/soloEconomy';
 import {soloAction} from '../saga/soloAction';
 import {bumpCount} from '../saga/save';
 import {hasPerk,setCounts} from '../saga/gear';
-import {specId} from '../saga/specs';
+import {schoolPreview} from './schoolPreview';
+import {specIndex,specId} from '../saga/specs';
 import {sound,unlockAudio} from '../game/Sound';
 import {CardDialog} from './SagaUI';
 import {Icon,statIcon} from './Icon';
@@ -45,10 +46,10 @@ export function RuneWorkshop({p}:{p:Player}){
  const effect=(i:number,lv:number)=>i===1?number(odinCallSeconds(lv,hasPerk(p,'echo')))+' сек':number((i===0?2.2:1.2)*skillPowerMultiplier(lv)*runeMultiplier(p,i)*stats(p).skillDamage*100)+'% атаки за удар';
  const skillDetail=(id:number)=>{
   const skill=skillData[id],level=p.skills[id],max=id===1&&level>=odinCallMaxLevel,cost=120*level;
-  const sets=setCounts(p),talent=specId(p);
+  const sets=setCounts(p),talent=specId(p),recovery=schoolPreview(p,specIndex(p)).skills[id].solo;
   return <CardDialog className="game-detail" title={skill.name} onClose={close} actions={!max&&<button className="action" disabled={p.gold<cost} onClick={()=>game.train('skill',id)}>Улучшить · {number(cost)} золота</button>}>
    <p><strong>{id===1?level+'/'+odinCallMaxLevel+' · '+(max?'максимум длительности':'длительность'):'Ур. '+level}</strong> · {effect(id,level)}{!max&&' → '+effect(id,level+1)}</p>
-   <p>Базовая перезарядка · {skill.cd} сек. {(sets.rune>=4||combatAura(p).cooldownRate>1)&&'С комплектом и реликвиями · '+number(skill.cd*(sets.rune>=4?.85:1)/combatAura(p).cooldownRate)+' сек.'}</p>
+   <p>Базовая перезарядка · {skill.cd} сек. {(recovery!==skill.cd)&&'С комплектом и реликвиями · '+number(recovery)+' сек.'}</p>
    {id===1&&<p>Обычные удары +{number(30*runeMultiplier(p,id))}% на время Клича. {hasPerk(p,'echo')?'Эхо добавляет 3 секунды и щит.':'Эхо может увеличить длительность на 3 секунды.'}</p>}
    {id===2&&<p>{sets.rune>=6?4:3} удара {talent==='chain'||p.runes[id]===1?'по одним–трём целям':'по одной цели'}.</p>}
    <p>{skill.runes[p.runes[id]]}{id===1&&p.runes[id]===2?' других навыков':''}.</p>
