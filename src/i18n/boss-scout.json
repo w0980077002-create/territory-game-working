@@ -1,0 +1,18 @@
+{
+ "ru": {
+  "label": "Разведка босса", "moves": "Приёмы босса", "series": "серия × {0}", "slow": "долгий замах", "heals": "лечит босса",
+  "answer": "Как отвечать",
+  "how": "Метка на земле показывает удар. Когда её край станет голубым, бейте «Сокрушительным ударом» — атака сорвётся.",
+  "howCue": "Увидите «Удар сейчас — сорвите атаку!» — бейте «Сокрушительным ударом».",
+  "reward": "Награда за победу", "sure": "Гарантированный трофей", "maybe": "Возможный трофей", "random": "Случайное снаряжение", "setArmor": "Броня из комплекта",
+  "prepare": "Подготовиться", "gear": "Снаряжение", "skills": "Навыки"
+ },
+ "en": {
+  "label": "Boss scouting", "moves": "Boss attacks", "series": "series × {0}", "slow": "long wind-up", "heals": "heals the boss",
+  "answer": "How to answer",
+  "how": "The mark on the ground shows the blow. When its rim turns light blue, use Crushing Strike to break the attack.",
+  "howCue": "When you see “Strike now — break the attack!”, use Crushing Strike.",
+  "reward": "Victory reward", "sure": "Guaranteed trophy", "maybe": "Possible trophy", "random": "Random gear", "setArmor": "Armor from the set",
+  "prepare": "Get ready", "gear": "Gear", "skills": "Skills"
+ }
+}

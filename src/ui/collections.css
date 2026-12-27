@@ -45,6 +45,29 @@
 .hall-next small { color: #cbb88f; font-size: 10px; }
 .hall-count { justify-items: center; text-align: center; }
 .hall-count b { color: #ffe08a; font-size: 16px; }
+/* Scouting of the boss ahead. */
+.hall-scout { display: grid; gap: 5px; margin: 0 0 8px; padding: 8px; border: 1px solid #5a4a3a; border-radius: 8px; background: #17130f; color: #e8d6b4; font-size: 12px; }
+.saga-modal .modal-body .hall-scout h3 { margin: 4px 0 0; font-size: 15px; line-height: 1.2; }
+.saga-modal .modal-body .hall-scout p { margin: 0; font-size: 12.5px; line-height: 1.35; }
+.scout-phases, .scout-phases ul { margin: 0; padding: 0; list-style: none; }
+.scout-phases { display: grid; gap: 4px; }
+.scout-phases > li { display: grid; grid-template-columns: 24px minmax(0,1fr); gap: 6px; align-items: center; padding: 4px; border-radius: 6px; background: #0f0c0a; }
+.scout-phases > li > b { color: #ffe08a; text-align: center; }
+.scout-phases ul { display: grid; gap: 3px; }
+.scout-phases ul li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; }
+.scout-phases ul li span { color: #fff0d6; }
+.scout-phases em { padding: 1px 6px; border-radius: 8px; background: #3a2f22; color: #ffd36b; font-size: 10.5px; font-style: normal; }
+.scout-phases em.heals { background: #1d3a22; color: #a9f0a0; }
+.hall-scout .mini-reward { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.hall-scout .reward-piece { display: inline-flex; align-items: center; gap: 3px; }
+.hall-scout .reward-piece .icon { width: 22px; height: 22px; min-width: 0; }
+.hall-scout .reward-piece strong { color: #fff0d2; font-size: 13px; }
+.scout-trophy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.scout-trophy small { color: #cbb88f; font-size: 11px; }
+.scout-trophy strong { color: #ffe08a; font-size: 13px; }
+.scout-prepare { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.scout-prepare button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; padding: 4px 6px; border: 1px solid #8a7040; border-radius: 8px; background: #2c2418; color: #ffe5a8; font-size: 13px; font-weight: 700; }
+.scout-prepare .icon { width: 24px; height: 24px; min-width: 0; }
 .hall .coll-cell img { width: 56px; height: 56px; }
 .hall .coll-cell.ahead { border-color: #e4ad43; box-shadow: 0 0 6px #e4ad4380; }
 .hall .coll-cell.ahead strong { color: #fff0d6; }
