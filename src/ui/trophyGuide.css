@@ -1,0 +1,9 @@
+.vvr-guide{margin:8px 0;padding:0 10px;border:1px solid #976d39;border-radius:10px;background:#191b20;color:#fff1ce;text-align:left;overflow-wrap:anywhere;font-size:14px;line-height:1.45}
+.vvr-guide summary{cursor:pointer;padding:12px 0;color:#ffda92;font-weight:700;min-height:44px}
+.vvr-guide small{display:block;color:#e2d6c4;font-size:13px;margin:5px 0 9px}
+.vvr-guide section{border-top:1px solid #62503d;padding:7px 0}
+.vvr-guide button{width:100%;min-width:0;min-height:44px;padding:6px 4px;border:1px solid #886940;background:#26313a;color:#fff1ce;border-radius:7px;font:inherit;white-space:normal;margin:4px 0}
+.vvr-guide button[aria-pressed=true]{border-color:#ffd37f;background:#594023}
+.fitting-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;font-size:13px}
+.fitting-pair{display:flex;justify-content:center;gap:8px}
+.fitting-pair img{width:40%;height:96px;object-fit:contain}
