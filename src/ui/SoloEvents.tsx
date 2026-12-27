@@ -16,6 +16,9 @@ import {GameTile,GameTiles} from './CompactGame';
 import {CompactFilter} from './CompactFilter';
 import {CarnivalEntry} from './carnival/CarnivalPanel';
 import {useRepeatAction} from './useRepeatAction';
+import {ExpeditionPreview,expeditionPreviewEnabled} from './ExpeditionPreview';
+import expeditionCopy from '../i18n/expedition-preview.json';
+import {lang} from '../i18n';
 import './soloEvents.css';
 
 const dateTime=new Intl.DateTimeFormat('ru',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',timeZone:'UTC'});
@@ -32,6 +35,7 @@ function boardCell(index:number,length:number){
 export function SoloEvents({p}:{p:Player}){
  const repeat=useRepeatAction(),open=useGame(s=>s.open);
  const [now,setNow]=useState(carnivalNow);
+ const [expeditionOpen,setExpeditionOpen]=useState(false);
  const [selected,setSelected]=useState<SoloEventId|null>(null),[selectedRound,setRound]=useState<number|null>(null);
  const [overlay,setOverlay]=useState<'calendar'|'supplies'|'jackpot'|null>(null);
  const [focus,setFocus]=useState<number|null>(null),[rules,setRules]=useState(false);
@@ -54,6 +58,8 @@ export function SoloEvents({p}:{p:Player}){
 
  return <section className="solo-events">
   <CarnivalEntry/>
+  {expeditionPreviewEnabled&&<button type="button" className="action secondary" data-expedition-preview onClick={()=>setExpeditionOpen(true)}>{expeditionCopy[lang].title}</button>}
+  {expeditionPreviewEnabled&&expeditionOpen&&<ExpeditionPreview p={p} onClose={()=>setExpeditionOpen(false)}/>}
   <GameTiles columns={2}>
    {soloEventIds.filter(id=>eventWindow(id,now).active).map(id=>{
     const window=eventWindow(id,now),progress=eventPeriod(p,window.key).progress;

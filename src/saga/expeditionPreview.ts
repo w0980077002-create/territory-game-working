@@ -1,0 +1,47 @@
+/** B1 local-only story experiment. Uses already-recorded campaign victories; it never grants resources,
+ * changes a Player, starts a combat or acts as authority for a server reward. */
+export type Route='forest'|'bridge';
+export type Choice='escort'|'scout';
+export interface Counters {campaign:number;bosses:number}
+export interface Expedition {
+ v:1;day:string;route:Route;first:Counters;choice?:Choice;second?:Counters;finished?:string;
+}
+export const expeditionDay=(now=Date.now())=>new Date(now).toISOString().slice(0,10);
+const isDay=(s:unknown):s is string=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+const isCount=(n:unknown)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
+const isCounters=(v:unknown):v is Counters=>!!v&&typeof v==='object'&&isCount((v as Counters).campaign)&&isCount((v as Counters).bosses);
+const isRoute=(v:unknown):v is Route=>v==='forest'||v==='bridge';
+const isChoice=(v:unknown):v is Choice=>v==='escort'||v==='scout';
+export function parseExpedition(raw:string|null):Expedition|null{
+ if(!raw)return null;
+ try{
+  const s=JSON.parse(raw) as Expedition;
+  if(!s||s.v!==1||!isDay(s.day)||!isRoute(s.route)||!isCounters(s.first))return null;
+  if(s.choice!==undefined&&(!isChoice(s.choice)||!isCounters(s.second)))return null;
+  if(s.choice===undefined&&(s.second!==undefined||s.finished!==undefined))return null;
+  if(s.finished!==undefined&&(!isDay(s.finished)||s.finished<s.day))return null;
+  return {v:1,day:s.day,route:s.route,first:{...s.first},...(s.choice&&s.second?{choice:s.choice,second:{...s.second}}:{}),...(s.finished?{finished:s.finished}:{})};
+ }catch{return null}
+}
+export const canStartExpedition=(prior:Expedition|null,day:string)=>isDay(day)&&(!prior||!!prior.finished&&day>prior.finished);
+export function startExpedition(prior:Expedition|null,route:Route,c:Counters,day:string):Expedition|null{
+ if(!canStartExpedition(prior,day)||!isRoute(route)||!isCounters(c))return null;
+ return {v:1,day,route,first:{...c}};
+}
+export function expeditionGoal(s:Expedition):{key:keyof Counters;target:number;base:number}{
+ if(s.choice&&s.second)return s.choice==='escort'?{key:'campaign',target:2,base:s.second.campaign}:{key:'bosses',target:1,base:s.second.bosses};
+ return s.route==='forest'?{key:'campaign',target:3,base:s.first.campaign}:{key:'bosses',target:1,base:s.first.bosses};
+}
+export function expeditionProgress(s:Expedition,c:Counters){
+ const g=expeditionGoal(s);
+ const value=isCounters(c)?Math.max(0,Math.min(g.target,c[g.key]-g.base)):0;
+ return {...g,value,ready:value===g.target};
+}
+export function chooseExpeditionEnding(s:Expedition,choice:Choice,c:Counters):Expedition|null{
+ if(s.choice||s.finished||!isChoice(choice)||!isCounters(c)||!expeditionProgress(s,c).ready)return null;
+ return {...s,choice,second:{...c}};
+}
+export function finishExpedition(s:Expedition,c:Counters,day:string):Expedition|null{
+ if(s.finished||!s.choice||!s.second||!expeditionProgress(s,c).ready||!isDay(day)||day<s.day)return null;
+ return {...s,finished:day};
+}
