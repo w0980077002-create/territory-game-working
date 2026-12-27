@@ -13,10 +13,10 @@ import {Icon} from './Icon';
 function Scout({p}:{p:Player}){
  const scout=bossScout(p),open=useGame(s=>s.open),w=words[lang],trophy=scout.trophy;
  return <section className="hall-scout" aria-label={w.label}>
-  {scout.phases.length>0&&<><h3>{w.moves}</h3>
-  <ol className="scout-phases">{scout.phases.map((moves,i)=><li key={i}><b>{['I','II','III'][i]}</b><ul>{moves.map(m=><li key={m.ability}><span>{m.ability}</span>{m.blows>1&&<em>{w.series.replace('{0}',String(m.blows))}</em>}{m.slow&&<em>{w.slow}</em>}{m.heals&&<em className="heals">{w.heals}</em>}</li>)}</ul></li>)}</ol></>}
+  <h3>{w.moves}</h3>
+  <ol className="scout-phases">{scout.phases.map((moves,i)=><li key={i}><b>{['I','II','III'][i]}</b><ul>{moves.map(m=><li key={m.ability}><span>{m.ability}</span>{m.blows>1&&<em>{w.series.replace('{0}',String(m.blows))}</em>}{m.slow&&<em>{w.slow}</em>}{m.heals&&<em className="heals">{w.heals}</em>}</li>)}</ul></li>)}</ol>
   <h3>{w.answer}</h3>
-  <p>{scout.marks?w.how:w.howCue}</p>
+  <p>{scout.advice??(scout.marks?w.how:w.howCue)}</p>
   <h3>{w.reward}</h3>
   <MiniReward reward={scout.reward}/>
   <p className="scout-trophy"><small>{trophy?w.sure:w.maybe}</small>{trophy?.setArmor&&<span>{w.setArmor}</span>}<strong>{trophy?.name??w.random}</strong></p>

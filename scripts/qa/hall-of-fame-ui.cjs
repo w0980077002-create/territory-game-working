@@ -19,8 +19,9 @@ async function scenario(browser,width,height,lang,stage,beaten,victories){
    return [...document.querySelectorAll('.hall *,.compact-tabs button')].filter(e=>e.getClientRects().length).filter(e=>{const r=e.getBoundingClientRect();return r.left<dialog.left-1||r.right>dialog.right+1||e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline'}).map(e=>e.className+':'+e.textContent.slice(0,40))});
   assert.deepEqual(cut,[],'nothing leaves the window');
   if(lang==='en')assert.ok(!/[а-яё]/i.test(await hall.innerText()),await hall.innerText());
-  const scout=hall.locator('.hall-scout');assert.equal(await scout.locator('.scout-phases > li').count(),stage===1?0:3,'the first boss has no phases');
+  const scout=hall.locator('.hall-scout');assert.equal(await scout.locator('.scout-phases > li').count(),3);
   assert.ok((await scout.locator('.scout-trophy').innerText()).includes(lang==='ru'?(stage===1?'Гарантированный':'Возможный'):(stage===1?'Guaranteed':'Possible')));
+  if(stage===1)assert.match(await scout.innerText(),lang==='ru'?/Ледяной кокон[^]*Ядовитый прилив[^]*Молот Тора очищает паутину/:/Ice cocoon[^]*Poison tide[^]*Thor/i,'the first boss shows her own attacks and advice');
   await scout.scrollIntoViewIfNeeded();await page.screenshot({path:`${out}/scout-${lang}-${width}-${stage}.png`});
   const far=hall.locator('details').nth(victories%60<50?5:0);await far.locator('summary').tap();await page.waitForTimeout(150);assert.equal(await hall.locator('details[open]').count(),2);
   if(victories<50)assert.ok(!(await far.innerText()).includes('Владыка'),'a boss still ahead keeps the secret');
