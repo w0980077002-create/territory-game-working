@@ -1,3 +1,4 @@
+import words from '../src/i18n/hero-schools.json';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {hero} from '../scripts/sim/arena';
@@ -64,4 +65,12 @@ test('Call stops at its existing duration cap and offers no further purchase',()
  assert.equal(call.next,null);
  assert.equal(call.cost,null);
  assert.equal(call.current,odinCallSeconds(odinCallMaxLevel,false));
+});
+
+test('school copy covers both languages for every build and hint',()=>{
+ assert.deepEqual(Object.keys(words.en).sort(),Object.keys(words.ru).sort());
+ for(const label of Object.values(words.en)){
+  assert.ok(label.trim());
+  assert.doesNotMatch(label,/[а-яё]/i);
+ }
 });
