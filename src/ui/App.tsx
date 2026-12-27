@@ -1,3 +1,4 @@
+import {platform} from '../platform';
 import {TreasureChestButton,TreasureShowcase} from './TreasureChest';
 import {AdRewardDialog} from './AdRewardDialog';
 import {AdOffer} from './AdOffer';
@@ -354,6 +355,7 @@ function FirstRegionTip({p,onOpen}:{p:Player;onOpen:()=>void}){
  </div>;
 }
 function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestTab)=>void}){const g=useGame(),p=g.p,panel=g.panel!,s=stats(p);const currentLegend=campaignGoal(p.stage);const questStep=panel==='quests'?nextHeroStep(p):undefined;const chapterReward=<div className="chapter-claim"><span><Icon name="scroll"/> {p.bosses>p.mission?'Награда · '+(campaignGoal(p.mission+1)??stageLabel(p.mission+1)):'Следующий босс · '+(currentLegend??stageLabel(p.stage))}{p.bosses>p.mission&&<RewardArt reward={chapterRewardFor(p.mission)}/>}</span><Action disabled={p.bosses<=p.mission} onClick={()=>g.claim('mission',p.mission)}>Получить награду</Action></div>;const shipClock=useCollectionClock(panel==='port'||panel==='shipyard');
+ const showLocalFleet=!communityEnabled&&platform().id!=='telegram';
  const {fleet,amount:claimable,waitMs:shipWait,progress:shipProgress}=shipCollection(p.shipyard??starterShipyard(shipClock),shipClock);
  const shipLimit=(p.redDiamonds??0)+claimable>1_000_000_000;
  const [selectedShipId,setSelectedShipId]=useState('drakkar-1');const currentShip=fleet.ships.find(s=>s.id===selectedShipId)??fleet.ships[0];const [forgeTab,setForgeTab]=useState('forge');const [harborHelp,setHarborHelp]=useState(false);const [classOpen,setClassOpen]=useState(false);const [backpackTab,setBackpackTab]=useState<BackpackTab>('pack');const [filter,setFilter]=useState<LootFilter>('all');const [order,setOrder]=useState('power');const [confirmHero,setConfirmHero]=useState(false);const newHero=()=>{battle?.pause();g.persist();if(useGame.getState().storageError){g.notice('Сначала сохраните текущего героя · проверьте место в браузере');return}const id='hero-'+Date.now().toString(36);const url=new URL(location.href);url.search='';url.searchParams.set('hero',id);location.assign(url.href)};const openHero=(id:string)=>{battle?.pause();g.persist();if(useGame.getState().storageError){g.notice('Не удалось сохранить героя · используйте экспорт');return}const url=new URL(location.href);url.search='';url.searchParams.set('hero',id);location.assign(url.href)};const mainHero=()=>{battle?.pause();g.persist();if(useGame.getState().storageError){g.notice('Не удалось сохранить героя · используйте экспорт');return}const url=new URL(location.href);url.search='';if(mailAcceptanceProfile)url.searchParams.set('hero','');location.assign(url.href)};const purchase=hornPurchase(p);const slot=panel==='wings'?'wings':panel.startsWith('gear:')?panel.split(':')[1] as Slot:undefined;const item=[...p.inventory,...(p.pendingLoot??[])].find(i=>i.id===g.selected);const old=slot?p.equipment[slot]:item?p.equipment[item.slot]:undefined;const isTrophy=!!item&&p.rewardOffer?.itemId===item.id&&!p.rewardOffer.resolved;const finish=()=>{if(useGame.getState().p.rewardOffer?.resolved){g.open(null);battle?.continueAfterLoot()}};
@@ -468,10 +470,10 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
  {panel==='workshops'&&<Recipes p={p} onFreeSpace={freeSpace} workshop/>}
  {panel==='port'&&<div className={harborHelp?'harbor-workspace guide-open':'harbor-workspace'}>
   <div className="harbor-map">
-  <HarborScene view="port" ships={fleet.ships} badges={!communityEnabled&&claimable>0?{shipyard:'+'+claimable}:undefined} onNavigate={destination=>{setRealmFromHarbor(destination==='realm');g.open(destination)}}/>
+  <HarborScene view="port" ships={fleet.ships} badges={showLocalFleet&&claimable>0?{shipyard:'+'+claimable}:undefined} onNavigate={destination=>{setRealmFromHarbor(destination==='realm');g.open(destination)}}/>
   <button type="button" className="harbor-help" aria-expanded={harborHelp} aria-label="Что такое Верфь, Тёмная энергия и Камни" onClick={()=>setHarborHelp(v=>!v)}>{harborHelp?'×':'?'}</button>
   <ul className="harbor-guide" id="harbor-guide">
-   <li><button type="button" onClick={()=>g.open('shipyard')}><Icon name="red-diamond"/><span><b>Верфь{!communityEnabled&&claimable>0?` · +${claimable}`:''}</b><small>{`Рубины Верфи · ${SHIP_RULES.sealPrice} → 1 печать`}</small></span></button></li>
+   <li><button type="button" onClick={()=>g.open('shipyard')}><Icon name="red-diamond"/><span><b>Верфь{showLocalFleet&&claimable>0?` · +${claimable}`:''}</b><small>{`Рубины Верфи · ${SHIP_RULES.sealPrice} → 1 печать`}</small></span></button></li>
    <li><button type="button" onClick={()=>g.open('darkgear')}><Icon name="essence"/><span><b>Тёмная энергия</b><small>Свои 12 слотов · из Царства тьмы</small></span></button></li>
    <li><button type="button" onClick={()=>g.open('gems')}><Icon name="gem"/><span><b>Камни</b><small>В гнёзда 12 основных слотов</small></span></button></li>
   </ul>

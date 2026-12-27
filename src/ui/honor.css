@@ -214,3 +214,9 @@
 @media (max-width: 374px) {
   .saga-modal[data-panel="honor"] .modal-header h2 { font-size: 19px; }
 }
+
+.honor-requirements li {position:relative}
+.honor-source {font:inherit;font-size:11px;color:#ffdf8e;border:0;background:none;padding:0;text-decoration:underline}
+.honor-source::after {content:"";position:absolute;inset:0}
+.personal-goal {display:grid;gap:5px;padding:9px;margin:6px 0 10px;border:1px solid #977648;border-radius:8px;background:#141e26;color:#ead8b9;overflow-wrap:anywhere}
+.personal-goal .action {white-space:normal;height:auto;min-height:44px;font-size:14px}

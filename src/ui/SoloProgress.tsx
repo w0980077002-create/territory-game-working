@@ -1,3 +1,7 @@
+import words from '../i18n/personal-goal.json';
+import {lang} from '../i18n';
+import {personalGoal} from './personalGoal';
+import {honorRanks} from '../saga/honor';
 import {useState,type ReactNode} from 'react';
 import {GameTabs,GameTile,GameTiles} from './CompactGame';
 import {CardDialog} from './SagaUI';
@@ -16,7 +20,16 @@ export function HeroTracks({p,onGo}:{p:Player;onGo?:(route:string)=>void}){
  const open=useGame(s=>s.open),[selected,setSelected]=useState<string|null>(null);
  const icons=['book','gem','crown','map','arena','wings'];
  const track=heroTracks.find(track=>track.id===selected);
+ const {rank,ready,xp,goal}=personalGoal(p),w=words[lang];
+ const go=()=>goal.route==='campaign'&&!onGo?open(null):(onGo??open)(goal.route);
  return <>
+  <section className="personal-goal">
+   <small>{w.chapters} {Math.min(60,p.stage-1)}/60 · {w.exp} {p.xp}/{xp}</small>
+   <small>{w.rank} · {honorRanks[rank].name} · {w.ready} {ready}</small>
+   <button type="button" className="action secondary" onClick={go}>
+    {w.title} · {w[goal.id]} {goal.value} →
+   </button>
+  </section>
   <GameTiles columns={2}>{heroTracks.map((track,i)=>{
    const progress=track.value(p),next=track.targets.findIndex((_,i)=>!trackClaimed(p,track.id,i));
    return <GameTile key={track.id} label={track.name} icon={icons[i]} ready={next>=0&&progress>=track.targets[next]} value={next<0?'✓ Получено':Math.min(track.targets[next],progress)+'/'+track.targets[next]} onClick={()=>setSelected(track.id)}/>;

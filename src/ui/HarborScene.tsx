@@ -1,3 +1,12 @@
+import {useState} from 'react';
+import {useGame} from '../core/store';
+import {stageLabel} from '../core/formulas';
+import {regionOf,STAGES_PER_REGION} from '../saga/regions';
+import {REALM_COST} from '../dark/realm';
+import {CardDialog} from './SagaUI';
+import {lang} from '../i18n';
+import copy from '../i18n/harbor-status.json';
+import {harborStatus} from './harborStatus';
 import type {CSSProperties} from 'react';
 import {Icon} from './Icon';
 import './harbor.css';
@@ -7,15 +16,16 @@ import './harborLife.css';
 import './harborNpcs.css';
 
 const buildings = [
-  {id:'blessing',label:'Благословение',icon:'crown',x:17,y:18,color:'gold'},
+  {id:'skills',label:'Руны',icon:'rune',x:50,y:49,color:'teal'},
+  {id:'blessing',label:'Благословение',icon:'crown',x:20,y:18,color:'gold'},
   {id:'talents',label:'Таланты',icon:'skill',x:50,y:31,color:'gold'},
-  {id:'realm',label:'Царство тьмы',icon:'portal',x:82,y:21,color:'violet'},
+  {id:'realm',label:'Царство тьмы',icon:'portal',x:78,y:16,color:'violet'},
   {id:'forge',label:'Кузница',icon:'hammer',x:23,y:47,color:'copper'},
   {id:'inventory',label:'Рюкзак',icon:'chest',x:77,y:44,color:'gold'},
   {id:'companions',label:'Спутники',icon:'companion',x:16,y:32,color:'gold'},
   {id:'relic',label:'Реликвии',icon:'relic-shard',x:23,y:67,color:'violet'},
   {id:'shipyard',label:'Верфь',icon:'ship',x:70,y:70,color:'copper'},
-  {id:'darkgear',label:'Тёмная энергия',icon:'essence',x:16,y:82,color:'violet'},
+  {id:'darkgear',label:'Тёмная энергия',icon:'essence',x:20,y:82,color:'violet'},
   {id:'gems',label:'Камни',icon:'gem',x:85,y:56,color:'teal'},
 ] as const;
 export type Destination = typeof buildings[number]['id'];
@@ -31,6 +41,13 @@ type Props = {
 
 export function HarborScene({view,ships,selectedShipId,onNavigate,onChooseShip,badges}: Props) {
   const yard = view === 'shipyard';
+  const p=useGame(state=>state.p);
+  const [guide,setGuide]=useState(false);
+  const w=copy[lang],states=yard?null:harborStatus(p,badges?.shipyard===undefined?undefined:Number(badges.shipyard));
+  const next=(Math.floor((p.stage-1)/STAGES_PER_REGION)+1)*STAGES_PER_REGION+1;
+  const status=(id:Destination)=>states?.[id]??'open';
+  const hint=(id:Destination)=>status(id)==='need'?w.need+' · '+REALM_COST:w[status(id)];
+
   return <section className={'harbor-scene harbor-' + view} aria-label={yard ? 'Верфь драккаров' : 'Карта Северной гавани'}>
     <div className="harbor-reflections" aria-hidden="true"/>
     {yard && <div className="harbor-glints" aria-hidden="true"/>}
@@ -68,11 +85,20 @@ export function HarborScene({view,ships,selectedShipId,onNavigate,onChooseShip,b
       <nav className="harbor-links" aria-label="Постройки гавани">
         {buildings.map(({id,label,icon,x,y,color}) => <button key={id} type="button"
           className={'harbor-building sign-' + color} style={{left:x+'%',top:y+'%'} as CSSProperties}
+          data-place={id} data-status={status(id)} aria-description={hint(id)}
           aria-label={badges?.[id] ? label + ' · ' + badges[id] : undefined}
           onClick={() => onNavigate?.(id)}>
           <span><Icon name={icon}/>{label}{badges?.[id] && <b className="harbor-badge">{badges[id]}</b>}</span>
         </button>)}
       </nav>
+      <button className="harbor-routes" type="button" onClick={()=>setGuide(true)}>{w.guide}</button>
+      {guide&&<CardDialog className="port-routes" title={w.title} onClose={()=>setGuide(false)}>
+       <strong>{w.region} · {regionOf(next).name}</strong>
+       <div>{w.from} {stageLabel(next)} · {w.material} · {regionOf(next).material}</div>
+       {buildings.map(({id,label})=><button key={id} type="button" onClick={()=>{setGuide(false);onNavigate?.(id)}}>
+        <span>{label}<small>{w[id]}</small></span><b>{hint(id)}</b>
+       </button>)}
+      </CardDialog>}
     </>}
   </section>;
 }
