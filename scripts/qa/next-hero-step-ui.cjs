@@ -13,6 +13,8 @@ async function scenario(b,width,height,lang){
   const before=await state();assert.equal(before.bosses,0);assert.equal(before.running,false);
   await p.locator('.side').first().tap();const card=p.locator('[data-next-step="firstBoss"]');await card.waitFor();
   assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  assert.ok(await card.evaluate(el=>el.getBoundingClientRect().height<=145),'fresh card stays compact at '+width+'×'+height);
+  assert.ok(await card.locator('.next-step-heading strong').evaluate(el=>getComputedStyle(el).display==='inline-flex'),'map icon and heading are inline');
   if(lang==='en')assert.doesNotMatch(await card.innerText(),/[а-яё]/i);
   await card.locator('button').tap();
   await p.waitForFunction(()=>!window.__lootborn.useGame.getState().panel);

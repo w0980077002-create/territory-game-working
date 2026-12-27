@@ -1,7 +1,10 @@
 import {useRef} from 'react';
 import type {Player} from '../core/types';
 import {lang} from '../i18n';
-import {nextHeroStep,type NextStep} from '../saga/nextHeroStep';
+import type {NextStep} from '../saga/nextHeroStep';
+import {chapterRewardFor} from '../saga/rewards';
+import {RewardArt} from './RewardArt';
+import './nextHeroStep.css';
 import {Icon} from './Icon';
 import {TAP_GUARD_MS} from './SagaUI';
 
@@ -10,13 +13,15 @@ const words={
  en:{title:'Your next step',day:'Today',week:'This week',waiting:'Updating',trophy:['Choose your trophy','New gear is waiting for your decision.','View trophy'],chapter:['Chapter reward ready','You defeated a boss. Collect your earned reward.','Claim chapter reward'],firstBoss:['Defeat your first boss','Start the adventure. Victory brings your first trophies.','Return to battle screen'],gift:['Daily gift ready','Collect the free reward and continue your journey.','View daily gift'],daily:['Daily rewards ready','Collect completed quests and activity rewards.','View daily quests'],weekly:['Weekly rewards ready','Collect your earned weekly rewards.','View weekly quests'],campaign:['Next boss','Continue the saga, collect loot and grow your hero.','Return to battle screen']},
 } as const;
 
-export function NextHeroStep({p,onAction}:{p:Player;onAction:(step:NextStep)=>void}){
- const step=nextHeroStep(p),w=words[lang],copy=w[step.kind],lastAction=useRef(-Infinity);
+export function NextHeroStep({p,step,onAction}:{p:Player;step:NextStep;onAction:(step:NextStep)=>void}){
+ const w=words[lang],copy=w[step.kind],lastAction=useRef(-Infinity);
  const progress=(v:NextStep['daily'])=>v.total?`${v.claimed}/${v.total}`:w.waiting;
- return <section className="effect-comparison next-hero-step" data-next-step={step.kind} aria-label={w.title}>
-  <strong><Icon name="map"/>{w.title}</strong>
-  <p><b>{copy[0]}</b><br/><small>{copy[1]}</small></p>
-  {!!p.bosses&&<div className="game-metrics"><span className="game-metric">{w.day} · {progress(step.daily)}</span><span className="game-metric">{w.week} · {progress(step.weekly)}</span></div>}
+ return <section className="next-hero-step" data-next-step={step.kind} aria-label={w.title}>
+  <div className="next-step-heading"><strong><Icon name="map"/>{w.title}</strong>
+   {!!p.bosses&&<div className="next-step-progress"><span>{w.day} · {progress(step.daily)}</span><span>{w.week} · {progress(step.weekly)}</span></div>}
+  </div>
+  <div className="next-step-copy"><b>{copy[0]}</b><small>{copy[1]}</small></div>
+  {step.kind==='chapter'&&<RewardArt reward={chapterRewardFor(p.mission)}/>}
   <button type="button" className="action" onClick={()=>{const now=performance.now();if(now-lastAction.current<TAP_GUARD_MS)return;lastAction.current=now;onAction(step)}}>{copy[2]}</button>
  </section>;
 }

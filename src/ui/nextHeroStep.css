@@ -1,0 +1,17 @@
+/* Compact quest card: scoped to the existing journal, not the global gear/effect panels. */
+.saga-modal[data-panel="quests"] .next-hero-step {
+ display:grid;gap:5px;min-width:0;padding:7px 8px;border:1px solid #846d4d;border-radius:7px;
+ background:linear-gradient(110deg,#a9814126,#292731 64%),var(--saga-oak);color:#ffe4ae;
+}
+.next-step-heading {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px 6px}
+.next-step-heading > strong {display:inline-flex;align-items:center;gap:4px;margin:0;min-width:0;font-size:13px;line-height:1.15}
+.next-step-heading > strong .icon {flex:0 0 18px;width:18px;height:18px;margin:0}
+.next-step-progress {display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;line-height:1.2}
+.next-step-progress > span {white-space:nowrap}
+.next-step-copy {display:grid;gap:2px;min-width:0;line-height:1.2}
+.next-step-copy > b {font-size:15px}
+.next-step-copy > small {font-size:12px;line-height:1.2}
+.next-hero-step > .reward-art {display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:0}
+.next-hero-step > .reward-art .reward-piece {display:inline-flex;align-items:center;gap:4px;padding:0}
+.next-hero-step > .reward-art .icon {width:19px;height:19px;margin:0}
+.saga-modal[data-panel="quests"] .next-hero-step > .action {min-height:44px;width:100%;margin:0;padding:5px 8px;font-size:13px;line-height:1.2}
