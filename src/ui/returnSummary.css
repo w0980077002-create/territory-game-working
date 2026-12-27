@@ -1,0 +1,5 @@
+.saga-modal button.mine-overview {display:block;text-align:left;background:none;color:inherit;font:inherit;padding:0;border:0;width:100%;min-height:44px}
+.saga-modal .mine-overview .mine-summary {display:block;color:#ffda8a;text-decoration:underline}
+.return-summary .context-body button {display:flex;align-items:center;gap:9px;width:100%;min-height:54px;color:#ffe9bf;font-size:14px;text-align:left;padding:9px;background:#1c252d;border:1px solid #a57b45;border-radius:7px;margin:6px 0;overflow-wrap:anywhere}
+.return-summary small {display:block;font-size:12px;color:#cec3ad;line-height:1.35}
+.return-summary .icon {width:30px;height:30px;flex:none}
