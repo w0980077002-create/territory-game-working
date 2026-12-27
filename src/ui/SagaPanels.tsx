@@ -1,4 +1,3 @@
-import {FirstWeek} from './FirstWeek';
 import balance from '../../config/test-balance.v1.json';
 import {ActivityTrack} from './ActivityTrack';
 import {CompactFilter} from './CompactFilter';
@@ -9,6 +8,7 @@ import type {Player} from '../core/types';
 import {regions,regionIndex,stageInRegion,legendLap,hazards,STORY_STAGES} from '../saga/regions';
 import {count} from '../saga/save';
 import {squadState} from '../dark/rules';
+import {FirstWeek} from './FirstWeek';
 import {characters,art,heroArt} from '../data/catalog';
 import {battle} from '../game/Battle';
 import './sagaPanels.css';
