@@ -127,8 +127,11 @@ const pictureIcons:Record<string,{asset:string; filter?:string}>={
  'quick-thor':{asset:'icons/quick-thor'},
  'talent-luck':{asset:'icons/talent-luck'},
 };
+import {heroSetOf} from '../saga/heroSets';
+import {HeroIcon} from './HeroIcon';
 export function Icon({name,className=''}:{name:string;className?:string}){
  const [failed,setFailed]=useState<string>();
+ if(name.startsWith('hunt:'))return <HeroIcon art={name.slice(5)} className={className}/>;
  // Approved Arena potion and elixir artwork (public/art/elixirs), one picture per catalog entry.
  if(name.startsWith('elixir-'))return <img className={`icon illustrated icon-elixir ${className}`} src={art('elixirs/'+name.slice(7))} alt="" aria-hidden="true" draggable={false}/>;
  if(name==='hammer')return <span className={`icon illustrated icon-hammer ${className}`} aria-hidden="true"/>;
@@ -141,7 +144,7 @@ export function Icon({name,className=''}:{name:string;className?:string}){
  const fallback=named?gearIcon(named.slot):name;
  return <svg className={`icon ${className}`} viewBox="0 0 64 64" fill="none" stroke="#202631" strokeWidth="2.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">{paths[fallback]??(fallback==='ring1'||fallback==='ring2'?paths.ring:paths.star)}</svg>;
 }
-export function gearIcon(slot:string,item?:Item){return perkOf(item)?.icon??({weapon:'axe',armor:'armor',helmet:'helmet',shield:'shield',boots:'boots',belt:'belt',ring1:'ring1',ring2:'ring2',amulet:'amulet',cloak:'cloak',extra1:'rune',extra2:'gem',wings:'wings'} as Record<string,string>)[slot]??'star'}
+export function gearIcon(slot:string,item?:Item){if(heroSetOf(item))return 'hunt:'+item!.id;return perkOf(item)?.icon??({weapon:'axe',armor:'armor',helmet:'helmet',shield:'shield',boots:'boots',belt:'belt',ring1:'ring1',ring2:'ring2',amulet:'amulet',cloak:'cloak',extra1:'rune',extra2:'gem',wings:'wings'} as Record<string,string>)[slot]??'star'}
 
 const statIcons:Readonly<Partial<Record<string,string>>>={
  attack:'stat-attack',atkPct:'stat-attack',

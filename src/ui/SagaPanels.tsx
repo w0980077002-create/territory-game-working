@@ -1,3 +1,5 @@
+import {HeroHunt,HeroBonuses} from './HeroHunt';
+import {heroSetOf} from '../saga/heroSets';
 import balance from '../../config/test-balance.v1.json';
 import {ActivityTrack} from './ActivityTrack';
 import {CompactFilter} from './CompactFilter';
@@ -54,6 +56,8 @@ const short=(v:number)=>v>=1e6?`${(v/1e6).toFixed(1)}M`:v>=1e4?`${(v/1000).toFix
 const Btn=({children,onClick,disabled=false,kind=''}:{children:React.ReactNode;onClick:()=>void;disabled?:boolean;kind?:string})=><button className={`action ${kind}`} onClick={onClick} disabled={disabled}>{children}</button>;
 /** Set membership, perk and engraving of one item — shown inside every item card. */
 export function SagaItemLines({item,p}:{item:Item;p:Player}){
+ const id=heroSetOf(item);
+ if(id)return <HeroBonuses id={id} p={p}/>;
  const set=setOf(item),perk=perkOf(item),rune=engraveOf(item);if(!set&&!perk&&!rune)return null;const n=set?setCounts(p)[set]:0;
  return <div className="saga-item-lines">
   {perk&&<div className="perk-line"><strong>✦ {perk.tag}</strong><p>{perk.text}</p><small>{perk.source}</small></div>}
@@ -64,7 +68,7 @@ export function SagaItemLines({item,p}:{item:Item;p:Player}){
 /** Active set bonuses of the hero at a glance. */
 export function SetSummary({p}:{p:Player}){
  const n=setCounts(p),active=setIds.filter(id=>n[id]>0);
- return <div className="saga-section"><h3>Комплекты</h3>{active.length?active.map(id=><div key={id} className="set-line" style={{'--tone':sets[id].color} as React.CSSProperties}><strong>{sets[id].name} · {n[id]}/6 <small>{sets[id].tag}</small></strong><ol>{sets[id].bonuses.map((b,i)=><li key={i} className={n[id]>=(i+1)*2?'on':''}><b>{(i+1)*2}</b><span>{b}</span></li>)}</ol></div>):<p className="hint">Предметы комплектов выпадают в своих регионах и куются по рецептам в Кузнице. 2, 4 и 6 вещей одного набора включают боевые бонусы.</p>}</div>;
+ return <div className="saga-section"><HeroHunt p={p}/><h3>Комплекты</h3>{active.length?active.map(id=><div key={id} className="set-line" style={{'--tone':sets[id].color} as React.CSSProperties}><strong>{sets[id].name} · {n[id]}/6 <small>{sets[id].tag}</small></strong><ol>{sets[id].bonuses.map((b,i)=><li key={i} className={n[id]>=(i+1)*2?'on':''}><b>{(i+1)*2}</b><span>{b}</span></li>)}</ol></div>):<p className="hint">Предметы комплектов выпадают в своих регионах и куются по рецептам в Кузнице. 2, 4 и 6 вещей одного набора включают боевые бонусы.</p>}</div>;
 }
 /** Compact: one line with the current spec; both options and their details open on request. Same pickSpec. */
 export function SpecChooser({p}:{p:Player}){
@@ -128,6 +132,7 @@ export function Recipes({p,onFreeSpace,workshop=false}:{p:Player;onFreeSpace:()=
  const full=p.inventory.length>=balance.loot_test_settings.starter_inventory_capacity;
  const ready=!full&&open&&(!profession||mastersOpen)&&(!recipe||recipe.available)&&p.gold>=plan.gold&&matCount(p,plan.material)>=plan.mats;
  return <div className="saga-section">
+  {!workshop&&<HeroHunt p={p} compact/>}
   {workshop&&<>
    <div className="tabs wrap" role="group" aria-label="Вид мастерской">
     <button type="button" aria-pressed={personal} className={personal?'selected':''} onClick={()=>switchWorkshop('personal')}>Личная мастерская</button>
@@ -180,7 +185,7 @@ export function Recipes({p,onFreeSpace,workshop=false}:{p:Player;onFreeSpace:()=
 export function GearGuide({p}:{p:Player}){
  const campaignChance=Math.round(100*gearRules.drops.campaign.reduce((total,row)=>total+row.chance,0));
  const owned=new Set([...Object.values(p.equipment),...p.inventory,...(p.pendingLoot??[])].flatMap(i=>i?.perk?[i.perk]:[]));
- return <div className="saga-section"><h3>Именные трофеи саги</h3><p className="hint">Случайный именной трофей обычного босса кампании — {campaignChance}% суммарно. Владыка региона и хозяин Логова при первой победе отдают свой трофей. Комплектные вещи: {Math.round(setChance(dropRules.setChanceRegular,p.blessing)*100)}% с обычной добычи региона, {Math.round(setChance(dropRules.setChanceBoss,p.blessing)*100)}% с боссов, {Math.round(setChance(dropRules.setChanceHorn,p.blessing)*100)}% из Рога (растёт с Благословением).</p>
+ return <div className="saga-section"><HeroHunt p={p}/><h3>Именные трофеи саги</h3><p className="hint">Случайный именной трофей обычного босса кампании — {campaignChance}% суммарно. Владыка региона и хозяин Логова при первой победе отдают свой трофей. Комплектные вещи: {Math.round(setChance(dropRules.setChanceRegular,p.blessing)*100)}% с обычной добычи региона, {Math.round(setChance(dropRules.setChanceBoss,p.blessing)*100)}% с боссов, {Math.round(setChance(dropRules.setChanceHorn,p.blessing)*100)}% из Рога (растёт с Благословением).</p>
   {perkIds.filter(id=>id!=='compass').map(id=><div className="hunt-item" key={id}><Icon name={perks[id].icon}/><div><b>{perks[id].name} {owned.has(id)?'✓':''}</b><small>{perks[id].tag} · {perks[id].source}</small><p>{perks[id].text}</p></div></div>)}</div>;
 }
 export function CompanionGrowth({p,pet}:{p:Player;pet:0|1}){

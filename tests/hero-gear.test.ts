@@ -1,0 +1,168 @@
+import {test,beforeEach} from 'node:test';
+import assert from 'node:assert/strict';
+import {installHeadless} from '../scripts/sim/bot';
+import {freshPlayer,useGame,makeItem,parseSave,exportSave,grantMaterial,shouldAutoSalvage,bestUpgrades,asSetItem} from '../src/core/store';
+import {heroIds,heroSets,parts,artKey,gearPreview} from '../src/saga/heroSets';
+import {hunt,forgePart,planPart,selectSet} from '../src/saga/hunt';
+import {noteLairWin} from '../src/saga/lair';
+import {miniIds} from '../src/data/catalog';
+import {soloSetCounts} from '../src/saga/gear';
+import {compareLootEffects} from '../src/core/lootEffects';
+import {Battle} from '../src/game/Battle';
+import {stats} from '../src/core/formulas';
+import {validEncounter} from '../src/game/snapshot';
+import {upgradePreview} from '../src/core/forge';
+installHeadless();
+const g=useGame.getState;
+beforeEach(()=>{
+ const p=freshPlayer();
+ p.bosses=60;p.stage=61;p.level=30;
+ grantMaterial(p,'ice',18);
+ for(let i=0;i<12;i++)noteLairWin(p,miniIds[i%3]);
+ useGame.setState({p,panel:null,recoveryRequired:false,storageError:false,auto:false});
+});
+test('preview: full veteran inventory, old sets, wings, overflow and durable receipts',()=>{
+ assert.ok(gearPreview);
+ g().mutate(p=>{
+  p.inventory=Array.from({length:80},()=>makeItem('belt',10,4));
+  p.pendingLoot=Array.from({length:450},()=>makeItem('helmet',11,2));
+  p.equipment.wings=makeItem('wings',10,4);
+  p.equipment.ring1=asSetItem(makeItem('ring1',10,3),'storm');
+  p.equipment.ring2=asSetItem(makeItem('ring2',10,3),'storm');
+ });
+ const old=parseSave(exportSave(),true)!;
+ assert.ok(old);
+ for(const id of heroIds){
+  assert.ok(selectSet(id));
+  for(let i=0;i<6;i++){
+   assert.ok(forgePart(id,i));
+   assert.equal(forgePart(id,i),false);
+   const saved=parseSave(exportSave(),true)!;
+   assert.ok(saved);
+   useGame.setState({p:saved});
+   assert.equal(forgePart(id,i),false);
+  }
+ }
+ const p=g().p;
+ assert.deepEqual(p.inventory,old.inventory);
+ assert.deepEqual(p.equipment,old.equipment);
+ assert.deepEqual(p.pendingLoot!.slice(0,450),old.pendingLoot);
+ assert.equal(p.pendingLoot!.length,468);
+ assert.equal(soloSetCounts(p).storm,2);
+ assert.equal(hunt(p).made.length,18);
+ assert.equal(p.saga!.n['mat:ice'],0);
+});
+test('first boss unlock, no win reuse, distinct late gate, material and storage failure rollback',()=>{
+ useGame.setState({p:freshPlayer()});
+ assert.equal(forgePart('sun',0),false);
+ g().mutate(p=>{p.heroClass='berserker';p.stage=2;p.bosses=1;grantMaterial(p,'ice',6)});
+ assert.equal(planPart(g().p,'sun',0).ready,false);
+ g().mutate(p=>{p.stage++;p.bosses++});
+ const write=localStorage.setItem,old=structuredClone(g().p);
+ try{
+  localStorage.setItem=()=>{throw Error('full')};
+  assert.equal(forgePart('sun',0),false);
+  assert.deepEqual(g().p,old);
+ }finally{localStorage.setItem=write}
+ assert.ok(forgePart('sun',0));
+ assert.ok(selectSet('jade'));
+ assert.equal(forgePart('jade',0),false);
+ g().mutate(p=>{p.bosses=13;p.stage=14});
+ assert.equal(forgePart('jade',4),false);
+ g().mutate(p=>{p.bosses++;p.stage++});
+ assert.ok(forgePart('jade',4));
+ assert.equal(forgePart('jade',5),false);
+ assert.equal(forgePart('jade',3),false);
+});
+for(const id of heroIds)test(id+' forge, swap, class, upgrade, auto protection and live contact',()=>{
+ const hero=heroSets[id].hero;
+ g().setClass(hero);
+ selectSet(id);
+ for(let i=0;i<6;i++){
+  assert.ok(forgePart(id,i));
+  const key=artKey(id,i),item=planPart(g().p,id,i).owned!;
+  assert.equal(item.id,key);
+  assert.equal(shouldAutoSalvage(g().p,item),false);
+  assert.equal(upgradePreview(item).next.set,id);
+  const cmp=compareLootEffects(item,g().p);
+  assert.equal(cmp.bonuses[0].to,i+1);
+  g().equip(key);
+  assert.equal(soloSetCounts(g().p)[id],i+1);
+ }
+ g().mutate(p=>{p.inventory.push(makeItem('boots',150,8))});
+ assert.equal(bestUpgrades(g().p).some(r=>r.slot==='boots'),false);
+ const saved=structuredClone(g().p.equipment);
+ g().setClass(hero==='ranger'?'runologist':'ranger');
+ assert.deepEqual(g().p.equipment,saved);
+ g().setClass(hero);
+ const s=stats(g().p);
+ const bare=structuredClone(g().p);
+ for(const part of parts)delete bare.equipment[part]!.set;
+ const base=stats(bare);
+ assert.ok(id==='sun'?s.hp>base.hp:id==='jade'?s.skillDamage>base.skillDamage:s.crit>base.crit&&s.critDamage>base.critDamage);
+ const b=new Battle({getContext:()=>({})} as unknown as HTMLCanvasElement);
+ try{
+  b.spawn();b.toggle();b.phase='fight';b.intro=0;
+  const u=b.units[0];u.hp=u.max=1e7;u.guard=0;
+  b.hp=b.maxHp/2;
+  b.shield=100;b.takeDamage(100);
+  const start=b.hp;
+  if(id==='jade'){b.cooldowns=[0,0,0];b.skill(2)}
+  else for(let i=0;i<3;i++)b.hit(u,100,false,'white','hero');
+  if(id==='sun'){assert.ok(b.hp>start);assert.equal(b.perk.sunNext,6)}
+  if(id==='crag')assert.equal(b.perk.cragNext,4);
+  if(id==='jade'){assert.ok(b.shield>0);assert.equal(b.perk.jadeNext,6)}
+  assert.ok(validEncounter(b.snapshot()));
+  b.pause();const paused=structuredClone(b.perk);b.update(12);assert.deepEqual(b.perk,paused);
+ }finally{b.destroy()}
+});
+
+test('old full save and running battle survive selection and failed/duplicate actions',()=>{
+ const b=new Battle({getContext:()=>({})} as unknown as HTMLCanvasElement);
+ try{
+  b.spawn();b.toggle();b.update(.05);
+  g().mutate(p=>{
+   p.encounter=b.snapshot();
+   p.equipment.weapon=asSetItem(makeItem('weapon',20,5),'frost');
+   p.equipment.weapon.upgrade=4;
+   p.equipment.wings=makeItem('wings',3,4);
+   p.inventory=[asSetItem(makeItem('boots',20,4),'stone')];
+   p.claimed.push('first-boss-relic');
+  });
+  const old=parseSave(exportSave(),true)!;
+  assert.ok(old.encounter);
+  assert.ok(selectSet('crag'));
+  assert.ok(forgePart('crag',1));
+  const next=parseSave(exportSave(),true)!;
+  for(const key of ['encounter','claimed','bosses','stage','equipment','progression','gold','gems'] as const)
+   assert.deepEqual(next[key],old[key]);
+  assert.deepEqual(next.inventory[0],old.inventory[0]);
+  assert.equal(next.saga!.n['mat:ice'],old.saga!.n['mat:ice']-1);
+  const receipt=next.inventory.at(-1)!;
+  assert.equal(receipt.id,'crag-helmet');
+  g().equip(receipt.id);g().equip(receipt.id);
+  assert.equal(g().p.equipment.helmet!.id,receipt.id);
+  g().unequip('helmet');
+  assert.equal(g().p.inventory.filter(i=>i.id===receipt.id).length,1);
+ }finally{b.destroy()}
+});
+
+for(const fps of [30,60,120])for(const auto of [true,false])test('bounded procs '+fps+' fps, auto='+auto,()=>{
+ g().setClass('ranger');selectSet('crag');
+ for(let i=0;i<6;i++){assert.ok(forgePart('crag',i));g().equip(artKey('crag',i))}
+ useGame.setState({auto});
+ const b=new Battle({getContext:()=>({})} as unknown as HTMLCanvasElement);
+ try{
+  b.spawn();b.toggle();b.phase='fight';b.intro=0;
+  for(const u of b.units){u.hp=u.max=1e8;u.guard=0;u.cd=100}
+  const triggers=new Set<number>();
+  for(let frame=0;frame<fps*10;frame++){
+   if(!auto&&frame===1)b.skill(2);
+   b.update(1/fps);
+   if(b.perk.cragNext)triggers.add(b.perk.cragNext);
+  }
+  assert.ok(triggers.size>=1&&triggers.size<=3);
+  const times=[...triggers];
+  for(let i=1;i<times.length;i++)assert.ok(times[i]-times[i-1]>=4-1e-6);
+ }finally{b.destroy()}
+});
