@@ -4,7 +4,7 @@ import {installHeadless} from '../scripts/sim/bot';
 import {freshPlayer,useGame,refill,parseSave} from '../src/core/store';
 import {previewMine,mineBufferHours} from '../src/core/mine';
 import {starterShipyard,shipClaimable,claimShips} from '../src/core/shipyard';
-import {returnSummary} from '../src/ui/returnSummary';
+import {returnSummary} from '../src/ui/returnEstimate';
 import {dayOf} from '../src/saga/quests';
 
 installHeadless();

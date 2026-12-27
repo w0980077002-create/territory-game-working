@@ -3,7 +3,7 @@ import {platform} from '../platform';
 import {communityEnabled} from '../community/client';
 import {lang} from '../i18n';
 import copy from '../i18n/return-summary.json';
-import {returnSummary} from './returnSummary';
+import {returnSummary} from './returnEstimate';
 import {CardDialog} from './SagaUI';
 import {Icon} from './Icon';
 import './returnSummary.css';
@@ -12,7 +12,10 @@ export function ReturnSummary({now,close}:{now:number;close:()=>void}){
  const p=useGame(s=>s.p),open=useGame(s=>s.open);
  const s=returnSummary(p,now,!communityEnabled&&platform().id!=='telegram');
  const w=copy[lang];
- const minutes=(ms:number)=>Math.ceil(ms/60000)+' '+w.min;
+ const minutes=(ms:number)=>{
+  const m=Math.ceil(ms/60000);
+  return m<60?m+' '+w.min:Math.floor(m/60)+' '+w.hours+(m%60?' '+m%60+' '+w.min:'');
+ };
  const cap=(ms:number)=>ms>0?w.cap+' · '+minutes(ms):w.full;
  return <CardDialog title={w.title} className="return-summary" onClose={close}>
   <small>{w.note}</small>
