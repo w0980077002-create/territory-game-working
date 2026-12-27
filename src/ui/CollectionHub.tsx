@@ -1,3 +1,4 @@
+import {TrophyGuide,WingFitting,CompanionTales} from './TrophyGuide';
 import {useState} from 'react';
 import type {Player} from '../core/types';
 import {useGame} from '../core/store';
@@ -43,6 +44,7 @@ export function CollectionHub({p}:{p:Player}){
   {tab==='hall'&&<HallOfFame p={p}/>}
   {page&&<><Progress found={page.found} total={page.total} label={page.name}/><Milestones p={p} id={page.id}/></>}
   {tab==='gear'&&<>
+   <TrophyGuide p={p}/>
    <h3>Именные вещи</h3>
    <div className="coll-grid">
     {Object.entries(uniques).map(([id,u])=><Cell key={id} known={found.has('u:'+id)} icon={gearIcon(u.slot)} name={u.name} note={u.tag} rarity={u.rarity}/>)}
@@ -56,9 +58,11 @@ export function CollectionHub({p}:{p:Player}){
   </>}
   {tab==='wings'&&<>
    {!p.equipment.wings&&<p className="hint">Наденьте крылья, чтобы выбрать внешний вид. Открытые обличья сохраняются.</p>}
+   <WingFitting p={p}/>
    <WingLookGallery p={p}/>
    <p className="hint">Внешность не меняет характеристики: сила крыльев растёт отдельно в окне «Крылья».</p>
   </>}
+  {tab==='companions'&&<CompanionTales/>}
   {tab==='companions'&&<div className="coll-grid">{companionList().map(c=>{const own=squad.owned.includes(c.id);return <div key={c.id} className={`coll-cell${own?'':' locked'}`} style={{'--rarity':rarityColors[Math.min(8,c.rarity+2)]} as React.CSSProperties}>
    <img src={art(c.id)} alt="" style={own?undefined:{filter:'grayscale(1) brightness(.4)'}}/><strong>{c.name}</strong><small>{own?'В отряде':'Призыв или события'}</small>
   </div>})}</div>}

@@ -1,3 +1,5 @@
+import words from '../i18n/personal-goal.json';
+import {lang} from '../i18n';
 import {useState} from 'react';
 import {stageLabel, stats} from '../core/formulas';
 import {useGame} from '../core/store';
@@ -75,7 +77,10 @@ export function HonorPanel({p, onClose}: {p: Player; onClose: () => void}) {
             <strong>{label}</strong>
             <small>{progress}</small>
             <progress aria-label={label} aria-valuetext={progress} value={Math.min(value,target)} max={target}/>
-            <span className="honor-condition-mark">{done ? '✓ Выполнено' : 'В процессе'}</span>
+            {done?<span className="honor-condition-mark">✓ Выполнено</span>:
+             <button type="button" className="honor-source" onClick={id==='gold'?()=>useGame.getState().open('quests'):onClose}>
+              {words[lang][id==='stage'?'boss':id==='level'?'xp':'gold']}
+             </button>}
           </li>
         )}</ul>
       </> : <p className="honor-receipt" role="status">{received ? `Звание «${honorRanks[rank].name}» получено` : 'Высшее почётное звание достигнуто'}</p>}

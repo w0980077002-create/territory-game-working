@@ -1,3 +1,4 @@
+import {TrophyGuide} from './TrophyGuide';
 import {rarityColors,rarityNames} from '../data/catalog';
 import {SagaItemLines} from './SagaPanels';
 import {useState} from 'react';
@@ -54,5 +55,6 @@ export function ItemDetails({item}:{item:Item}){
   <div className="item-summary"><Icon name={gearIcon(item.slot,item)}/><div className="item-copy"><h4>{item.name}</h4><small>{rarityNames[item.rarity]} · ур.{item.level} +{item.upgrade}{item.origin&&<><br/>{item.origin}</>}</small></div></div>
   <dl className="item-stats">{(item.percent?[['Атака',item.percent.attack+'%'],['HP',item.percent.hp+'%'],['Защита',item.percent.defense+'%']]:[['Атака',item.attack],['HP',item.hp],['Защита',item.defense]]).map(([label,value])=><div key={label}><dt>{label}</dt><dd>+{value}</dd></div>)}</dl>
   <UniqueEffect item={item}/><SagaItemLines item={item} p={p}/>
+  <TrophyGuide item={item} p={p}/>
  </article>;
 }

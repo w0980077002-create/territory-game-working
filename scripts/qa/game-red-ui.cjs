@@ -33,7 +33,7 @@ function server({enabled=true,reset={applied:[],restored:[]}}={}){
  }};
 }
 
-async function open(browser,{width,height,lang,mock,red=0}){
+async function open(browser,{width,height,lang,mock,red=0,visitYard=true}){
  const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
  await context.route('https://telegram.org/**',route=>route.abort());
  await context.route(endpoint+'**',async route=>{
@@ -57,7 +57,7 @@ async function open(browser,{width,height,lang,mock,red=0}){
  await page.goto(site+'?hero=redqa-'+width+lang);
  await page.waitForFunction(()=>window.__lootborn?.useGame);
  await page.evaluate(red=>window.__lootborn.useGame.getState().mutate(p=>{p.redDiamonds=red}),red);
- await page.evaluate(()=>window.__lootborn.useGame.getState().open('shipyard'));
+ if(visitYard)await page.evaluate(()=>window.__lootborn.useGame.getState().open('shipyard'));
  return {context,page,errors};
 }
 
@@ -77,6 +77,34 @@ async function fits(page,label){
 (async()=>{
  const browser=await chromium.launch({args:['--no-sandbox'],executablePath:process.env.CHROMIUM_PATH||chromium.executablePath()});
  try{
+  // A pending seal trade belongs to ShipyardRed, never the return summary.
+  {
+   const mock=server();
+   const {page,context,errors}=await open(browser,{width:320,height:760,lang:'ru',mock,red:937,visitYard:false});
+   await page.evaluate(operationId=>sessionStorage.setItem('vvr-game-red-op',JSON.stringify({operationId,kind:'seal',count:1})),run);
+   await page.locator('nav.bottom button:first-child').tap();
+   const state=()=>page.evaluate(()=>window.__lootborn.useGame.getState().p);
+   const before=await state();
+   for(let i=0;i<2;i++){
+    await page.locator('.mine-overview').tap();
+    const summary=page.locator('.return-summary');
+    await summary.waitFor();
+    assert.match(await summary.innerText(),/Проверить/);
+    assert.doesNotMatch(await summary.innerText(),/937/);
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await page.keyboard.press('Escape');
+    await summary.waitFor({state:'detached'});
+    assert.deepEqual(await state(),before);
+    assert.equal(mock.s.calls.length,0);
+   }
+   await page.locator('.mine-overview').tap();
+   await page.locator('.return-summary .context-body button').last().tap();
+   await page.waitForFunction(()=>sessionStorage.getItem('vvr-game-red-op')===null);
+   assert.equal(mock.s.calls.filter(c=>c.kind==='seal'&&c.operationId===run).length,1);
+   assert.equal(mock.s.balance,45);
+   assert.equal(await seals(page),(before.saga?.n?.['res:seal']??0)+1);
+   assert.deepEqual(errors,[]);await context.close();
+  }
   for(const lang of ['ru','en'])for(const [width,height] of [[320,568],[360,780],[390,844],[430,932]]){
    const label=lang+' '+width;
    // Server mode: balance, claim, trade with a lost answer, insufficient balance.

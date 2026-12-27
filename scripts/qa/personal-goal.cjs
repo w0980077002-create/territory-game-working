@@ -1,0 +1,50 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+const out=process.env.OUT||'.tmp/screens';
+fs.mkdirSync(out,{recursive:true});
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+ try{
+ for(const lang of ['ru','en']){
+ const page=await browser.newPage({hasTouch:true,viewport:{width:320,height:760}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ page.setDefaultTimeout(12000);
+ await page.route('https://**',r=>r.abort());
+ await page.addInitScript(l=>localStorage.setItem('vvr-lang',l),lang);
+ const tap=s=>page.locator(s).first().tap();
+ const close=async()=>{await tap('.modal-header .close');await page.locator('.modal-header').waitFor({state:'hidden'})};
+ const read=()=>page.evaluate(()=>{const {equipment,skills,runes,talents,gold,inventory,gems,level,stage,companions}=window.__lootborn.useGame.getState().p;return {equipment,skills,runes,talents,gold,inventory,gems,level,stage,companions}});
+ try{
+ await page.goto((process.env.BASE_URL||'http://localhost:5173/')+'?hero=path-test',{waitUntil:'domcontentloaded',timeout:60000});
+ const ready=()=>page.waitForFunction(()=>!!window.__lootborn?.battle,null,{timeout:60000});await ready();
+ for(const old of [false,true]){
+ if(old){
+  await page.evaluate(()=>window.__lootborn.useGame.getState().mutate(p=>{Object.assign(p,{level:88,stage:61,bosses:60,mission:3,gold:50000,sound:false});p.saga??={v:1,n:{},flags:[],seen:[],box:{},trophies:[]};p.saga.box.honor={rank:7}}));
+  await page.reload({waitUntil:'domcontentloaded'});await ready();assert.equal((await read()).level,88);
+ }
+ for(const width of [320,360,390,430]){
+  await page.setViewportSize({width,height:760});
+  const before=await read();
+  const shot=async(selector,name)=>{
+   const loc=page.locator(selector).first();await loc.waitFor();
+   await loc.scrollIntoViewIfNeeded();await page.waitForTimeout(200);
+   assert(await loc.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().right<=innerWidth+1));
+   if(lang==='en')assert.doesNotMatch(await loc.innerText(),/[а-яё]/i);
+   await page.screenshot({path:out+'/'+name+'-'+lang+'-'+width+'-'+(old?'old':'new')+'.png'});
+  };
+  await tap('.quick-honor');await shot('.honor-panel','honor');
+  if(!old){await tap('.honor-source');await page.locator('.honor-panel').waitFor({state:'detached'})}
+  else await close();
+  await tap('button.mission');await tap('[data-panel="quests"] .compact-tabs:first-of-type button:nth-child(2)');
+  await shot('.personal-goal','path');
+  if(old){await tap('.personal-goal button');await page.locator('[data-panel="hero"]').waitFor()}
+  await close();
+  assert.deepEqual(await read(),before);
+  console.log('PASS',lang,width,old);
+ }
+ }
+ assert.deepEqual(errors,[]);
+ }catch(e){await page.screenshot({path:out+'/failed.png'});throw e}
+ await page.close();
+ }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
