@@ -1,3 +1,4 @@
+import {backTarget,goBack} from './navStack';
 import {CompactFilter} from './CompactFilter';
 import {useEffect,useState} from 'react';
 import type {CSSProperties} from 'react';
@@ -55,7 +56,7 @@ export function Backpack({tab,setTab,view,setView,scrollMemory}:{
  }
  const used=p.inventory.length,stored=p.pendingLoot?.length??0,full=used>=capacity;
  const toggleHelp=(next:Help)=>setHelp(h=>h===next?null:next);
- return <DialogShell panel="inventory" title="Рюкзак" footer={null} scrollMemory={scrollMemory}>
+ return <DialogShell panel="inventory" onBack={backTarget('inventory')==='port'?goBack:undefined} title="Рюкзак" footer={null} scrollMemory={scrollMemory}>
   <div className="pack-tabs" role="group" aria-label="Место хранения">
    <button aria-pressed={tab==='pack'} className={full?'is-full':undefined} onClick={()=>setTab('pack')}>
     Рюкзак <small>{used}/{capacity}</small>
