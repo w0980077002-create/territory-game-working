@@ -95,7 +95,7 @@ async function transferBetweenDevices(browser){
  seed.bosses=33;seed.mission=32;seed.chaosite=45;seed.mineAt=Date.now()-6*3600e3;
  const a=await device('A',id,seed);
  let ap=await a.makePage();await ap.goto(base+'?miniapp=transfer-a');await awaitRead('A');
- await tap(ap,'Задания');await tap(ap,'Получить награду');await tap(ap,'Закрыть');
+ await tap(ap,'Задания');await tap(ap,'Забрать награду главы');await tap(ap,'Закрыть');
  assert.equal((await local(ap)).mission,33);
  assert.equal((await local(ap)).gems,seed.gems+8);
  await tap(ap,'Приключения');await tap(ap,/^Логово мини-босса/);
