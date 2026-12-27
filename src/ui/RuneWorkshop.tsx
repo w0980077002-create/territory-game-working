@@ -14,6 +14,7 @@ import {specId} from '../saga/specs';
 import {sound,unlockAudio} from '../game/Sound';
 import {CardDialog} from './SagaUI';
 import {Icon,statIcon} from './Icon';
+import {HeroSchool} from './HeroSchool';
 import {GameTabs,GameTile,GameTiles} from './CompactGame';
 import {useRepeatAction} from './useRepeatAction';
 
@@ -71,6 +72,7 @@ export function RuneWorkshop({p}:{p:Player}){
  };
  return <>
   <GameTabs value={tab} items={groups} onChange={setTab} label="Развитие навыков"/>
+  {tab==='skills'&&<HeroSchool key={p.heroClass+specId(p)} p={p} openHero={()=>game.open('hero')} inspectRune={id=>inspect({kind:'rune',id})}/>}
   {tab==='skills'&&<div className="active-skill-list">{skillData.map((skill,i)=><div className="skill-card active-skill" key={skill.name}>
    <button className="game-metric" onClick={()=>inspect({kind:'skill',id:i})}><Icon name={skill.icon}/><span>{skill.name}<br/><small>Ур. {p.skills[i]}{i===1?'/'+odinCallMaxLevel:''}</small></span></button>
    <div className="rune-options" aria-label={'Варианты · '+skill.name}>{skill.runes.map((r,n)=><button key={r} aria-label={r+' · бесплатно'} className={p.runes[i]===n?'selected':''} aria-pressed={p.runes[i]===n} onClick={()=>choose(i,n)}><Icon name={runeIcons[i*3+n]}/><small>{runeName(i*3+n)}</small></button>)}</div>
