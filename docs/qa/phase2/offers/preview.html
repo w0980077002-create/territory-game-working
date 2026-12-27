@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>VVR · TEST_ONLY</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08131e;color:#fbf0d5;font:15px/1.4 system-ui,sans-serif}
+main{max-width:490px;margin:auto;padding:14px;background:radial-gradient(ellipse at 72% 0,#21465a,transparent 34%),#0e202e;min-height:100vh}
+header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:6px}header{color:#9ce7e6;font-size:12px;font-weight:bold;letter-spacing:.08em}
+h1,h2{font-family:Georgia,serif;margin:10px 0 6px}h1{font-size:clamp(24px,6vw,30px);line-height:1.13}h2{font-size:19px;color:#ffda8f}
+p{margin:6px 0 12px;color:#d2e2e7;font-size:14px}button,summary{cursor:pointer;min-height:44px;border:1px solid #466477;border-radius:9px;color:#eafaff;background:#102737;padding:8px;font:bold 15px system-ui}
+button:focus-visible,summary:focus-visible{outline:3px solid white}nav button{flex:1}button[aria-pressed=true]{background:#f6cd85;color:#20202a;border-color:#ffe6ad}
+article{margin-top:12px;background:#132d40;border:1px solid #466174;border-radius:14px;padding:0 12px 6px;box-shadow:0 8px 14px #05152145}
+.line{padding:7px 0;border-top:1px solid #284657;font-size:14px}.line b{color:#ffda8f;font-variant-numeric:tabular-nums}
+ol{padding:0;margin:0;list-style:none}li{padding:8px 0 8px 28px;position:relative;color:#d6e8ed;font-size:14px}
+li:before{content:"";width:10px;height:10px;position:absolute;top:14px;left:5px;background:#99e0d6;transform:rotate(45deg)}
+li:not(:last-child):after{content:"";position:absolute;top:29px;bottom:-8px;left:9px;border-left:2px solid #426368}
+li strong{display:block;color:#ffdc9f}summary{color:#aceade;padding:11px;margin-top:12px}small{color:#a9cbd9;display:block;margin:9px 0;font-size:13px}
+</style>
+<main>
+<header>VVR　◇　TEST_ONLY <button id="language" type="button">EN</button></header>
+<h1></h1><p id="lead"></p>
+<nav><button>50 ★</button><button>150 ★</button><button>250 ★</button></nav>
+<div aria-live="polite" id="result"></div>
+<details open><summary></summary><p id="free"></p></details>
+<details><summary></summary><p id="math"></p></details>
+</main>
+<script>
+const plans={"50":[[60,1000,0,0,0],[30,1000,45,0,0],[30,1000,0,3,0]],"150":[[120,3000,45,3,4],[120,3000,45,2,3],[120,3000,45,2,3]],"250":[[500,10000,50,4,10],[250,5000,25,3,5],[250,5000,25,3,5]]};
+const weights=[100,2,267,2000,750];
+const words={
+ ru:['Три дня дружинника','Макет без оплаты и выдачи. Один вариант на аккаунт при подтверждённой первой покупке. Цены в Telegram Stars.',['Самоцветы','Золото','Материалы региона','Печати призыва','Осколки реликвий'],'Всего за три дня','Оценка в самоцветах',['Сразу','Через 24 часа','Через 48 часов'],'По серверному времени. Пропущенное остаётся доступным. Регион фиксируется при заказе. Без ×2.','Как добыть бесплатно','Дар дня даёт золото и самоцветы. В главах можно найти материалы. В Фонде приключений за 1, 5 и 15 побед по счётчику дают 1, 2 и 3 печати. Осколки дают в Логове. Срок сбора зависит от игры.','Как считали','За единицу по порядку списка — 1, 0,02, 2,67, 20 и 7,5 самоцвета. Складываем произведения количества на вес. Это оценка каталога, обмена на самоцветы нет.','Состав «Знамени» для сравнения. Купленные наборы сохраняют прежние условия.','Порядок выдачи'],
+ en:['Three days with the guard','Preview only. No payment or rewards. One option per account for a verified first purchase. Prices in Telegram Stars.',['Gems','Gold','Regional materials','Summon seals','Relic shards'],'Three-day total','Estimated gem value',['Immediately','After 24 hours','After 48 hours'],'Server time. Missed days remain available. Region fixed at order time. No ×2.','Earn through play','The daily gift has gold and gems. Chapters can drop materials. At 1, 5 and 15 wins on the Adventure track you earn 1, 2 and 3 seals. The Lair gives shards. Collection time varies.','How it adds up','Per unit in list order — 1, 0.02, 2.67, 20 and 7.5 gems. Multiply each amount by its weight and add. Catalog estimate only. No exchange for gems.','Same contents as the Recruit Banner for comparison. Existing purchases keep their terms.','Delivery schedule']
+};
+let lang='ru',price=50;
+const el=s=>document.querySelector(s),buttons=[...document.querySelectorAll('nav button')];
+function render(){
+ const w=words[lang],days=plans[price],names=w[2],fmt=n=>n.toLocaleString(lang);
+ const total=names.map((_,i)=>days.reduce((n,d)=>n+d[i],0));
+ const estimate=total.reduce((n,q,i)=>n+q*weights[i],0)/100;
+ document.documentElement.lang=lang;el('#language').textContent=lang==='ru'?'EN':'RU';
+ el('h1').textContent=w[0];el('#lead').textContent=w[1];
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(parseInt(b.textContent)===price)));
+ el('#result').innerHTML='<article><h2>'+w[3]+' · '+price+' ★</h2>'+names.map((name,i)=>total[i]?'<div class="line">'+name+'<b>'+fmt(total[i])+'</b></div>':'').join('')+'<small>'+w[4]+' · '+fmt(estimate)+'</small></article><h2>'+w[12]+'</h2><ol>'+days.map((d,j)=>'<li><strong>'+w[5][j]+'</strong>'+names.map((name,i)=>d[i]?name+' × '+fmt(d[i]):'').filter(Boolean).join(' · ')+'</li>').join('')+'</ol><small>'+w[6]+'</small>'+(price===250?'<p>'+w[11]+'</p>':'');
+ el('summary').textContent=w[7];el('#free').textContent=w[8];el('details:last-child summary').textContent=w[9];el('#math').textContent=w[10];
+}
+el('#language').onclick=()=>{lang=lang==='ru'?'en':'ru';render()};
+buttons.forEach(b=>b.onclick=()=>{price=parseInt(b.textContent);render()});render();
+</script></html>
