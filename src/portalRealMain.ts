@@ -86,6 +86,13 @@ export function startPortalReal(hooks:Hooks){
    else throw Error('GamePix event registration failed');
   }
  }
+ if(target==='crazygames'){
+  // Sound switched off on the site stays off here, whatever the game's own button says.
+  const game=cg!.game,settings=(next:{muteAudio?:boolean})=>setMuted(next?.muteAudio===true);
+  let current:{muteAudio?:boolean}|undefined;try{current=game.settings}catch{/* not offered here */}
+  if(current)settings(current);
+  if(game.addSettingsChangeListener){game.addSettingsChangeListener(settings);handlers.push(()=>game.removeSettingsChangeListener?.(settings))}
+ }
  if(target==='playgama'){
   if(!pg)throw Error('Actual Playgama Bridge unavailable');
   try{

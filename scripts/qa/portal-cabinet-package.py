@@ -4,7 +4,8 @@ from portal_third_party_check import FONT_FILES, RELEASE_FONT_FILES, verify_dir,
 target=os.environ["VVR_PORTAL_PREVIEW"]
 release=os.environ.get("VVR_PORTAL_MODE")=="release"
 assert not release or target=="playgama", "Public package is prepared for Playgama only"
-fonts=RELEASE_FONT_FILES if release else FONT_FILES
+player=release or target=="crazygames"  # approved heroes and recorded sound
+fonts=RELEASE_FONT_FILES if player else FONT_FILES
 label="PUBLIC" if release else "CABINET-QA-ONLY"
 namespace="lootborn-portal-release-v1:" if release else "lootborn-portal-cabinet-v1:"
 progress="vvr_progress_v1" if release else "vvr_cabinet_progress_v1"
@@ -59,6 +60,7 @@ if release:
     for p in game_js:
         for marker in ("localStorage","sessionStorage","indexedDB","createOscillator"):
             if marker in p.read_text(): failures.append((p.name,marker))
+if player:
     music=[f"music_{mood}.mp3" for mood in ("city","tense","boss")]
     absent=[name for name in music if not (root/"audio"/name).is_file()]
     heroes={name:(root/"art"/f"{name}.webp").read_bytes()==(pathlib.Path("public/art")/f"{name}.webp").read_bytes() for name in ("winged_helmet_warrior","strongman_boulder","whitebeard_mage")}

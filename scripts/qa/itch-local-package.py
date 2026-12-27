@@ -4,12 +4,12 @@ import re
 import zipfile
 import json
 from itch_zip_preflight import preflight
-from portal_third_party_check import verify_dir, verify_zip
+from portal_third_party_check import RELEASE_FONT_FILES, verify_dir, verify_zip
 
 root=pathlib.Path(".tmp/itch-local-qa/itchio")
 output=pathlib.Path(".tmp/VVR-ITCH-LOCAL-QA-NOT-FOR-UPLOAD.zip")
 output.unlink(missing_ok=True)
-manifest=verify_dir(root,"itchio")
+manifest=verify_dir(root,"itchio",RELEASE_FONT_FILES)
 files=sorted(root.rglob("*"))
 assert root.is_dir() and not any(p.is_symlink() for p in files)
 html=(root/"index.html").read_text()
@@ -18,6 +18,9 @@ assert "vvr-sdk-bootstrap" not in html
 assert not re.search(r'<script[^>]+src=["\']https?://',html,re.I)
 assert not (root/"tonconnect-manifest.json").exists()
 assert not (root/"tonconnect-icon.png").exists()
+for name in ("winged_helmet_warrior","strongman_boulder","whitebeard_mage"):
+    assert (root/"art"/f"{name}.webp").read_bytes()!=(pathlib.Path("public/art")/f"{name}.webp").read_bytes(), "Old drawing left for a redrawn hero"
+assert all((root/"audio"/f"music_{mood}.mp3").is_file() for mood in ("city","tense","boss")), "Recorded music missing"
 scripts=[p for p in files if p.is_file() and p.suffix in (".js",".mjs",".cjs")]
 assert scripts and any("lootborn-itch-local-qa-v1:" in p.read_text() for p in scripts)
 blocked=("telegram.org","t.me","tonconnect.org","tonapi.io","tonapi.com","monetag.com","supabase.co","supabase.in","sdk.crazygames.com","integration.gamepix.com","bridge.playgama.com")
@@ -33,7 +36,7 @@ with zipfile.ZipFile(output,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=6
         info.external_attr=0o100644<<16
         archive.writestr(info,path.read_bytes(),compresslevel=6)
 try:
-    verify_zip(output,"itchio")
+    verify_zip(output,"itchio",RELEASE_FONT_FILES)
     result=preflight(output)
 except Exception:
     output.unlink(missing_ok=True)

@@ -40,6 +40,53 @@ jobs:
             .tmp/gamepix-local-shots/*.png
           retention-days: 7
           if-no-files-found: warn
+  # The same approved heroes and sound for CrazyGames' cabinet and itch.io. Nothing is uploaded to a cabinet from here.
+  guest-packages:
+    if: github.head_ref == 'codex/gamepix-local-candidate-20261226'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: CrazyGames
+        env:
+          VVR_PORTAL_PREVIEW: crazygames
+          VVR_PORTAL_MODE: cabinet
+        run: |
+          npx vite build --config vite.portal-real.config.ts
+          python3 scripts/qa/portal-cabinet-package.py
+          node scripts/qa/crazygames-cabinet-preview.cjs
+      - name: itch.io
+        env:
+          VVR_PORTAL_PREVIEW: itchio
+          VVR_PORTAL_MODE: local
+        run: |
+          npx vite build --config vite.portal-real.config.ts
+          python3 scripts/qa/itch-local-package.py
+          npx vite preview --config vite.portal-real.config.ts --host 127.0.0.1 --port 18802 --strictPort &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18802/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/qa/itch-local-preview.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VVR-crazygames-CABINET-QA-ONLY-new-heroes
+          path: |
+            .tmp/cabinet-packages/*
+            .tmp/crazygames-cabinet-shots/*.png
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
   # The package for GamePix's own Preview. Built from the exact head commit; nothing is uploaded to a cabinet from here.
   host-preview:
     if: github.head_ref == 'codex/gamepix-local-candidate-20261226'
