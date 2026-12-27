@@ -19,7 +19,7 @@ async function open(browser,{width=640,height=480,seed,url=game,outer=player,mod
  const context=await browser.newContext({viewport:{width:Math.max(width,320),height:Math.max(height,320)},locale:lang,...(phone?{isMobile:true,hasTouch:true}:{})}),errors=[],outside=[],missing=[],asked=[];
  await context.route('**/*',route=>{const u=new URL(route.request().url());
   if(u.href===sdkUrl)return process.env.GAMEPIX_SDK_FILE?route.fulfill({contentType:'text/javascript',body:fs.readFileSync(process.env.GAMEPIX_SDK_FILE)}):route.continue();
-  if(outer&&u.href===outer)return route.fulfill({contentType:'text/html',body:`<!doctype html><link rel="icon" href="data:,"><style>body{margin:0}iframe{border:0;display:block;width:100vw;height:100vh}</style><script>window.__sent=[];addEventListener('message',e=>__sent.push(e.data))</script><iframe src="${url}"></iframe>`});
+  if(outer&&u.href===outer)return route.fulfill({contentType:'text/html',body:`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><style>body{margin:0}iframe{border:0;display:block;width:100vw;height:100vh}</style><script>window.__sent=[];addEventListener('message',e=>__sent.push(e.data))</script><iframe src="${url}"></iframe>`});
   const own=new URL(url);
   if(u.origin===own.origin){const base=own.pathname.slice(0,own.pathname.lastIndexOf('/')+1),f=path.join(dir,decodeURIComponent(u.pathname.slice(base.length))||'index.html');asked.push(u.pathname);
    if(!u.pathname.startsWith(base)||!f.startsWith(dir+path.sep)||!fs.existsSync(f)){if(u.pathname!=='/favicon.ico')missing.push(u.href);return route.fulfill({status:404,body:''})}

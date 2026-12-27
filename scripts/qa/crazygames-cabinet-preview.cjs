@@ -13,7 +13,7 @@ async function visit(browser,width,height,forbid){
  const tag=width+'x'+height+(forbid?'-storage-forbidden':''),phone=width<500,errors=[],outside=[];
  const context=await browser.newContext({viewport:{width,height},locale:'en-US',isMobile:phone,hasTouch:phone});
  await context.route('**/*',route=>{const u=new URL(route.request().url());
-  if(u.href===host)return route.fulfill({contentType:'text/html',body:`<!doctype html><link rel="icon" href="data:,"><style>body{margin:0}iframe{border:0;width:100vw;height:100vh;display:block}</style><iframe src="${game}index.html"></iframe>`});
+  if(u.href===host)return route.fulfill({contentType:'text/html',body:`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><style>body{margin:0}iframe{border:0;width:100vw;height:100vh;display:block}</style><iframe src="${game}index.html"></iframe>`});
   if(u.href.startsWith(game)){const f=path.join(dir,u.pathname.slice(5)||'index.html');return fs.existsSync(f)?route.fulfill({contentType:types[path.extname(f)]??'application/octet-stream',body:fs.readFileSync(f)}):route.fulfill({status:404,body:''})}
   if(u.href==='https://sdk.crazygames.com/crazygames-sdk-v3.js')return route.fulfill({contentType:'text/javascript',body:sdk});
   if(u.pathname==='/favicon.ico')return route.fulfill({status:404,body:''});outside.push(u.origin);return route.abort()});
@@ -21,6 +21,7 @@ async function visit(browser,width,height,forbid){
  if(forbid)await context.addInitScript(()=>{for(const k of ['localStorage','sessionStorage'])Object.defineProperty(window,k,{configurable:true,get(){throw new DOMException('Access is denied for this document.','SecurityError')}})});
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(host);const frame=await (await page.waitForSelector('iframe')).contentFrame();
  await frame.waitForFunction(()=>{const b=window.__VVR_SDK_BOOT__;if(b?.error)throw Error(b.error);return document.querySelector('#vvr-portal-loading')?.hidden&&!document.querySelector('#root').inert},{},{timeout:60000});
+ assert.equal(await frame.evaluate(()=>innerWidth),width,tag+': the game is really this wide');
  const note=frame.locator('#vvr-portal-unsaved');assert.equal(await note.count(),forbid?1:0,tag+': unsaved visit and its note');if(forbid)await note.locator('button').last().click();
  await frame.locator('button.central').click();await frame.waitForFunction(k=>JSON.parse(localStorage.getItem(k)||'null')?.kills>0,KEY,{timeout:90000});await page.screenshot({path:shots+'/'+tag+'.png'});
  assert.deepEqual((await frame.evaluate(()=>window.__cg)).slice(0,3),['loadingStart','loadingStop','gameplayStart'],tag);
