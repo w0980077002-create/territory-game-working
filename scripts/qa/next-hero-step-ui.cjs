@@ -14,7 +14,12 @@ async function scenario(b,width,height,lang){
   await p.locator('.side').first().tap();const card=p.locator('[data-next-step="firstBoss"]');await card.waitFor();
   assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   assert.ok(await card.evaluate(el=>el.getBoundingClientRect().height<=145),'fresh card stays compact at '+width+'×'+height);
-  assert.ok(await card.locator('.next-step-heading strong').evaluate(el=>getComputedStyle(el).display==='inline-flex'),'map icon and heading are inline');
+  // A flex/grid child is blockified in computed styles even when inline-flex was authored.
+  // Measure the visible geometry instead: icon and text must sit beside one another on the same row.
+  assert.ok(await card.locator('.next-step-title').evaluate(el=>{
+   const icon=el.querySelector('.icon').getBoundingClientRect(),label=el.querySelector('.next-step-label').getBoundingClientRect();
+   return icon.width>0&&label.width>0&&icon.right<=label.left+1&&Math.abs((icon.top+icon.bottom-label.top-label.bottom)/2)<=4;
+  }),'map icon and heading are visibly side by side');
   if(lang==='en')assert.doesNotMatch(await card.innerText(),/[а-яё]/i);
   await card.locator('button').tap();
   await p.waitForFunction(()=>!window.__lootborn.useGame.getState().panel);

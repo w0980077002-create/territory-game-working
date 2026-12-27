@@ -3,10 +3,11 @@
  display:grid;gap:5px;min-width:0;padding:7px 8px;border:1px solid #846d4d;border-radius:7px;
  background:linear-gradient(110deg,#a9814126,#292731 64%),var(--saga-oak);color:#ffe4ae;
 }
-.next-step-heading {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px 6px}
-.next-step-heading > strong {display:inline-flex;align-items:center;gap:4px;margin:0;min-width:0;font-size:13px;line-height:1.15}
-.next-step-heading > strong .icon {flex:0 0 18px;width:18px;height:18px;margin:0}
-.next-step-progress {display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;line-height:1.2}
+.saga-modal[data-panel="quests"] .next-step-heading {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 6px}
+.saga-modal[data-panel="quests"] .next-step-title {display:flex;flex-direction:row;align-items:center;gap:4px;margin:0;min-width:0;font-size:13px;line-height:1.15}
+.saga-modal[data-panel="quests"] .next-step-title > .icon {display:block;flex:0 0 18px;width:18px;height:18px;margin:0}
+.saga-modal[data-panel="quests"] .next-step-label {min-width:0;overflow-wrap:break-word}
+.saga-modal[data-panel="quests"] .next-step-progress {display:flex;align-items:center;justify-content:flex-end;gap:3px 6px;flex-wrap:wrap;max-width:140px;font-size:11px;line-height:1.2}
 .next-step-progress > span {white-space:nowrap}
 .next-step-copy {display:grid;gap:2px;min-width:0;line-height:1.2}
 .next-step-copy > b {font-size:15px}

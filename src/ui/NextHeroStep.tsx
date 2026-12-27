@@ -17,7 +17,7 @@ export function NextHeroStep({p,step,onAction}:{p:Player;step:NextStep;onAction:
  const w=words[lang],copy=w[step.kind],lastAction=useRef(-Infinity);
  const progress=(v:NextStep['daily'])=>v.total?`${v.claimed}/${v.total}`:w.waiting;
  return <section className="next-hero-step" data-next-step={step.kind} aria-label={w.title}>
-  <div className="next-step-heading"><strong><Icon name="map"/>{w.title}</strong>
+  <div className="next-step-heading"><strong className="next-step-title"><Icon name="map"/><span className="next-step-label">{w.title}</span></strong>
    {!!p.bosses&&<div className="next-step-progress"><span>{w.day} · {progress(step.daily)}</span><span>{w.week} · {progress(step.weekly)}</span></div>}
   </div>
   <div className="next-step-copy"><b>{copy[0]}</b><small>{copy[1]}</small></div>
