@@ -15,6 +15,8 @@ assert root.is_dir() and not any(p.is_symlink() for p in files)
 html=(root/"index.html").read_text()
 assert "ITCH.IO LOCAL QA ONLY" in html and "Content-Security-Policy" in html
 assert "vvr-sdk-bootstrap" not in html
+# The storage guard must run before the game module.
+assert 0<html.index('<script src="./vvr-itch-storage.js"></script>')<html.index('type="module"')
 assert not re.search(r'<script[^>]+src=["\']https?://',html,re.I)
 assert not (root/"tonconnect-manifest.json").exists()
 assert not (root/"tonconnect-icon.png").exists()

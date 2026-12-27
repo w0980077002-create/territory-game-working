@@ -26,7 +26,7 @@ type PlaygamaSdk=PlaygamaLifecycleSdk&{
   isPaused?:boolean;
  };
 };
-type Globals=Window&{__VVR_PORTAL_LOADING__?:{finish:()=>void;fail:()=>void};__VVR_SDK_BOOT__?:Status;CrazyGames?:{SDK:CrazyGamesLifecycleSdk};GamePix?:GamePixLifecycleSdk&{ads?:GamePixAds};bridge?:PlaygamaSdk};
+type Globals=Window&{__VVR_PORTAL_LOADING__?:{finish:()=>void;fail:()=>void};__VVR_SDK_BOOT__?:Status;__VVR_ITCH_STORAGE__?:{blocked:boolean;note:()=>void};CrazyGames?:{SDK:CrazyGamesLifecycleSdk};GamePix?:GamePixLifecycleSdk&{ads?:GamePixAds};bridge?:PlaygamaSdk};
 type PreviewState={running:boolean;panel:string|null;kills:number;stage:number;recoveryRequired:boolean};
 type Hooks={read:()=>PreviewState;subscribe:(handler:()=>void)=>()=>void;saveKey:string;
  pause:()=>void;resume:()=>void;audio:()=>void;validateSave:(raw:string)=>boolean};
@@ -163,7 +163,7 @@ export function startPortalReal(hooks:Hooks){
     await pg!.platform.sendMessage('game_ready');boot!.events.push('game_ready');
    }
    if(disposed||boot!.error)return;
-   if(itch){document.getElementById('vvr-portal-loading')?.setAttribute('hidden','');root.removeAttribute('aria-busy');}
+   if(itch){document.getElementById('vvr-portal-loading')?.setAttribute('hidden','');root.removeAttribute('aria-busy');w.__VVR_ITCH_STORAGE__?.note();}
    else w.__VVR_PORTAL_LOADING__?.finish();
    interactive=true;root.inert=portalHeld();play();
   }catch(e){fail(e)}

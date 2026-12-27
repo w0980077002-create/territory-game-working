@@ -171,7 +171,8 @@ export default mergeConfig(standard,defineConfig({
    // Only immutable QA packages, never standard/live builds.
    if(stripped)for(const file of ['Apache-2.0.txt',...(playerAssets?['RobotoCondensed-NOTICE.txt','RobotoCondensed-OFL.txt']:['RobotoCondensed-QA-NOTICE.txt'])])
     this.emitFile({type:'asset',fileName:'fonts/'+file,source:readFileSync(new URL('./scripts/qa/font-notices/'+file,import.meta.url))});
-   if(!itch)this.emitFile({type:'asset',fileName:'vvr-sdk-bootstrap.js',source:readFileSync(new URL('./scripts/portal-sdk-bootstrap.js',import.meta.url),'utf8')});
+   if(itch)this.emitFile({type:'asset',fileName:'vvr-itch-storage.js',source:readFileSync(new URL('./scripts/itch-storage-guard.js',import.meta.url),'utf8')});
+   else this.emitFile({type:'asset',fileName:'vvr-sdk-bootstrap.js',source:readFileSync(new URL('./scripts/portal-sdk-bootstrap.js',import.meta.url),'utf8')});
    this.emitFile({type:'asset',fileName:'vvr-portal-loading.css',source:readFileSync(new URL('./scripts/portal-loading.css',import.meta.url),'utf8')});
    if(target==='gamepix'&&!hostPreview)this.emitFile({type:'asset',fileName:'vvr-gamepix-config.js',source:"window.GamePixConfig={lifecycle:'manual'};\n"});
    if(target==='playgama')this.emitFile({type:'asset',fileName:'playgama-bridge-config.json',source:'{}\n'});
@@ -220,7 +221,7 @@ export default mergeConfig(standard,defineConfig({
    const found=[...html.matchAll(pattern)];if(found.length!==1)throw Error('Expected one built static game module, found '+found.length);
    const entry=found[0][1];if(!entry.startsWith('./assets/'))throw Error('Unexpected built module path: '+entry);
    const loader='<div id="vvr-portal-loading" class="vvr-portal-loading" data-phase="sdk"><div class="vvr-portal-loading-inner"><h1>VIKING VS ROME</h1><div class="vvr-portal-spinner" aria-hidden="true"></div><p id="vvr-portal-loading-message" role="status" aria-live="polite">Loading game services…</p></div></div>';
-   if(itch)return html.replace('</head>','<link rel="stylesheet" href="./vvr-portal-loading.css"></head>')
+   if(itch)return html.replace('<title>','<script src="./vvr-itch-storage.js"></script><title>').replace('</head>','<link rel="stylesheet" href="./vvr-portal-loading.css"></head>')
     .replace('<div id="root"></div>',loader.replace('Loading game services…','Local QA only · Loading…')+'<div id="root" inert aria-busy="true"></div>');
    if(release){
     // Playgama required steps: Bridge is the first script of <head>, and nothing of the game loads or shows before initialize().

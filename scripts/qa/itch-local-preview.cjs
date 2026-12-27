@@ -71,7 +71,28 @@ async function scenario(browser,width,height,locale){
   console.log('Local itch guest: first battle, manual pause, reload, isolated save, no external requests PASS',width,height,locale);
  }finally{await context.close()}
 }
-(async()=>{await listenHost();let browser;try{browser=await chromium.launch({args:['--no-sandbox']});
+// The browser may forbid storage inside itch.io's frame: the game still opens, says so, and plays from memory.
+async function forbidden(browser,width,height,locale,words){
+ const context=await browser.newContext({viewport:{width,height},locale,isMobile:true,hasTouch:true}),errors=[];
+ await context.route('**/*',route=>{const u=new URL(route.request().url());return u.origin===host||u.origin===origin||u.protocol==='data:'||u.protocol==='blob:'?route.continue():route.abort()});
+ await context.addInitScript(o=>{if(location.origin!==o)return;for(const name of ['localStorage','sessionStorage'])Object.defineProperty(window,name,{configurable:true,get(){throw new DOMException('Access is denied for this document.','SecurityError')}})},origin);
+ try{
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(host+'/preview');
+  const frame=await page.locator('iframe').elementHandle().then(el=>el.contentFrame());
+  await frame.waitForFunction(()=>window.__VVR_PORTAL_TEST__?.().interactive,{},{timeout:45000,polling:100});
+  const note=frame.locator('#vvr-portal-unsaved');await note.waitFor();assert.match(await note.innerText(),words);
+  const box=await note.boundingBox();assert.ok(box.x>=0&&box.x+box.width<=width&&box.y>=0,'Note outside the screen');
+  assert.equal(await frame.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/itch-forbidden-'+width+'.png'});
+  await note.locator('button').last().click();assert.equal(await note.count(),0);
+  await frame.locator('button.central').click();
+  await frame.waitForFunction(()=>window.__VVR_PORTAL_TEST__().kills>0,{},{timeout:90000});
+  assert.equal(await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().recoveryRequired),false);assert.deepEqual(errors,[]);
+  console.log('Local itch guest: storage forbidden, visit in memory, said openly PASS',width,height,locale);
+ }finally{await context.close()}
+}
+(async()=>{await listenHost();let browser;try{browser=await chromium.launch({args:['--no-sandbox'],executablePath:process.env.CHROMIUM_PATH||undefined});
  await scenario(browser,390,844,'en-US');
  await scenario(browser,800,450,'ru-RU');
+ await Promise.all([forbidden(browser,320,568,'ru-RU',/не сохранится/),forbidden(browser,390,844,'en-US',/will not be saved/)]);
 }finally{await browser?.close();await new Promise(resolve=>hostServer.close(resolve))}})().catch(err=>{console.error(err);process.exitCode=1});
