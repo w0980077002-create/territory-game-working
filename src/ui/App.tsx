@@ -15,6 +15,7 @@ import {RuneWorkshop} from './RuneWorkshop';
 import {useShallow} from 'zustand/react/shallow';
 import {lazy,Suspense,useMemo} from 'react';
 import {GiftHorn} from './GiftHorn';
+import {NextHeroStep} from './NextHeroStep';
 import {hornRefillDue} from '../core/store';
 import {CompactFilter} from './CompactFilter';
 import {Backpack,type BackpackTab,type BackpackView} from './Backpack';
@@ -434,6 +435,17 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
  {panel==='quests'&&<>
   <GameTabs label="Журнал героя" value={journal} items={[['tasks','Задания'],['path','Путь героя'],['achievements','Достижения']]} onChange={setJournal}/>
   {journal==='tasks'&&<>
+   <NextHeroStep p={p} onAction={step=>{
+    if(step.kind==='trophy'&&step.itemId){g.select(step.itemId);return}
+    if(step.kind==='chapter'){g.claim('mission',p.mission);return}
+    if(step.kind==='gift'){goFromQuest('rewards');return}
+    if(step.kind==='daily'||step.kind==='weekly'){
+     setQuestTab(step.kind==='daily'?'day':'week');
+     requestAnimationFrame(()=>document.querySelector('.quest-board')?.scrollIntoView({block:'start'}));
+     return;
+    }
+    g.open(null);
+   }}/>
    {currentLegend&&<PanelIntro icon="map" title={currentLegend}>Шесть регионов открываются снова, с более сильными врагами. Продолжайте поход: проходите волны, побеждайте боссов и забирайте награды за этапы.</PanelIntro>}
    {chapterReward}
    <FirstRegionTip p={p} onOpen={()=>goFromQuest('relic')}/>
