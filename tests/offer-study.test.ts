@@ -1,13 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import catalog from '../src/data/shop-bundles.json';
 import {VIP_GIFT} from '../src/core/vip';
-import {giftReward} from '../src/saga/gift';
+import {giftReward,type AdminGift} from '../src/saga/gift';
 import {heroTracks} from '../src/saga/soloProgress';
 import {dailyGift} from '../src/saga/events';
 
 const read=(path:string)=>readFileSync(path,'utf8');
+const catalog:{sku:string;stars:number;max_stage:number|null;title:string;value:number;gift:AdminGift}[]=JSON.parse(read('src/data/shop-bundles.json'));
 const html=read('docs/qa/phase2/offers/preview.html');
 const plans:Record<string,number[][]>=JSON.parse(html.match(/const plans=(.*);/)![1]);
 const weights:number[]=JSON.parse(html.match(/const weights=(.*);/)![1]);
@@ -33,7 +33,7 @@ test('three day splits use catalog weights and actual gift conversion at two sta
   assert.deepEqual(total,expected);
   assert.equal(total.reduce((s,v,i)=>s+weights[i]*v,0),value);
   for(const stage of [1,21]){
-   const [gems,gold,regionMats,seal,shard]=total;
+   const [gems,gold,regionMats,seal,shard]:number[]=total;
    const r=giftReward({gems,gold,regionMats,res:{seal,shard}},{stage});
    assert.equal(Object.values(r.mats!)[0],regionMats);
    if(price===250)assert.deepEqual(r,giftReward(b.gift,{stage}));
