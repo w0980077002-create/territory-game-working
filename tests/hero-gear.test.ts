@@ -227,3 +227,46 @@ test('early hunt boots retain identity, upgrade and protection after real reforg
  assert.ok(salvageRestriction(saved,later));
  assert.equal(soloSetCounts(saved).crag,1);
 });
+
+test('manual phase floor: a zero-damage sword hit cannot heal, shield or spend a counter',()=>{
+ g().setClass('berserker');selectSet('sun');
+ for(let i=0;i<6;i++){assert.ok(forgePart('sun',i));g().equip(artKey('sun',i))}
+ g().mutate(p=>{p.stage=21;p.wave=5});
+ const b=new Battle({getContext:()=>({})} as unknown as HTMLCanvasElement);
+ try{
+  b.spawn();b.toggle();b.phase='fight';b.intro=0;
+  const u=b.units[0];u.atk=1;u.guard=0;
+  assert.ok(b.scripted);
+  b.hit(u,u.max*2);
+  assert.ok(u.hp>0&&u.hp<u.max);
+  b.hp=.75*b.maxHp;b.perk.sunGuard=1;
+  const before={hp:b.hp,shield:b.shield,perk:{...b.perk}};
+  assert.equal(b.hit(u,100,false,'white','hero'),0);
+  assert.deepEqual({hp:b.hp,shield:b.shield,perk:b.perk},before);
+ }finally{b.destroy()}
+});
+
+for(const id of heroIds)test(id+' tiers are exclusive to the specialist and survive save round trip',()=>{
+ const hero=heroSets[id].hero;
+ g().setClass(hero);selectSet(id);
+ for(let i=0;i<6;i++){
+  assert.ok(forgePart(id,i));g().equip(artKey(id,i));
+  const p=parseSave(exportSave(),true)!;
+  assert.equal(soloSetCounts(p)[id],i+1);
+  const plain=structuredClone(p);
+  for(const slot of parts)if(plain.equipment[slot]?.set===id)delete plain.equipment[slot]!.set;
+  const s=stats(p),base=stats(plain);
+  if(i===0)assert.deepEqual(s,base);
+  if(i>=1){
+   if(id==='sun')assert.ok(s.hp>base.hp);
+   if(id==='jade')assert.ok(s.skillDamage>base.skillDamage);
+   if(id==='crag'){
+    assert.ok(s.crit>base.crit);
+    assert.equal(s.aspd>base.aspd,i>=3);
+    assert.equal(s.critDamage>base.critDamage,i>=3);
+   }
+  }
+  p.heroClass=plain.heroClass=hero==='ranger'?'runologist':'ranger';
+  assert.deepEqual(stats(p),stats(plain));
+ }
+});
