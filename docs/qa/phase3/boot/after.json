@@ -1,0 +1,92 @@
+[
+  {
+    "lang": "ru",
+    "width": 390,
+    "ready": 1419,
+    "tap": 1774,
+    "mountains": 2928,
+    "reserve": 0,
+    "bytes": 0
+  },
+  {
+    "lang": "ru",
+    "width": 320,
+    "ready": 1025,
+    "tap": 1516,
+    "mountains": 563,
+    "reserve": 0,
+    "bytes": 0
+  },
+  {
+    "lang": "ru",
+    "width": 360,
+    "ready": 1023,
+    "tap": 1417,
+    "mountains": 551,
+    "reserve": 0,
+    "bytes": 0
+  },
+  {
+    "lang": "ru",
+    "width": 430,
+    "ready": 859,
+    "tap": 1372,
+    "mountains": 383,
+    "reserve": 0,
+    "bytes": 0
+  },
+  {
+    "lang": "ru",
+    "width": 1280,
+    "ready": 1279,
+    "tap": 1798,
+    "mountains": 499,
+    "reserve": 0,
+    "bytes": 0
+  },
+  {
+    "lang": "en",
+    "width": 390,
+    "ready": 1584,
+    "tap": 2055,
+    "mountains": 2976,
+    "reserve": 0,
+    "bytes": 0
+  },
+  {
+    "lang": "en",
+    "width": 320,
+    "ready": 839,
+    "tap": 1482,
+    "mountains": 586,
+    "reserve": 0,
+    "bytes": 0
+  },
+  {
+    "lang": "en",
+    "width": 360,
+    "ready": 1031,
+    "tap": 1528,
+    "mountains": 688,
+    "reserve": 0,
+    "bytes": 0
+  },
+  {
+    "lang": "en",
+    "width": 430,
+    "ready": 955,
+    "tap": 1364,
+    "mountains": 434,
+    "reserve": 0,
+    "bytes": 0
+  },
+  {
+    "lang": "en",
+    "width": 1280,
+    "ready": 801,
+    "tap": 1330,
+    "mountains": 405,
+    "reserve": 0,
+    "bytes": 0
+  }
+]
