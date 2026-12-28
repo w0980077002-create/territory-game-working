@@ -20,6 +20,9 @@ function trial(source:Player,id:HeroSet,seed:number,auto:boolean,old:boolean,str
  if(stress){p.stage=stress;p.wave=5;p.world=freshWorld(seed);
   p.runes[1]=1; // matched defensive Call in stress tests only
  }
+ // The regional control never forged hero pieces. Its cloned fixture must not
+ // carry a receipt for the six identities being replaced below.
+ if(old&&p.saga)delete p.saga.box.hunt;
  if(old)for(const slot of parts){
   const item=p.equipment[slot]!;
   item.id='regional-'+slot;item.set=legacy[id];delete item.perk;

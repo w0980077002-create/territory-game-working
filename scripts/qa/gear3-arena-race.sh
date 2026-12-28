@@ -47,3 +47,31 @@ test "$(recovery)" = "$latest"
 test "$(db -c "select (public.vvr_snapshot_read('$player',false)->>'raw')::jsonb->>'level'")" = 99
 test "$(db -c "select count(*) from vvr.arena_gear_checks")" = 4
 echo 'PASS PG17: owner, expiry, both device orders, parallel submissions, third-session recovery'
+# CAS rejects stale revisions but cannot reject damage after the old reader refreshes.
+# Keep this reproducer until there is a separately approved authoritative ledger.
+db <<'SQL'
+do $$
+declare
+ player uuid := '00000000-0000-4000-8000-000000000001';
+ good text := '{"version":1,"inventory":[{"id":"sun-boots","upgrade":7}],"saga":{"box":{"hunt":{"made":["sun-boots"]}}}}';
+ bad text := '{"version":1,"inventory":[],"saga":{"box":{"hunt":{"made":["sun-boots"]}}}}';
+ winner text;loser text;r integer:=3;request uuid;
+begin
+ foreach winner in array array[good,bad] loop
+  loser:=case when winner=good then bad else good end;
+  request:=gen_random_uuid();
+  perform public.vvr_snapshot_store(player,r,request,winner);
+  begin
+   perform public.vvr_snapshot_store(player,r,gen_random_uuid(),loser);
+   raise exception 'stale revision accepted';
+  exception when unique_violation then
+   if sqlerrm<>'snapshot_revision_conflict' then raise; end if;
+  end;
+  r:=r+1;
+  if (public.vvr_snapshot_read(player,false)->>'raw') is distinct from winner then raise exception 'wrong third read'; end if;
+  if public.vvr_snapshot_store(player,r-1,request,winner)<>r then raise exception 'retry changed revision'; end if;
+ end loop;
+ if (public.vvr_snapshot_read(player,true)->>'raw') is distinct from good then raise exception 'protected backup unavailable'; end if;
+end $$;
+SQL
+echo 'HOLD reproduced: latest-revision legacy damage is accepted, previous copy still contains upgrade 7'
