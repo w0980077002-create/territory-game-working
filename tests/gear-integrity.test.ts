@@ -17,7 +17,7 @@ function setup(){
 }
 function pad(p:Player,size:number){
  const b=sagaOf(p).box;
- b.padding=Array.from({length:223},()=> 'x'.repeat(398));
+ b.padding=Array.from({length:224},()=> 'x'.repeat(398));
  b.extra='';
  const length=JSON.stringify(b).length;
  b.extra='x'.repeat(size-length);
@@ -55,6 +55,27 @@ test('legacy box budget includes hunt and protects previous bytes when a commit 
  const before=localStorage.getItem(SAVE_KEY);
  assert.equal(game().mutate(q=>{q.saga!.box=p.saga!.box}),false);
  assert.equal(localStorage.getItem(SAVE_KEY),before);
+});
+test('legacy reader drops only the oversized box without hunt',()=>{
  const old=freshPlayer();sagaOf(old).box={};pad(old,90001);
- assert.ok(!parseSave(JSON.stringify(old),true));
+ const read=parseSave(JSON.stringify(old),true);
+ assert.ok(read);assert.deepEqual(read.saga?.box,{});
+});
+test('legacy profile without hunt keeps saving above the read budget',()=>{
+ const old=freshPlayer();sagaOf(old).box={};pad(old,90001);
+ useGame.setState({p:old,panel:null,recoveryRequired:false,storageError:false});
+ const gold=old.gold;
+ assert.ok(game().mutate(q=>{q.gold++}));
+ assert.equal(game().storageError,false);
+ assert.equal(JSON.parse(localStorage.getItem(SAVE_KEY)!).gold,gold+1);
+});
+for(const hunt of [false,true])test('plain trims oversized strings before budget checks, hunt='+hunt,()=>{
+ const p=hunt?setup():freshPlayer();
+ sagaOf(p).box.note='x'.repeat(95000);
+ const read=parseSave(JSON.stringify(p),true);
+ assert.ok(read);assert.equal(read.saga?.box.note,'x'.repeat(400));
+ assert.deepEqual(read.saga?.box.hunt,p.saga?.box.hunt);
+ useGame.setState({p,panel:null,recoveryRequired:false,storageError:false});
+ assert.ok(game().mutate(q=>{q.gold++}));
+ assert.equal(parseSave(localStorage.getItem(SAVE_KEY),true)?.saga?.box.note,'x'.repeat(400));
 });

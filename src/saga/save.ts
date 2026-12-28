@@ -30,7 +30,7 @@ function plain(v:unknown,depth=0):unknown{
  return null;
 }
 // Same budget as the oldest supported reader. Hunt is not exempt.
-export function fitsSagaBox(box:Record<string,unknown>){
+function fitsSagaBox(box:Record<string,unknown>){
   const squad=box.squad as {v?:number}|undefined;
   // The expanded follower records have their own allowance so migration cannot evict the other boxes.
   const followerAllowance=squad?.v===1||squad?.v===2?JSON.stringify(squad).length:0;
