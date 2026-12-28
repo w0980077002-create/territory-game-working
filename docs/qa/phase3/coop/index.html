@@ -1,0 +1,54 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>VVR · TEST_ONLY</title>
+<style>
+*{box-sizing:border-box}body{background:#081924;color:#edf4f8;font:16px/1.45 system-ui;margin:0;padding:16px}
+main{max-width:420px;margin:6vh auto}section{border:1px solid #90724c;border-radius:18px;padding:20px;background:linear-gradient(140deg,#1c3846,#15242f)}
+h1{font: bold 28px Georgia;color:#ffda95;margin:10px 0}small{color:#b2d0de;letter-spacing:1px}b{display:block;font-size:21px}
+progress,button,select{width:100%;accent-color:#edbd72}button,select{margin-top:12px;padding:10px;min-height:46px;background:#f6cd88;border:none;border-radius:9px;font:inherit;color:#142937;font-weight:bold}select{background:#234053;color:white}footer{margin:24px 0}
+</style>
+<main><small>VVR / TEST_ONLY · PG17</small><section>
+<h1></h1><p role="status"></p><div hidden id="stats"><span></span><b></b><progress></progress><p></p></div>
+<button></button></section><footer><label><span></span><select></select></label><button id="lang">English</button></footer></main>
+<script>
+const $=s=>document.querySelector(s),en=location.search==='?en',t=(a,b)=>en?b:a;
+document.documentElement.lang=en?'en':'ru';
+$('#lang').textContent=t('English','Русский');
+$('#lang').onclick=()=>location.search=en?'?ru':'?en';
+const states={
+ pending:t('Ждём подтверждения сервера','Awaiting server confirmation'),
+ solo:t('Без дружины. Можно посмотреть список без вступления.','No guild. Browse without joining.'),
+ empty:t('Список дружин пуст','No guilds listed'),
+ offline:t('Нет сети','Offline'),
+ denied:t('403 · Доступ закрыт','403 · Access denied'),
+ timeout:t('Сервер не ответил вовремя','Request timed out'),
+ old:t('В ответе нет данных задания','Quest data missing'),
+ sample:t('Снимок из тестовой базы','Test database snapshot')
+};
+$('label span').textContent=t('Проверить состояние','Preview state');
+for(const [key,text] of Object.entries(states))$('select').add(new Option(text,key));
+const count=x=>Number.isSafeInteger(x)&&x>=0;
+function render(mode,view=window.pgFixture){
+ const {boss,quest}=view||{};
+ const valid=mode==='sample'&&boss?.active===true&&boss.status==='open'&&!!boss.id&&boss.id===quest?.id&&
+  count(quest.damage)&&count(quest.target)&&quest.target>0&&count(boss.me?.damage);
+ $('h1').textContent=t('Дружина против босса','Guild vs World Boss');
+ $('[role=status]').textContent=mode==='sample'&&!valid?states.pending:states[mode];
+ $('#stats').hidden=!valid;
+ if(valid){
+  $('#stats span').textContent=t('Урон дружины','Guild damage');
+  $('b').textContent=quest.damage+' / '+quest.target;
+  $('progress').max=quest.target;$('progress').value=quest.damage;
+  $('#stats p').textContent=t('Мой урон по боссу','My boss damage')+' · '+boss.me.damage;
+ }
+ const browse=mode==='solo';
+ $('button').textContent=valid?t('Посмотреть босса','View boss'):browse?t('Посмотреть дружины','Browse guilds'):t('Повторить','Retry');
+ $('button').onclick=()=>{
+  if(!valid&&!browse){$('select').value='pending';render('pending');return}
+  $('h1').textContent=valid?t('Мировой босс','World Boss'):t('Дружины','Guilds');
+  $('[role=status]').textContent=valid?t('Приключения → Мировой босс. Бой в макете недоступен.','Adventure → World Boss. Preview excludes combat.'):states.empty;
+  $('button').textContent=t('Назад','Back');$('button').onclick=()=>render(mode,view);
+ };
+}
+$('select').onchange=e=>render(e.target.value);render('pending');
+</script></html>
