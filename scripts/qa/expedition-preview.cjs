@@ -28,6 +28,7 @@ async function scenario(browser,width,height,lang,full,bridge=false){
   async function win(n,lair=false){
    const before=await state(page);
    await page.locator('[data-expedition-battle]').tap();
+   await page.locator('[data-panel="item"], [data-panel="adventure"], [data-panel="lair"]').first().waitFor();
    if(await page.evaluate(()=>window.__lootborn.useGame.getState().panel==='item')){
     await page.locator('.item-decisions button').nth(1).tap();
     await page.waitForFunction(()=>!window.__lootborn.useGame.getState().panel);
