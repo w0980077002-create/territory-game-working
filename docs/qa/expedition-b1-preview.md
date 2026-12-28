@@ -1,4 +1,19 @@
-# B1 expedition test-only slice
-Start `npm run dev`, open `http://localhost:5173/?testProfile=expedition`, reach Events (existing unlock) and choose Tracks of the Roman convoy. The forest requires three actual campaign victories; the bridge requires one actual campaign boss. After the first goal, choose an escort (two further campaign wins) or explore the watchtower (one further boss). The second counter baseline is captured at the choice, not at day start. A finished route cannot restart on the same UTC day, including a route finished after midnight. An active route persists across reload. No new currency, grant, player save field, battle mode, entitlement, offline proof, production or portal entry is introduced. The isolated preview stores only its narrative state separately under the isolated profile key. No additional prizes; existing campaign loot is unchanged. The helper counts existing Solo counters, not trusted server authority. The preview is DEV only and localhost only, and cannot be opened via a production query parameter. This is not a new battle map and not a completed production expedition system.
+# B1 · Следы римского обоза · DEV TEST_ONLY
 
-Test: `node --import tsx --test tests/expedition-preview.test.ts`. UI: generate fixtures, run dev, then `node scripts/qa/expedition-preview.cjs` (fixture exposes existing Events, followed by genuine campaign victories; not a clean-character onboarding test). Next iteration after evaluation: actual branch-specific encounters and authored art via coordinated Battle owner, optional server-checked cosmetic badge only after real grant/persistence design. Do not enable in live or portal build.
+В dev-сборке на localhost открыть `?testProfile=expedition`, затем обычный экран событий. Профиль изолирован. В production и при параметре hero входа нет. Время прохождения зависит от силы героя, скорости боя и вмешательства игрока. Никакого ускорения, искусственного ожидания или награды за маршрут.
+
+| Участок | Безопасный путь | Рискованный путь |
+|---|---|---|
+| К обозу | Лес, 3 победы кампании | Мост, 2 победы кампании и победа в Логове |
+| Назад | Сопровождение, 2 новые победы кампании | Сторожка, новая победа кампании и новая победа в Логове |
+
+Только прирост win:campaign и win:dungeon после выбора. Счётчики разделены и ограничены целью участка. Поражение, рейд, переход и избыточная победа первого участка не заменяют второе решение. Выбор открывает путь к существующему окну. Вход и бой подтверждает игрок. Стоимость взята из lairRules.entry. Работают только штатные трофеи тестового героя. При нехватке Хаосита можно продолжить позже.
+
+Старый начатый вариант хранит условие по боссам до завершения. Локальная запись под ключом профиля, Web Locks и проверка предыдущего состояния защищают решение от конкурирующих вкладок. Отказ хранилища или отсутствие блокировок не публикуют ложный прогресс. Повтор на следующий день UTC после завершения. Не синхронизируется между устройствами. Ни даты устройства, ни это хранилище не дают права на серверную награду.
+
+## Проверки
+
+- `node --import tsx --test tests/expedition-preview.test.ts`
+- `node --import tsx scripts/qa/fixtures.ts`, затем dev-сервер на 127.0.0.1 и BASE_URL с завершающим слешем.
+- `node scripts/qa/expedition-preview.cjs` для двух маршрутов и `MATRIX=1 node scripts/qa/expedition-preview.cjs` для RU/EN 320, 360, 390, 430, 1280. OUT — существующий каталог снимков. Продвинутый тестовый герой из ui-fixture, не метрика новой аудитории.
+- `node scripts/qa/expedition-restart.cjs` для второй вкладки, поражения слабого героя, повтора и перезагрузки.

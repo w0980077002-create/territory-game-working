@@ -1,11 +1,13 @@
-import {useState} from 'react';
+import {useUtcDay} from './useUtcDay';
+import {lairRules} from '../saga/lair';
+import {useEffect,useState} from 'react';
 import type {Player} from '../core/types';
 import {useGame} from '../core/store';
 import {SAVE_KEY} from '../core/profile';
 import {count} from '../saga/save';
 import {lang} from '../i18n';
 import copy from '../i18n/expedition-preview.json';
-import {canStartExpedition,chooseExpeditionEnding,expeditionDay,expeditionProgress,finishExpedition,parseExpedition,startExpedition,type Expedition,type Choice,type Route} from '../saga/expeditionPreview';
+import {canStartExpedition,chooseExpeditionEnding,expeditionProgress,finishExpedition,parseExpedition,startExpedition,type Expedition,type Choice,type Route} from '../saga/expeditionPreview';
 import {CardDialog} from './SagaUI';
 import {Icon} from './Icon';
 
@@ -16,34 +18,58 @@ export const expeditionPreviewEnabled=import.meta.env.DEV&&typeof window!=='unde
 const key=SAVE_KEY+':expedition-preview-v1';
 const read=()=>{try{return parseExpedition(localStorage.getItem(key))}catch{return null}};
 export function ExpeditionPreview({p,onClose}:{p:Player;onClose:()=>void}){
- const [s,setS]=useState(read),[error,setError]=useState(false),w=copy[lang],day=expeditionDay();
- const counters={campaign:count(p,'win:campaign'),bosses:p.bosses};
+ const [s,setS]=useState(read),[error,setError]=useState(false),w=copy[lang],day=useUtcDay();
+ useEffect(()=>{
+  const refresh=(event:StorageEvent)=>{if(event.key===key)setS(read())};
+  window.addEventListener('storage',refresh);
+  return ()=>window.removeEventListener('storage',refresh);
+ },[]);
+ const counters={campaign:count(p,'win:campaign'),bosses:p.bosses,dungeon:count(p,'win:dungeon')};
  const next=(state:Expedition|null)=>{
   if(!state)return;
-  try{localStorage.setItem(key,JSON.stringify(state));setS(state);setError(false)}catch{setError(true)}
+  const write=()=>{
+   const raw=localStorage.getItem(key),current=parseExpedition(raw);
+   if((raw!==null&&!current)||JSON.stringify(current)!==JSON.stringify(s)){
+    setS(current);setError(true);return;
+   }
+   localStorage.setItem(key,JSON.stringify(state));setS(state);setError(false);
+  };
+  // Serialize choices across same-origin tabs. Refuse an unsafe write when unsupported.
+  if(!navigator.locks){setError(true);return}
+  void navigator.locks.request(key,write).catch(()=>setError(true));
  };
  const start=(route:Route)=>next(startExpedition(s,route,counters,day));
  const choice=(path:Choice)=>{if(s)next(chooseExpeditionEnding(s,path,counters))};
  const goal=s&&expeditionProgress(s,counters);
  const newRoute=canStartExpedition(s,day);
- const goBattle=()=>useGame.getState().open(null);
+ const leg=goal&&'lairLeft' in goal?goal:null;
+ const needsLair=leg?.lairLeft===1&&leg.campaignLeft===0;
+ const pending=p.rewardOffer&&!p.rewardOffer.resolved?p.rewardOffer.itemId:null;
+ const goBattle=()=>{
+  const g=useGame.getState();
+  if(pending)g.select(pending);
+  else g.open(needsLair?'lair':'adventure');
+ };
+ const cost=w.cost+' '+lairRules.entry;
  return <CardDialog className="game-detail" title={w.title} onClose={onClose}>
   <div className="bonus-card"><b>{w.preview}</b><small>{w.noSave}</small></div>
   {newRoute?<><p>{s?w.newDay:w.intro}</p><div className="game-actions">
    <button type="button" className="action" data-expedition-route="forest" onClick={()=>start('forest')}>{w.forest}</button>
    <button type="button" className="action secondary" data-expedition-route="bridge" onClick={()=>start('bridge')}>{w.bridge}</button>
-  </div><p><Icon name="map"/> {w.forestDetail}</p><p><Icon name="shield"/> {w.bridgeDetail}</p></>
+  </div><p><Icon name="map"/> {w.forestDetail}</p><p><Icon name="shield"/> {w.bridgeDetail} {cost}</p></>
   :s?.finished?<><div data-expedition-phase="done" className="bonus-card"><b>{s.choice==='escort'?w.doneEscort:w.doneScout}</b><small>{w.returnTomorrow}</small></div></>
   :s&&goal&&<div data-expedition-phase={s.choice?'return':'outbound'}>
    <div className="bonus-card"><b>{s.route==='forest'?w.forest:w.bridge}{s.choice?' · '+(s.choice==='escort'?w.escort:w.scout):''}</b>
-    <span>{goal.key==='campaign'?w.campaign:w.bosses} · {goal.value}/{goal.target}</span>
-    <progress className="game-progress" value={goal.value} max={goal.target}/><small>{w.resume}</small></div>
+    <span>{leg?w.progress:goal.key==='campaign'?w.campaign:w.bosses} · {goal.value}/{goal.target}</span>
+    <progress className="game-progress" value={goal.value} max={goal.target}/><small>{w.resume}</small>
+    {leg&&!goal.ready&&<><small>{w.left} · {w.campaign} {leg.campaignLeft} · {w.lair} {leg.lairLeft}</small>
+     {leg.lairLeft===1&&<small>{w.trophy} {p.lairAttempt?w.paid:cost}</small>}</>}</div>
    {goal.ready&&!s.choice?<><p>{s.route==='forest'?w.forestScene:w.bridgeScene}</p><p>{w.next}</p><div className="game-actions">
     <button type="button" className="action" data-expedition-choice="escort" onClick={()=>choice('escort')}>{w.escort}</button>
     <button type="button" className="action secondary" data-expedition-choice="scout" onClick={()=>choice('scout')}>{w.scout}</button>
-   </div><p>{w.escortDetail}</p><p>{w.scoutDetail}</p></>
+   </div><p>{w.escortDetail}</p><p>{w.scoutDetail} {cost}</p></>
    :goal.ready?<button type="button" className="action" data-expedition-finish onClick={()=>next(finishExpedition(s,counters,day))}>{w.finish}</button>
-   :<button type="button" className="action" data-expedition-battle onClick={goBattle}>{w.battle}</button>}
+   :<button type="button" className="action" data-expedition-battle onClick={goBattle}>{pending?w.resolve:needsLair?w.lair:w.battle}</button>}
   </div>}
   {error&&<p role="alert">{w.error}</p>}
  </CardDialog>

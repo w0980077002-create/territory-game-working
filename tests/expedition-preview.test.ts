@@ -36,3 +36,30 @@ test('invalid local preview state, counters and clock rollbacks never silently c
  assert.equal(startExpedition(null,'forest',c(NaN,0),d),null);
  assert.equal(expeditionDay(Date.UTC(2026,11,27,23,59)),d);
 });
+test('bridge and scouting need five distinct victories including two real Lair wins',()=>{
+ const wins=(campaign:number,dungeon:number)=>({campaign,dungeon,bosses:9});
+ const s=startExpedition(null,'bridge',wins(8,2),d)!;
+ assert.equal(expeditionProgress(s,wins(9,3)).value,2);
+ assert.equal(expeditionProgress(s,wins(11,2)).ready,false);
+ assert.equal(chooseExpeditionEnding(s,'scout',wins(9,3)),null);
+ const r=chooseExpeditionEnding(s,'scout',wins(10,3))!;
+ assert.deepEqual(parseExpedition(JSON.stringify(r)),r);
+ assert.equal(expeditionProgress(r,wins(10,3)).value,0);
+ assert.equal(finishExpedition(r,wins(11,3),d),null);
+ assert.equal(finishExpedition(r,wins(10,4),d),null);
+ const done=finishExpedition(r,wins(11,4),tomorrow)!;
+ assert.equal(done.finished,tomorrow);
+ assert.equal(finishExpedition(done,wins(20,5),tomorrow),null);
+ assert.equal(canStartExpedition(done,tomorrow),false);
+});
+test('new choices never count a previous leg twice and do not reset at local midnight',()=>{
+ const c={campaign:30,bosses:5,dungeon:4};
+ const s=startExpedition(null,'forest',c,d)!;
+ assert.equal(expeditionDay(Date.parse('2026-12-28T00:15:00+02:00')),d);
+ assert.equal(expeditionProgress(s,{...c,campaign:31,dungeon:3}).value,0);
+ assert.equal(parseExpedition(JSON.stringify({...s,choice:'scout',second:c})),null);
+ const r=chooseExpeditionEnding(s,'scout',{...c,campaign:33,dungeon:5})!;
+ assert.equal(expeditionProgress(r,{...c,campaign:34,dungeon:5}).ready,false);
+ assert.equal(expeditionProgress(r,{...c,campaign:34,dungeon:6}).ready,true);
+ assert.equal(canStartExpedition(r,tomorrow),false);
+});

@@ -1,8 +1,8 @@
 // Isolated fixture for a reachable campaign, then real taps and real victories. No synthetic progress after launch.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fixture=require('./ui-fixture.cjs');
 const base=process.env.BASE_URL||'http://127.0.0.1:5173/',key='lootborn-codex-v1:test:expedition';
-const state=p=>p.evaluate(()=>{const g=window.__lootborn.useGame.getState();return {wins:g.p.saga?.n['win:campaign']??0,bosses:g.p.bosses,gold:g.p.gold,gems:g.p.gems,mission:g.p.mission,running:g.battle.running,panel:g.panel}});
-async function scenario(browser,width,height,lang,full){
+const state=p=>p.evaluate(()=>{const g=window.__lootborn.useGame.getState();return {dungeon:g.p.saga?.n['win:dungeon']??0,wins:g.p.saga?.n['win:campaign']??0,bosses:g.p.bosses,gold:g.p.gold,gems:g.p.gems,mission:g.p.mission,running:g.battle.running,panel:g.panel}});
+async function scenario(browser,width,height,lang,full,bridge=false){
  const ctx=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:true}),page=await ctx.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await ctx.route('https://telegram.org/**',r=>r.fulfill({body:'',contentType:'application/javascript'}));
@@ -14,25 +14,40 @@ async function scenario(browser,width,height,lang,full){
   await open();const dialog=page.locator('dialog').last();
   assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'dialog fits '+width);
   if(lang==='en')assert.doesNotMatch(await dialog.innerText(),/[а-яё]/i);
-  await page.locator('[data-expedition-route="'+(full?'forest':'bridge')+'"]').tap();
+  const shot=async name=>{if(process.env.OUT)await page.screenshot({path:process.env.OUT+'/'+lang+'-'+width+'-'+name+'.png'})};
+  await shot('choice');
+  await page.locator('[data-expedition-route="'+(bridge?'bridge':'forest')+'"]').tap();
   assert.equal(await page.locator('[data-expedition-choice]').count(),0,'no progress without victory');
   await page.reload();await page.waitForFunction(()=>!!window.__lootborn?.battle);await open();
   await page.locator('[data-expedition-phase="outbound"]').waitFor();
   assert.equal(await page.locator('[data-expedition-route]').count(),0,'route choice persists');
+  await shot('route');
   if(!full)return;
-  async function win(n){
+  async function win(n,lair=false){
    const before=await state(page);
    await page.locator('[data-expedition-battle]').tap();
+   if(await page.evaluate(()=>window.__lootborn.useGame.getState().panel==='item')){
+    await page.locator('.item-decisions button').nth(1).tap();
+    await page.waitForFunction(()=>!window.__lootborn.useGame.getState().panel);
+    await open();await page.locator('[data-expedition-battle]').tap();
+   }
+   if(lair){
+    await page.locator('[data-panel="lair"] .game-tile').first().tap();
+    await page.locator('dialog').last().locator('button.action').first().tap();
+   }else await page.locator('.route-campaign').tap();
    await page.waitForFunction(()=>!window.__lootborn.useGame.getState().panel);
    if(!(await state(page)).running){await page.locator('button.central').tap()}
-   await page.waitForFunction(goal=>(window.__lootborn.useGame.getState().p.saga?.n['win:campaign']??0)>=goal,before.wins+n,{timeout:240000});
+   if(lair)await page.waitForFunction(goal=>(window.__lootborn.useGame.getState().p.saga?.n['win:dungeon']??0)>=goal,before.dungeon+1,{timeout:240000});
+   else await page.waitForFunction(goal=>(window.__lootborn.useGame.getState().p.saga?.n['win:campaign']??0)>=goal,before.wins+n,{timeout:240000});
    await page.waitForFunction(()=>!window.__lootborn.useGame.getState().panel,undefined,{timeout:30000});
+   console.log(lang,width,lair?'lair':'campaign',await state(page));
    await open();
   }
-  await win(3);
-  await page.locator('[data-expedition-choice="escort"]').tap();
+  if(bridge){await win(2);await win(1,true)}else await win(3);
+  await shot('decision');
+  await page.locator('[data-expedition-choice="'+(bridge?'scout':'escort')+'"]').tap();
   assert.equal(await page.locator('[data-expedition-finish]').count(),0,'second leg must earn its own wins');
-  await win(2);
+  if(bridge){await win(1);await win(1,true)}else await win(2);
   await page.locator('[data-expedition-finish]').waitFor();
   const before=await state(page);await page.locator('[data-expedition-finish]').tap();
   await page.locator('[data-expedition-phase="done"]').waitFor();
@@ -41,7 +56,11 @@ async function scenario(browser,width,height,lang,full){
   assert.equal(await page.locator('[data-expedition-finish]').count(),0,'completion once');
   await page.reload();await page.waitForFunction(()=>!!window.__lootborn?.battle);await open();
   await page.locator('[data-expedition-phase="done"]').waitFor();
-  console.log('RU 320 actual 3+2 campaign wins, saved choice, completion and no preview payout PASS');
- }finally{assert.deepEqual(errors,[]);await ctx.close()}
+  await shot('done');
+  console.log(lang,width,bridge?'bridge':'forest','3+2 combat wins, saved choice, no preview payout PASS');
+ }catch(e){if(process.env.OUT)await page.screenshot({path:process.env.OUT+'/failed-'+lang+'.png'});throw e}finally{assert.deepEqual(errors,[]);await ctx.close()}
 }
-(async()=>{const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});try{await scenario(b,320,568,'ru',true);await scenario(b,390,844,'en',false)}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});try{if(process.env.MATRIX){
+ for(const lang of ['ru','en'])for(const width of [320,360,390,430,1280])await scenario(b,width,780,lang,false,true)
+}else if(process.env.BRIDGE)await scenario(b,390,844,'en',true,true);
+else {await scenario(b,320,568,'ru',true);await scenario(b,390,844,'en',true,true)}}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
