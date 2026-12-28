@@ -14,7 +14,7 @@ import type {PlaygamaLifecycleSdk} from './platform/playgamaLifecycle';
 declare const __VVR_PORTAL_RELEASE__:boolean;
 declare const __VVR_GAMEPIX_CANDIDATE__:boolean;
 declare const __VVR_GAMEPIX_HOST_PREVIEW__:boolean;
-type Status={target:string;initialized:boolean;events:string[];error:string|null;crazygames?:CrazyGamesLifecycleSdk};
+type Status={target:string;initialized:boolean;events:string[];error:string|null;unsaved?:boolean;crazygames?:CrazyGamesLifecycleSdk};
 type PlaygamaSdk=PlaygamaLifecycleSdk&{
  setGameLoadingProgress(n:number):void;
  advertisement?:InterstitialAds;
@@ -144,7 +144,7 @@ export function startPortalReal(hooks:Hooks){
  },0)):undefined;
  // Prime the local candidate's initial stage, so loading a save cannot trigger an ad.
  if(gamepixStageBreak)gamepixStageBreak(hooks.read().stage);
- const funnel=__VVR_PORTAL_RELEASE__&&target==='playgama'?createFunnel(hooks.read(),(name,data)=>pg?.analytics?.send?.(name,data)):undefined;
+ const funnel=__VVR_PORTAL_RELEASE__&&target==='playgama'?createFunnel(hooks.read(),(name,data)=>pg?.analytics?.send?.(name,boot!.unsaved&&name==='battle_started'?{...data,unsaved:true}:data)):undefined;
  const unsubscribe=hooks.subscribe(()=>{play();const s=hooks.read();stageBreak?.(s.stage);gamepixStageBreak?.(s.stage);funnel?.(s)});
  async function ready(){
   if(disposed||interactive||boot!.error)return;

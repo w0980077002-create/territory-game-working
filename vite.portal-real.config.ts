@@ -10,7 +10,7 @@ const target=process.env.VVR_PORTAL_PREVIEW;
 if(!isPortalPreviewTarget(target))throw Error('Set VVR_PORTAL_PREVIEW to crazygames, gamepix, playgama or itchio');
 const itch=target==='itchio';
 // Shown in Playgama error reports. Raise it with every new public archive.
-const releaseVersion='r11';
+const releaseVersion='r12';
 const mode=process.env.VVR_PORTAL_MODE??'local';
 if(mode!=='local'&&mode!=='cabinet'&&mode!=='release'&&mode!=='host-preview'&&mode!=='player')throw Error('Unknown portal build mode');
 // Public guest package for real players: no vendor-host fence, QA labels or strict CSP. Playgama only (#81).
