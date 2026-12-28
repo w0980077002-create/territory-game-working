@@ -16,9 +16,10 @@ if(mode!=='local'&&mode!=='cabinet'&&mode!=='release'&&mode!=='host-preview'&&mo
 // Public guest package for real players: no vendor-host fence, QA labels or strict CSP. Playgama only (#81).
 const release=mode==='release';
 if(release&&target!=='playgama')throw Error('Public package is prepared for Playgama only');
-// Clean guest package to upload to CrazyGames or itch.io: no QA labels, vendor-host fence, strict CSP or test hook (#237, #243).
+// Clean guest package to upload to CrazyGames, GamePix or itch.io: no QA labels, vendor-host fence, strict CSP or test hook (#237, #243).
 const upload=mode==='player';
-if(upload&&!itch&&target!=='crazygames')throw Error('Player package is prepared for CrazyGames and itch.io only');
+if(upload&&!itch&&target!=='crazygames'&&target!=='gamepix')throw Error('Player package is prepared for CrazyGames, GamePix and itch.io only');
+const gamepixUpload=upload&&target==='gamepix';
 if(itch&&mode!=='local'&&!upload)throw Error('itch.io has local QA and player packages only');
 // GamePix candidate is strictly local: reuse the redrawn heroes and audio without repurposing a Playgama ZIP or removing the SDK QA host fence.
 const gamepixCandidate=process.env.VVR_GAMEPIX_CANDIDATE==='1';
@@ -26,9 +27,9 @@ if(gamepixCandidate&&(target!=='gamepix'||mode!=='local'))throw Error('GamePix p
 // A separate package for the GamePix cabinet's own Preview: real Player around it, never localhost and never a public release.
 const hostPreview=mode==='host-preview';
 if(hostPreview&&target!=='gamepix')throw Error('Host preview is prepared for GamePix only');
-const gamepixPlayer=gamepixCandidate||hostPreview;
+const gamepixPlayer=gamepixCandidate||hostPreview||gamepixUpload;
 // CrazyGames' cabinet and the itch.io package show the same approved heroes and recorded sound as Playgama and GamePix.
-const guestPlayer=target==='crazygames'&&(mode==='cabinet'||upload)||itch,playerAssets=release||gamepixPlayer||guestPlayer;
+const guestPlayer=target==='crazygames'&&(mode==='cabinet'||upload)||gamepixUpload||itch,playerAssets=release||gamepixPlayer||guestPlayer;
 const cabinet=mode==='cabinet',stripped=cabinet||itch||playerAssets,namespace=upload?'portal-release-v1':itch?'itch-local-qa-v1':release?'portal-release-v1':hostPreview?'gamepix-host-preview-v1':gamepixCandidate?'gamepix-candidate-v1':cabinet?'portal-cabinet-v1':'portal-sdk-test-v1';
 const outDir='.tmp/'+(upload?'portal-player':itch?'itch-local-qa':release?'portal-release':hostPreview?'portal-gamepix-host-preview':gamepixCandidate?'portal-gamepix-candidate':cabinet?'portal-cabinet':'portal-real')+'/'+target;
 const urls={crazygames:'https://sdk.crazygames.com/crazygames-sdk-v3.js',gamepix:'https://integration.gamepix.com/sdk/v3/gamepix.sdk.js',playgama:'https://bridge.playgama.com/v2/stable/playgama-bridge.js',itchio:''} as const;
@@ -48,7 +49,7 @@ const heroWords=[['Стрелы издалека','Камни издалека']
 function exact(code:string,from:string,to:string){if(!code.includes(from))throw Error('SDK test entry changed: '+from);return code.replace(from,to)}
 export default mergeConfig(standard,defineConfig({
  envPrefix:'VVR_REAL_TEST_UNUSED_',
- define:{__VVR_PORTAL_RELEASE__:release,__VVR_GAMEPIX_CANDIDATE__:gamepixPlayer,__VVR_GAMEPIX_HOST_PREVIEW__:hostPreview,__VVR_PORTAL_AUDIO__:JSON.stringify(audioFiles.map(name=>name.slice(0,-4))),__VVR_PORTAL_PREVIEW__:JSON.stringify(target),__ARENA_STAGING__:false,__WORLD_BOSS_URL__:JSON.stringify('')},
+ define:{__VVR_PORTAL_RELEASE__:release,__VVR_GAMEPIX_CANDIDATE__:gamepixPlayer,__VVR_GAMEPIX_HOST_PREVIEW__:hostPreview||gamepixUpload,__VVR_PORTAL_AUDIO__:JSON.stringify(audioFiles.map(name=>name.slice(0,-4))),__VVR_PORTAL_PREVIEW__:JSON.stringify(target),__ARENA_STAGING__:false,__WORLD_BOSS_URL__:JSON.stringify('')},
  build:{outDir,emptyOutDir:true,modulePreload:false},
  plugins:[{
   name:'vvr-real-sdk-local-test-entry',enforce:'pre',
@@ -162,9 +163,9 @@ export default mergeConfig(standard,defineConfig({
   transformIndexHtml:{order:'pre',handler(html){
    const telegram='<script src="https://telegram.org/js/telegram-web-app.js"></script>';
    if(target==='gamepix')html=exact(html,'maximum-scale=1,viewport-fit=cover','maximum-scale=1,user-scalable=no,viewport-fit=cover');
-   const configScript=hostPreview?'<script>'+manualConfig+'</script><script src="'+urls.gamepix+'"></script>':target==='gamepix'?'<script defer src="./vvr-gamepix-config.js"></script>':'';
-   if(release||upload)return exact(exact(exact(exact(html,telegram,''),'<html lang="ru">','<html lang="en">'),'<title>Viking vs Rome · Lootborn Saga</title>','<title>VIKING VS ROME</title>'),
-    'Сражайся в Ледяных вершинах. Добыча, герои и крылья — Viking vs Rome.','Fight the legions, collect gear and lead your Viking hero.');
+   const configScript=hostPreview||gamepixUpload?'<script>'+manualConfig+'</script><script src="'+urls.gamepix+'"></script>':target==='gamepix'?'<script defer src="./vvr-gamepix-config.js"></script>':'';
+   if(release||upload)return exact(exact(exact(exact(exact(html,telegram,''),'<html lang="ru">','<html lang="en">'),'<title>Viking vs Rome · Lootborn Saga</title>','<title>VIKING VS ROME</title>'),
+    'Сражайся в Ледяных вершинах. Добыча, герои и крылья — Viking vs Rome.','Fight the legions, collect gear and lead your Viking hero.'),'<head>','<head>'+configScript);
    if(hostPreview)html=exact(exact(html,'<html lang="ru">','<html lang="en">'),'Сражайся в Ледяных вершинах. Добыча, герои и крылья — Viking vs Rome.','Fight the legions, collect gear and lead your Viking hero.');
    return exact(exact(html,telegram,''),'<head>','<head><meta http-equiv="Content-Security-Policy" content="'+policy+'">'+configScript)
     .replace(/<title>[^<]*/,title=>hostPreview?'<title>VIKING VS ROME · HOST-PREVIEW':title)
@@ -178,7 +179,7 @@ export default mergeConfig(standard,defineConfig({
    if(itch)this.emitFile({type:'asset',fileName:'vvr-itch-storage.js',source:readFileSync(new URL('./scripts/itch-storage-guard.js',import.meta.url),'utf8')});
    else this.emitFile({type:'asset',fileName:'vvr-sdk-bootstrap.js',source:readFileSync(new URL('./scripts/portal-sdk-bootstrap.js',import.meta.url),'utf8')});
    this.emitFile({type:'asset',fileName:'vvr-portal-loading.css',source:readFileSync(new URL('./scripts/portal-loading.css',import.meta.url),'utf8')});
-   if(target==='gamepix'&&!hostPreview)this.emitFile({type:'asset',fileName:'vvr-gamepix-config.js',source:"window.GamePixConfig={lifecycle:'manual'};\n"});
+   if(target==='gamepix'&&!hostPreview&&!gamepixUpload)this.emitFile({type:'asset',fileName:'vvr-gamepix-config.js',source:"window.GamePixConfig={lifecycle:'manual'};\n"});
    if(target==='playgama')this.emitFile({type:'asset',fileName:'playgama-bridge-config.json',source:'{}\n'});
    for(const name of [...audioFiles,...(audioFiles.length?['LICENSE.txt']:[])])
     this.emitFile({type:'asset',fileName:'audio/'+(name==='LICENSE.txt'?'PORTAL-LICENSE.txt':name),source:readFileSync(new URL(name,audioDir))});

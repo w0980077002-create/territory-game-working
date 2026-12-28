@@ -3,7 +3,7 @@
 (function(){
  const script=document.currentScript;
  const target=script.dataset.target, entry=script.dataset.entry, sdkUrl=script.dataset.sdk;
- const mode=script.dataset.mode||'local',release=mode==='release',hostPreview=mode==='host-preview',player=release||hostPreview;
+ const mode=script.dataset.mode||'local',release=mode==='release',hostPreview=mode==='host-preview',player=release||hostPreview||mode==='player'&&target==='gamepix';
  // CrazyGames upload: real players on the site, but its SDK is still loaded here and not in <head>.
  const upload=mode==='player',forPlayers=player||upload;
  const root=document.getElementById('root');
@@ -100,7 +100,7 @@
    if(target!=='gamepix'||location.protocol!=='https:'||window.top===window||!(own(location.hostname.toLowerCase())||around.some(o=>o.startsWith('https://')&&own(new URL(o).hostname))))throw Error('GAMEPIX HOST-PREVIEW ONLY: GamePix Player required');
    if(['hero','testProfile','carnivalDay','launch'].some(k=>new URLSearchParams(location.search).has(k)))throw Error('Test overrides are forbidden in host preview');
   }else if(upload){
-   if(target!=='crazygames')throw Error('Unknown portal');
+   if(!['crazygames','gamepix'].includes(target))throw Error('Unknown portal');
   }else if(!release){
    const domains={crazygames:'crazygames.com',gamepix:'gamepix.com',playgama:'playgama.com'};
    const domain=domains[target],host=location.hostname.toLowerCase(),params=new URLSearchParams(location.search);

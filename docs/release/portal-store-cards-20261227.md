@@ -37,6 +37,7 @@ Playgama сама измерила у R11 6 264 923 байта. Набор ре�
 | Площадка | Для чего | Команда сборки | Файл |
 |---|---|---|---|
 | GamePix | их Preview | `VVR_PORTAL_PREVIEW=gamepix VVR_PORTAL_MODE=host-preview` | `HOST-PREVIEW` |
+| GamePix | модерация и игроки | `VVR_PORTAL_PREVIEW=gamepix VVR_PORTAL_MODE=player` | `VVR-gamepix-UPLOAD.zip` |
 | CrazyGames | загрузка | `VVR_PORTAL_PREVIEW=crazygames VVR_PORTAL_MODE=player` | `VVR-crazygames-UPLOAD.zip` |
 | itch.io | загрузка | `VVR_PORTAL_PREVIEW=itchio VVR_PORTAL_MODE=player` | `VVR-itchio-UPLOAD.zip` |
 

@@ -3,8 +3,10 @@
 // answers two things only: ad outcomes (pause handlers, then resume handlers, then the Promise) and the saved storage of a returning guest.
 // It proves our side of the contract. It is not the real GamePix Preview.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const dir=path.resolve('.tmp/portal-gamepix-host-preview/gamepix'),shots=path.resolve('.tmp/gamepix-host-preview-shots');fs.mkdirSync(shots,{recursive:true});
-const sdkUrl='https://integration.gamepix.com/sdk/v3/gamepix.sdk.js',KEY='lootborn-gamepix-host-preview-v1:gamepix';
+// VVR_PORTAL_MODE=player checks the clean package for players the same way.
+const clean=process.env.VVR_PORTAL_MODE==='player';
+const dir=path.resolve(clean?'.tmp/portal-player/gamepix':'.tmp/portal-gamepix-host-preview/gamepix'),shots=path.resolve(clean?'.tmp/gamepix-upload-shots':'.tmp/gamepix-host-preview-shots');fs.mkdirSync(shots,{recursive:true});
+const sdkUrl='https://integration.gamepix.com/sdk/v3/gamepix.sdk.js',KEY=clean?'lootborn-portal-release-v1:gamepix':'lootborn-gamepix-host-preview-v1:gamepix';
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.mp3':'audio/mpeg','.txt':'text/plain'};
 const progress=fs.readFileSync('.tmp/qa/gamepix-progress.json','utf8'); // npx tsx scripts/qa/gamepix-progress-fixture.ts
 const player='https://www.gamepix.com/preview',game='https://games.gamepix.com/vvr/index.html';
@@ -47,6 +49,12 @@ const silent=async s=>{await s.page.waitForTimeout(700);return (await audio(s.fr
 async function finish(s){assert.deepEqual(await reports(s.page),[],'The SDK complained');assert.equal(await s.frame.evaluate(()=>window.__synth),0,'Synthesized sound');assert.deepEqual(s.errors,[]);assert.deepEqual(s.missing,[]);assert.deepEqual(s.outside,[],'Unexpected external hosts');await s.context.close()}
 // The package opens only in GamePix; also when its files come from a CDN under another name.
 async function fence(browser){
+ if(clean){
+  // Publishers show GamePix games on their own sites, so the package has no host fence; no label of ours may be seen there.
+  const s=await open(browser,{outer:'https://example.org/page',url:'https://cdn.example.net/files/42/index.html'});await ready(s.frame);
+  assert.equal(await s.frame.title(),'VIKING VS ROME');assert.ok(!/preview|\bQA\b|test only/i.test(await s.frame.evaluate(()=>document.body.innerText)),'A label of ours');
+  assert.equal(await s.frame.evaluate(()=>'__VVR_PORTAL_TEST__' in window),false);await finish(s);console.log("clean package: opens on a publisher's page, no label of ours PASS");return;
+ }
  for(const o of [{outer:null},{outer:'https://example.org/page',url:'https://example.net/vvr/index.html'},{outer:'https://gamepix.com.example.org/x',url:'https://fakegamepix.com/vvr/index.html'},{url:game+'?hero=admin'}]){
   const s=await open(browser,o);await s.frame.waitForFunction(()=>window.__VVR_SDK_BOOT__?.error,{},{timeout:20000});await s.page.waitForTimeout(300);
   assert.ok(!s.asked.some(p=>/\/(art|audio)\/|\/assets\/index-[^/]+\.js$/.test(p)),'Game loaded outside GamePix');await s.context.close();
