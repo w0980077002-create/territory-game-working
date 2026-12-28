@@ -46,6 +46,9 @@ const audioFiles=playerAssets&&existsSync(audioDir)?readdirSync(audioDir).filter
 const heroArtDir=new URL('./assets/portal-art/',import.meta.url),heroArtData=new URL('portal-art.json',heroArtDir).pathname;
 const heroWords=[['Стрелы издалека','Камни издалека'],['Arrows from afar','Stones from afar'],['Стрелы замедляют цель','Камни замедляют цель'],['Arrows slow the target','Stones slow the target'],
  ['Воин с крылатым шлемом','Воин в большом шлеме'],['Warrior in a winged helmet','Warrior in an oversized helmet'],['даже при стрельбе из лука','даже издалека'],['even with a bow','even from afar']] as const;
+// The road guest stays in Telegram only. Portal packages carry neither her drawings nor her lines; the caravan itself, its raiders and rewards stay.
+const guest='cappuccina_approved',guestLines=['Балерина Капучина','Балерина Капучина, только утверждённый коричневый вариант','Берегись паутины!'];
+function cut(code:string,from:string,to:string){const begin=code.indexOf(from),end=code.indexOf(to,begin);if(begin<0||end<0)throw Error('Road guest changed: '+from);return code.slice(0,begin)+code.slice(end)}
 function exact(code:string,from:string,to:string){if(!code.includes(from))throw Error('SDK test entry changed: '+from);return code.replace(from,to)}
 export default mergeConfig(standard,defineConfig({
  envPrefix:'VVR_REAL_TEST_UNUSED_',
@@ -219,6 +222,20 @@ export default mergeConfig(standard,defineConfig({
   closeBundle:{order:'post' as const,handler(){
    for(const name of readdirSync(heroArtDir).filter(name=>name.endsWith('.webp')))copyFileSync(new URL(name,heroArtDir),outDir+'/art/'+name);
   }},
+ },{
+  name:'vvr-portal-without-guest',enforce:'pre' as const,
+  transform(code:string,id:string){
+   if(id.endsWith('/src/game/Battle.ts'))return cut(cut(code," if(!dark&&this.phase==='walk'&&!this.director.hidesResident()){"," const actors:Array<")," if(!dark&&this.phase==='victory'&&this.boss)actors.push(",' for(const u of this.units){');
+   if(id.endsWith('/src/game/WorldDirector.ts'))return exact(exact(cut(code,"  list.push({y:742,paint:()=>b.character('"+guest+"'",'  for(const [n,id] of (raiders'),
+    "    else if(ev.kind==='caravan'){b.brain.emote('spot','!',1.8,this.sx(-70),640)}\n",''),"brain.emote('spot','♥',1.6,this.sx(-70),640);",'');
+   if(id.endsWith('/src/data/characters.json')){
+    const all=JSON.parse(code) as {id:string}[],rest=all.filter(c=>c.id!==guest);if(rest.length!==all.length-1)throw Error('Road guest changed: characters');return JSON.stringify(rest);
+   }
+   for(const [file,keys] of [['/src/data/animation-frames.json',[guest]],['/src/i18n/en.json',guestLines]] as const)if(id.endsWith(file)){
+    const all=JSON.parse(code) as Record<string,unknown>;for(const key of keys){if(!(key in all))throw Error('Road guest changed: '+key);delete all[key]}return JSON.stringify(all);
+   }
+  },
+  closeBundle:{order:'post' as const,handler(){rmSync(outDir+'/art/'+guest+'.webp')}},
  }]:[]),{
   name:'vvr-sdk-gated-module-entry',enforce:'post',
   transformIndexHtml:{order:'post',handler(html){

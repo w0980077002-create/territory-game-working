@@ -129,6 +129,8 @@ jobs:
         env:
           VVR_PORTAL_MODE: player
         run: |
+          pip install -q --break-system-packages numpy pillow
+          python3 scripts/prepare_portal_guest.py --check assets/portal-art/animation-bosses.webp
           npx vite build --config vite.portal-real.config.ts
           node scripts/qa/gamepix-dist-audit.mjs .tmp/portal-player/gamepix --sdk-url https://integration.gamepix.com/sdk/v3/gamepix.sdk.js
           python3 scripts/qa/gamepix-host-preview.py

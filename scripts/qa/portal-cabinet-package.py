@@ -1,6 +1,7 @@
 """Conservative preflight + deterministic root-level ZIP. Not platform approval."""
 import hashlib, json, os, pathlib, re, zipfile
 from portal_third_party_check import FONT_FILES, RELEASE_FONT_FILES, verify_dir, verify_zip
+from portal_guest_check import verify_no_guest
 target=os.environ["VVR_PORTAL_PREVIEW"]
 release=os.environ.get("VVR_PORTAL_MODE")=="release"
 upload=os.environ.get("VVR_PORTAL_MODE")=="player"  # clean CrazyGames package for real players
@@ -72,6 +73,7 @@ if player:
     assert all(name in art["clips"] and not same for name,same in heroes.items()), "Old drawing left for a redrawn hero"
     assert all((root/"art"/f"run-{name}.webp").read_bytes()!=(pathlib.Path("public/art")/f"run-{name}.webp").read_bytes() for name in heroes), "Old run drawing left"
     assert (root/"art/animation-allies.webp").read_bytes()!=pathlib.Path("public/art/animation-allies.webp").read_bytes(), "Old shared atlas left"
+    verify_no_guest(root)
     if absent: print("NOT READY FOR UPLOAD, music missing:",", ".join(absent))
 for p in game_js:
     content=p.read_text()

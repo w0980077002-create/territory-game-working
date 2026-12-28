@@ -6,12 +6,14 @@ import zipfile
 import json
 from itch_zip_preflight import preflight
 from portal_third_party_check import RELEASE_FONT_FILES, verify_dir, verify_zip
+from portal_guest_check import verify_no_guest
 
 upload=os.environ.get("VVR_PORTAL_MODE")=="player"
 root=pathlib.Path(".tmp/portal-player/itchio" if upload else ".tmp/itch-local-qa/itchio")
 output=pathlib.Path(".tmp/VVR-itchio-UPLOAD.zip" if upload else ".tmp/VVR-ITCH-LOCAL-QA-NOT-FOR-UPLOAD.zip")
 output.unlink(missing_ok=True)
 manifest=verify_dir(root,"itchio",RELEASE_FONT_FILES)
+verify_no_guest(root)
 files=sorted(root.rglob("*"))
 assert root.is_dir() and not any(p.is_symlink() for p in files)
 html=(root/"index.html").read_text()

@@ -2,9 +2,11 @@
 Never the local candidate or the Playgama ZIP."""
 import hashlib,json,os,pathlib,re,subprocess,zipfile
 from portal_third_party_check import verify_dir,verify_zip,RELEASE_FONT_FILES
+from portal_guest_check import verify_no_guest
 player=os.environ.get("VVR_PORTAL_MODE")=="player"
 root=pathlib.Path(".tmp/portal-player/gamepix" if player else ".tmp/portal-gamepix-host-preview/gamepix")
 verify_dir(root,"gamepix",RELEASE_FONT_FILES)
+verify_no_guest(root)
 html=(root/"index.html").read_text()
 sdk="https://integration.gamepix.com/sdk/v3/gamepix.sdk.js"
 assert ("<title>VIKING VS ROME</title>" if player else "<title>VIKING VS ROME · HOST-PREVIEW</title>") in html and f'data-mode="{"player" if player else "host-preview"}"' in html and 'data-target="gamepix"' in html
