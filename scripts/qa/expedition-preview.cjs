@@ -25,21 +25,27 @@ async function scenario(browser,width,height,lang,full,bridge=false){
   assert.equal(await page.locator('[data-expedition-route]').count(),0,'route choice persists');
   await shot('route');
   if(!full)return;
+  // Separate deliberate actions from App's 350 ms protection against double taps.
+  const deliberate=async selector=>{
+   const button=page.locator(selector).first();
+   await button.waitFor();await button.scrollIntoViewIfNeeded();await page.waitForTimeout(400);
+   await button.tap();
+  };
   async function win(n,lair=false){
    const before=await state(page);
-   await page.locator('[data-expedition-battle]').tap();
+   await deliberate('[data-expedition-battle]');
    await page.locator('[data-panel="item"], [data-panel="adventure"], [data-panel="lair"]').first().waitFor();
    if(await page.evaluate(()=>window.__lootborn.useGame.getState().panel==='item')){
-    await page.locator('.item-decisions button').nth(1).tap();
+    await deliberate('.item-decisions button:nth-child(2)');
     await page.waitForFunction(()=>!window.__lootborn.useGame.getState().panel);
-    await open();await page.locator('[data-expedition-battle]').tap();
+    await open();await deliberate('[data-expedition-battle]');
    }
    if(lair){
     await page.locator('[data-panel="lair"] .game-tile').first().tap();
     await page.locator('dialog').last().locator('button.action').first().tap();
-   }else await page.locator('.route-campaign').tap();
+   }else await deliberate('.route-campaign');
    await page.waitForFunction(()=>!window.__lootborn.useGame.getState().panel);
-   if(!(await state(page)).running){await page.locator('button.central').tap()}
+   if(!(await state(page)).running){await deliberate('button.central')}
    if(lair)await page.waitForFunction(goal=>(window.__lootborn.useGame.getState().p.saga?.n['win:dungeon']??0)>=goal,before.dungeon+1,{timeout:240000});
    else await page.waitForFunction(goal=>(window.__lootborn.useGame.getState().p.saga?.n['win:campaign']??0)>=goal,before.wins+n,{timeout:240000});
    await page.waitForFunction(()=>!window.__lootborn.useGame.getState().panel,undefined,{timeout:30000});
@@ -52,6 +58,11 @@ async function scenario(browser,width,height,lang,full,bridge=false){
   await page.locator('[data-expedition-choice="'+(bridge?'scout':'escort')+'"]').tap();
   await page.locator('[data-expedition-phase="return"]').waitFor();
   assert.equal(await page.locator('[data-expedition-finish]').count(),0,'second leg must earn its own wins');
+  if(bridge){
+   await page.reload();await page.waitForFunction(()=>!!window.__lootborn?.battle);await open();
+   await page.locator('[data-expedition-phase="return"]').waitFor();
+   assert.match(await page.locator('[data-expedition-phase="return"]').innerText(),/watchtower/i);
+  }
   if(bridge){await win(1);await win(1,true)}else await win(2);
   await page.locator('[data-expedition-finish]').waitFor();
   const before=await state(page);await page.locator('[data-expedition-finish]').tap();
@@ -63,7 +74,7 @@ async function scenario(browser,width,height,lang,full,bridge=false){
   await page.locator('[data-expedition-phase="done"]').waitFor();
   await shot('done');
   console.log(lang,width,bridge?'bridge':'forest','3+2 combat wins, saved choice, no preview payout PASS');
- }catch(e){if(process.env.OUT)await page.screenshot({path:process.env.OUT+'/failed-'+lang+'.png'});throw e}finally{assert.deepEqual(errors,[]);await ctx.close()}
+ }catch(e){console.log(await state(page),await page.locator('body').innerText().then(t=>t.slice(-600)));if(process.env.OUT)await page.screenshot({path:process.env.OUT+'/failed-'+lang+'.png'});throw e}finally{assert.deepEqual(errors,[]);await ctx.close()}
 }
 (async()=>{const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});try{if(process.env.MATRIX){
  for(const lang of ['ru','en'])for(const width of [320,360,390,430,1280])await scenario(b,width,780,lang,false,true)
