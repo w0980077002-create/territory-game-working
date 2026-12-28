@@ -26,7 +26,7 @@ type PlaygamaSdk=PlaygamaLifecycleSdk&{
   isPaused?:boolean;
  };
 };
-type Globals=Window&{__VVR_PORTAL_LOADING__?:{finish:()=>void;fail:()=>void};__VVR_SDK_BOOT__?:Status;__VVR_ITCH_STORAGE__?:{blocked:boolean;note:()=>void};CrazyGames?:{SDK:CrazyGamesLifecycleSdk};GamePix?:GamePixLifecycleSdk&{ads?:GamePixAds};bridge?:PlaygamaSdk};
+type Globals=Window&{__VVR_PORTAL_LOADING__?:{finish:()=>void;fail:()=>void};__VVR_SDK_BOOT__?:Status;__VVR_ITCH_STORAGE__?:{blocked:boolean;note:()=>void};CrazyGames?:{SDK:CrazyGamesLifecycleSdk};GamePix?:GamePixLifecycleSdk&{ads?:GamePixAds;on?:{soundOff?:()=>void;soundOn?:()=>void};happyMoment?(type:string):void};bridge?:PlaygamaSdk};
 type PreviewState={running:boolean;panel:string|null;kills:number;stage:number;recoveryRequired:boolean};
 type Hooks={read:()=>PreviewState;subscribe:(handler:()=>void)=>()=>void;saveKey:string;
  pause:()=>void;resume:()=>void;audio:()=>void;validateSave:(raw:string)=>boolean};
@@ -85,6 +85,9 @@ export function startPortalReal(hooks:Hooks){
    else if(gp.events.off)handlers.push(()=>gp.events.off?.(event,callback));
    else throw Error('GamePix event registration failed');
   }
+  // The Player's own sound button. Assigned, not subscribed: with events.on alone the SDK still reports "has not been declared".
+  const sound=gp.on;
+  if(sound){sound.soundOff=()=>setMuted(true);sound.soundOn=()=>setMuted(false);handlers.push(()=>{delete sound.soundOff;delete sound.soundOn})}
  }
  if(target==='crazygames'){
   // Sound switched off on the site stays off here, whatever the game's own button says.
@@ -135,7 +138,9 @@ export function startPortalReal(hooks:Hooks){
  // The local-only GamePix candidate exercises the actual v3 API, never another portal's ads.
  const gamepixAd=__VVR_GAMEPIX_CANDIDATE__&&target==='gamepix'?createGamePixInterstitial(gp?.ads,__VVR_GAMEPIX_HOST_PREVIEW__?60000:0):undefined;
  const gamepixStageBreak=gamepixAd?createStageBreak(()=>setTimeout(()=>{
-  if(interactive&&!disposed&&!portalHeld())void gamepixAd();
+  if(!interactive||disposed||portalHeld())return;
+  try{gp?.happyMoment?.('level_complete')}catch{/* an optional signal never stops the game */}
+  void gamepixAd();
  },0)):undefined;
  // Prime the local candidate's initial stage, so loading a save cannot trigger an ad.
  if(gamepixStageBreak)gamepixStageBreak(hooks.read().stage);

@@ -40,7 +40,11 @@ const hide=(f,hidden)=>f.evaluate(hidden=>{if(hidden)Object.defineProperty(docum
 const tap=async f=>f.locator('button.central').click();
 // What the Player received: the SDK sends the whole storage of the game under its path.
 const sent=page=>page.evaluate(()=>{const m=window.__sent.filter(x=>x&&x.type==='UPDATE_LOCALSTORAGE').at(-1);return m?JSON.parse(JSON.parse(m.object).value):null});
-async function finish(s){assert.equal(await s.frame.evaluate(()=>window.__synth),0,'Synthesized sound');assert.deepEqual(s.errors,[]);assert.deepEqual(s.missing,[]);assert.deepEqual(s.outside,[],'Unexpected external hosts');await s.context.close()}
+// A message the real Player sends to the real SDK, and what the SDK reported back about our integration.
+const tell=(s,type)=>s.page.evaluate(type=>document.querySelector('iframe').contentWindow.postMessage({type},'*'),type);
+const reports=page=>page.evaluate(()=>(window.__sent||[]).filter(x=>x&&(x.type==='WARNING'||x.type==='ERROR')).map(x=>x.code+' '+x.label+' '+(x.method||'')));
+const silent=async s=>{await s.page.waitForTimeout(700);return (await audio(s.frame)).every(x=>x!=='running')};
+async function finish(s){assert.deepEqual(await reports(s.page),[],'The SDK complained');assert.equal(await s.frame.evaluate(()=>window.__synth),0,'Synthesized sound');assert.deepEqual(s.errors,[]);assert.deepEqual(s.missing,[]);assert.deepEqual(s.outside,[],'Unexpected external hosts');await s.context.close()}
 // The package opens only in GamePix; also when its files come from a CDN under another name.
 async function fence(browser){
  for(const o of [{outer:null},{outer:'https://example.org/page',url:'https://example.net/vvr/index.html'},{outer:'https://gamepix.com.example.org/x',url:'https://fakegamepix.com/vvr/index.html'},{url:game+'?hero=admin'}]){
@@ -65,6 +69,7 @@ async function newGuest(browser){
  await hide(frame,false);assert.equal(await held(frame),false);assert.deepEqual(await frame.evaluate(()=>window.__holds.filter((x,i,a)=>x!==a[i-1])),[true,false],'One pause, one resume');
  await frame.waitForFunction(()=>window.__audio.some(c=>c.state==='running'),{},{timeout:5000});const next=await until(s,p=>p.kills>at.kills,90000,'Battle did not go on');
  assert.equal((await asks(frame)).length,1,'Second request');assert.deepEqual((await frame.evaluate(()=>window.__gpx.log)).filter(x=>x!=='pause'&&x!=='resume'),['loaded','gameStart']);
+ assert.ok((await page.evaluate(()=>window.__sent.map(x=>JSON.stringify(x)))).some(x=>/level_complete/.test(x)),'The Player did not hear about the finished stage');
  const cloud=await sent(page);assert.ok(JSON.parse(cloud[KEY]).stage>=2,'The Player did not receive the progress');assert.ok(Object.keys(cloud).every(k=>/gamepix/.test(k)||/^vvr|^lootborn/.test(k)),Object.keys(cloud).join());
  await finish(s);
  // The same guest comes back on a clean device: the SDK hands over what the Player kept.
@@ -80,7 +85,7 @@ async function outcome(browser,raw,mode){
  await tap(frame);await frame.waitForFunction(()=>window.__gpx.asks.length===1,{},{timeout:120000});await page.waitForTimeout(700);assert.equal(await held(frame),false,mode+' stopped the game');
  const at=await save(frame);await until(s,p=>p.kills>at.kills,60000,mode+': battle stopped');
  await until(s,p=>p.stage>at.stage,150000,mode+': no next stage');const times=(await asks(frame)).map(a=>a.at);for(let i=1;i<times.length;i++)assert.ok(times[i]-times[i-1]>=60000,'Requests in a row');
- if(mode==='nofill'){assert.equal((await save(frame)).sound,false);assert.ok((await audio(frame)).every(x=>x!=='running'),'The ad cycle turned a muted game on')}
+ if(mode==='nofill'){assert.equal((await save(frame)).sound,false);assert.ok((await audio(frame)).every(x=>x!=='running'),'The ad cycle turned a muted game on');await tell(s,'soundOff');await tell(s,'soundOn');assert.ok(await silent(s),'The Player turned a muted game on')}
  const kept=await save(frame);assert.ok(all(kept)>=items,'Items lost');const cloud=await sent(page),bytes=Buffer.byteLength(cloud[KEY]);await finish(s);
  const back=await open(browser,{seed:cloud});await ready(back.frame);const p=await save(back.frame);assert.ok(p.stage>=JSON.parse(cloud[KEY]).stage&&all(p)>=items,'Large save lost after reopening');await back.context.close();
  console.log('ad',mode,': battle goes on, requests',times.length,', save',bytes,'bytes PASS');
@@ -91,8 +96,13 @@ async function sizes(browser){
   const g=await frame.evaluate(()=>{const b=document.querySelector('button.central').getBoundingClientRect(),q=document.querySelector('.game').getBoundingClientRect(),d=document.documentElement;return {in:q.width>0&&q.right<=innerWidth+1&&q.bottom<=innerHeight+1&&d.scrollWidth<=innerWidth+1&&d.scrollHeight<=innerHeight+1,hit:document.querySelector('button.central').contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}});
   assert.deepEqual(g,{in:true,hit:true},width+'x'+height);await page.screenshot({path:shots+'/'+width+'x'+height+'.png'})}
  await tap(frame);await until(s,p=>p.kills>0,90000,'No battle');await frame.evaluate(()=>window.__gpx.fire('pause'));await frame.evaluate(()=>window.__gpx.fire('pause'));assert.equal(await held(frame),true);
- await frame.evaluate(()=>window.__gpx.fire('resume'));assert.equal(await held(frame),false);await finish(s);
- console.log('six sizes, Player pause and resume PASS');
+ await frame.evaluate(()=>window.__gpx.fire('resume'));assert.equal(await held(frame),false);
+ // The Player's sound button silences the game, not the battle, and an ad in between does not switch it back on.
+ await frame.waitForFunction(()=>window.__audio.some(c=>c.state==='running'),{},{timeout:5000});await tell(s,'soundOff');assert.ok(await silent(s),'Sound after the Player switched it off');
+ const muted=await save(frame);assert.equal(muted.sound,true,'The Player changed the setting of the game');await until(s,p=>p.kills>muted.kills,90000,'Battle stopped with the sound');
+ await frame.evaluate(()=>window.__gpx.fire('pause'));await frame.evaluate(()=>window.__gpx.fire('resume'));assert.ok(await silent(s),'A pause switched the sound on');
+ await tell(s,'soundOn');await frame.waitForFunction(()=>window.__audio.some(c=>c.state==='running'),{},{timeout:5000});await finish(s);
+ console.log('six sizes, Player pause, resume and sound button PASS');
 }
 // The browser forbids storage to an embedded game: it still opens and plays, says so, and what the Player kept is not replaced.
 async function forbidden(browser){
