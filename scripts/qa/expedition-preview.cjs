@@ -17,6 +17,8 @@ async function scenario(browser,width,height,lang,full,bridge=false){
   const shot=async name=>{if(process.env.OUT)await page.screenshot({path:process.env.OUT+'/'+lang+'-'+width+'-'+name+'.png'})};
   await shot('choice');
   await page.locator('[data-expedition-route="'+(bridge?'bridge':'forest')+'"]').tap();
+  // Wait for the cross-tab lock and the persisted decision before testing reload.
+  await page.locator('[data-expedition-phase="outbound"]').waitFor();
   assert.equal(await page.locator('[data-expedition-choice]').count(),0,'no progress without victory');
   await page.reload();await page.waitForFunction(()=>!!window.__lootborn?.battle);await open();
   await page.locator('[data-expedition-phase="outbound"]').waitFor();
@@ -45,7 +47,9 @@ async function scenario(browser,width,height,lang,full,bridge=false){
   }
   if(bridge){await win(2);await win(1,true)}else await win(3);
   await shot('decision');
+  assert.equal(await page.locator('[data-expedition-phase="outbound"]').count(),1);
   await page.locator('[data-expedition-choice="'+(bridge?'scout':'escort')+'"]').tap();
+  await page.locator('[data-expedition-phase="return"]').waitFor();
   assert.equal(await page.locator('[data-expedition-finish]').count(),0,'second leg must earn its own wins');
   if(bridge){await win(1);await win(1,true)}else await win(2);
   await page.locator('[data-expedition-finish]').waitFor();
