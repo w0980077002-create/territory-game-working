@@ -14,7 +14,7 @@ import type {PlaygamaLifecycleSdk} from './platform/playgamaLifecycle';
 declare const __VVR_PORTAL_RELEASE__:boolean;
 declare const __VVR_GAMEPIX_CANDIDATE__:boolean;
 declare const __VVR_GAMEPIX_HOST_PREVIEW__:boolean;
-type Status={target:string;initialized:boolean;events:string[];error:string|null};
+type Status={target:string;initialized:boolean;events:string[];error:string|null;crazygames?:CrazyGamesLifecycleSdk};
 type PlaygamaSdk=PlaygamaLifecycleSdk&{
  setGameLoadingProgress(n:number):void;
  advertisement?:InterstitialAds;
@@ -37,7 +37,7 @@ export function startPortalReal(hooks:Hooks){
  const boot:Status|undefined=itch?{target:'itchio',initialized:true,events:[],error:null}:w.__VVR_SDK_BOOT__;
  if(!target||!boot||boot.target!==target||!boot.initialized||boot.error)throw Error('Real SDK bootstrap required');
  if(itch&&(platform().id!=='web'||platform().auth.signed()||platform().payments.providers.length||platform().ads.provider))throw Error('Guest adapter required');
- const root=document.getElementById('root')!,cg=w.CrazyGames?.SDK,gp=w.GamePix,pg=w.bridge;
+ const root=document.getElementById('root')!,cg=boot.crazygames??w.CrazyGames?.SDK,gp=w.GamePix,pg=w.bridge;
  let interactive=false,disposed=false,started=false,playing=false;
  const suspension=createPortalSuspension();
  const handlers:(()=>void)[]=[];

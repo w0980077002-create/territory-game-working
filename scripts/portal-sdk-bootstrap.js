@@ -43,9 +43,9 @@
   window.__VVR_PORTAL_LOADING__.fail();
   console.error('Real SDK bootstrap:',status.error);
  }
- function timeout(promise){
+ function timeout(promise,ms=release?40000:18000){
   let timer;
-  return Promise.race([promise,new Promise((_,reject)=>timer=setTimeout(()=>reject(new Error('SDK initialization timed out')),release?40000:18000))]).finally(()=>clearTimeout(timer));
+  return Promise.race([promise,new Promise((_,reject)=>timer=setTimeout(()=>reject(new Error('SDK initialization timed out')),ms))]).finally(()=>clearTimeout(timer));
  }
  // Players: a tab opened in the background draws nothing until it is shown, and a slow line is not a failure.
  // Count only visible seconds, then offer a reload; the game still opens by itself once it is ready.
@@ -80,15 +80,33 @@
   Object.defineProperty(window,'localStorage',{configurable:true,value:memory});
   status.unsaved=true;status.events.push('storage:unavailable');
  }
- async function loadSdk(){
+ async function loadSdk(ms){
   if(player)return; // first script of <head>, already executed
   const provider=document.createElement('script');provider.src=sdkUrl;provider.async=true;
   try{
    await timeout(new Promise((resolve,reject)=>{
     provider.onload=resolve;provider.onerror=()=>reject(Error('Official SDK CDN unavailable'));
     document.head.appendChild(provider);
-   }));
+   }),ms);
   }catch(e){provider.remove();throw e}
+ }
+ // CrazyGames players: its SDK is optional there. Blocked, silent or switched off, it must not take the game away;
+ // the game talks to it only through this face, and a call that fails is dropped.
+ async function crazyGamesForPlayers(){
+  let sdk,live=false;
+  try{
+   await loadSdk(8000);sdk=window.CrazyGames?.SDK;
+   if(!sdk)throw Error('CrazyGames v3 CDN unavailable');
+   await timeout(sdk.init(),8000);
+   if(sdk.environment==='disabled')throw Error('CrazyGames SDK is off on this site');
+   live=true;status.events.push('init');
+  }catch(e){status.events.push('sdk:absent');console.warn('CrazyGames SDK:',e instanceof Error?e.message:e)}
+  const call=name=>(...args)=>{if(live)try{Promise.resolve(sdk.game[name]?.(...args)).catch(()=>{})}catch(e){console.warn('CrazyGames SDK:',name,e?.message)}};
+  status.crazygames={init:async()=>{},game:{get settings(){try{return live?sdk.game.settings:undefined}catch{return undefined}}}};
+  for(const name of ['loadingStart','loadingStop','gameplayStart','gameplayStop','addSettingsChangeListener','removeSettingsChangeListener'])status.crazygames.game[name]=call(name);
+  let locale;try{locale=live?sdk.user?.systemInfo?.locale:navigator.language}catch{/* not offered here */}
+  status.language=typeof locale==='string'&&/^ru(?:[-_]|$)/i.test(locale.trim())?'ru':'en';
+  status.crazygames.game.loadingStart();status.events.push('loadingStart');
  }
  async function boot(){
   if(!['local','cabinet','release','host-preview','player'].includes(mode))throw Error('Unknown portal build mode');
@@ -112,9 +130,11 @@
   if(release&&target!=='playgama')throw Error('Unknown portal');
   if(!['crazygames','gamepix','playgama'].includes(target))throw Error('Unknown portal');
   if(target==='gamepix'&&window.GamePixConfig?.lifecycle!=='manual')throw Error('GamePix manual lifecycle config unavailable');
-  await loadSdk();
+  const crazyPlayers=upload&&target==='crazygames';
+  if(crazyPlayers)await crazyGamesForPlayers();else await loadSdk();
   if(target!=='playgama')guardStorage(); // after the SDK: GamePix puts its own synchronized storage here
-  if(target==='crazygames'){
+  if(crazyPlayers){/* ready above */}
+  else if(target==='crazygames'){
    const sdk=window.CrazyGames?.SDK;
    if(!sdk)throw Error('CrazyGames v3 CDN unavailable');
    await timeout(sdk.init());

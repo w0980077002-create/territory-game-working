@@ -82,6 +82,7 @@ jobs:
       - name: Player packages
         env:
           VVR_PORTAL_MODE: player
+          CRAZYGAMES_REAL_SDK: '1' # one more visit with the vendor's own SDK file
         run: |
           for target in crazygames itchio; do VVR_PORTAL_PREVIEW=$target npx vite build --config vite.portal-real.config.ts; done
           VVR_PORTAL_PREVIEW=crazygames python3 scripts/qa/portal-cabinet-package.py
