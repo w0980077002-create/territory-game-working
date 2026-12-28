@@ -1,3 +1,4 @@
+import {VictoryCard} from './VictoryCard';
 import type {Player} from '../core/types';
 import {art,rarityColors} from '../data/catalog';
 import {stageLabel} from '../core/formulas';
@@ -29,6 +30,7 @@ function Scout({p}:{p:Player}){
 export function HallOfFame({p}:{p:Player}){
  const hall=hallOfFame(p.stage),land=hall.halls.find(h=>h.current)!,ahead=land.bosses.find(b=>b.next)!;
  return <div className="hall">
+  <VictoryCard p={p}/>
   <div className="coll-progress"><span>Боссы кампании</span><b>{hall.beaten}/{hall.total}</b><progress value={hall.beaten} max={hall.total} aria-label="Боссы кампании"/></div>
   <div className="hall-next">
    <img src={art(ahead.id)} alt=""/>
