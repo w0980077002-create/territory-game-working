@@ -104,6 +104,15 @@ async function sizes(browser){
  await tell(s,'soundOn');await frame.waitForFunction(()=>window.__audio.some(c=>c.state==='running'),{},{timeout:5000});await finish(s);
  console.log('six sizes, Player pause, resume and sound button PASS');
 }
+// The game is open twice: one writer only. The second one waits, says why and keeps the victory until the first is closed.
+async function twoTabs(browser){
+ const s=await open(browser,{seed:{[KEY]:progress},mode:'nofill',width:320,height:568});await ready(s.frame);
+ const page=await s.context.newPage();page.on('pageerror',e=>s.errors.push(e.message));await page.goto(player);const frame=await (await page.waitForSelector('iframe')).contentFrame(),second={...s,page,frame};await ready(frame);
+ const before=await save(frame);await tap(frame);await frame.waitForFunction(()=>/close the other game tab/i.test(document.body.innerText),{},{timeout:90000});await page.screenshot({path:shots+'/two-tabs-320x568.png'});
+ assert.equal((await save(frame)).kills,before.kills,'Two tabs wrote the same save');await s.page.close();await page.waitForTimeout(1000);await tap(frame);
+ const after=await until(second,p=>p.kills>before.kills,60000,'The kept victory was lost');assert.ok(after.stage>=before.stage&&after.level>=before.level);await finish(second);
+ console.log('two tabs: one writer, a plain hint, the victory is kept PASS');
+}
 // The browser forbids storage to an embedded game: it still opens and plays, says so, and what the Player kept is not replaced.
 async function forbidden(browser){
  const s=await open(browser,{seed:{[KEY]:progress},forbid:true,phone:true,width:390,height:844}),{page,frame}=s;await ready(frame);
@@ -114,6 +123,6 @@ async function forbidden(browser){
  await finish(s);console.log('storage forbidden by the browser:',own?'plays with an open note, nothing sent to the Player':'the SDK keeps the progress itself','PASS');
 }
 (async()=>{const browser=await chromium.launch({args:['--no-sandbox'],executablePath:process.env.CHROMIUM_PATH||undefined});
- try{const done=await Promise.allSettled([fence(browser),newGuest(browser),forbidden(browser),sizes(browser),...['nofill','reject'].map(m=>outcome(browser,progress,m))]);
+ try{const done=await Promise.allSettled([fence(browser),newGuest(browser),forbidden(browser),sizes(browser),twoTabs(browser),...['nofill','reject'].map(m=>outcome(browser,progress,m))]);
   for(const r of done)if(r.status==='rejected'){console.error(r.reason);process.exitCode=1}}
  finally{await browser.close()}})();
