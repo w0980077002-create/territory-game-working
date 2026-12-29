@@ -121,3 +121,16 @@ test('fights are summed per mode: one «battles» fact per 5 minutes, at 50 figh
  const all=sent.flat().filter(e=>e.kind==='battles');
  assert.equal(all.reduce((n,e)=>n+Number(e.count),0),62,'every fight is counted exactly once');
 });
+
+test('a newcomer’s first fight is sent within a second, later fights and other stages wait for the regular tick',async()=>{
+ const sent:Record<string,unknown>[]=[];
+ const fresh=createAnalytics(async e=>{sent.push(...e as Record<string,unknown>[])},undefined,undefined,{summarizeBattles:true});
+ fresh.add('battle',{mode:'campaign',win:true,seconds:5,stage:1});
+ fresh.add('battle',{mode:'campaign',win:true,seconds:5,stage:1});
+ await new Promise(r=>setTimeout(r,1100));
+ assert.deepEqual(sent.map(e=>e.kind),['battle']);assert.equal(fresh.pendingBattles(),1);
+ const veteran=createAnalytics(async e=>{sent.push(...e as Record<string,unknown>[])},undefined,undefined,{summarizeBattles:true});
+ veteran.add('battle',{mode:'campaign',win:true,seconds:5,stage:40});
+ await new Promise(r=>setTimeout(r,1100));
+ assert.equal(sent.length,1);assert.equal(veteran.queue.length,1);
+});

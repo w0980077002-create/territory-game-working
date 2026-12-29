@@ -47,6 +47,7 @@ import {stats,xpNeeded,stageLabel} from '../core/formulas';
 import {glacierUpgradeCost} from '../core/progression';
 import {offerKeptCopy,offerSaveChoice} from '../core/saveChoice';
 import {SaveChoice} from './SaveChoice';
+import {useFirstFightStart} from './firstFightStart';
 import {setupTelegram,readCloud,telegramFirstName} from '../core/telegram';
 import {observeTelegramViewport} from '../core/telegramViewport';
 import {LEGACY_SAVE_KEY,telegramProfile,carnivalNow,mailAcceptanceProfile} from '../core/profile';
@@ -177,6 +178,7 @@ export default function App(){
  const playerName=useMemo(()=>telegramFirstName(),[]);
  const canvas=useRef<HTMLCanvasElement>(null),viewport=useRef<HTMLElement>(null),[scale,setScale]=useState(screenScale);
  useEffect(()=>battle?.invalidateViewport(),[scale]);
+ const [cloudRead,setCloudRead]=useState(!telegramProfile);
  const [questTab,setQuestTab]=useState<QuestTab>('day');
  // A window that just opened or closed, or a committed equip/socket change that swapped the button
  // under the finger (Вставить → Извлечь, «Надеть лучшее» → «Снаряжение»), must not catch the second half of a double tap.
@@ -208,7 +210,7 @@ export default function App(){
     }
     restoreInitialCloudProfile(result.raw,remote);
    }catch{useGame.getState().notice('Не удалось восстановить копию Telegram · попробуйте через меню')}
-   finally{finishInitialCloudRead();offerKeptCopy()}
+   finally{finishInitialCloudRead();offerKeptCopy();setCloudRead(true)}
   });
   const stopViewport=observeTelegramViewport(()=>{const next=screenScale(viewport.current);if(next>0)setScale(next)});
   const stop=canvas.current?mountBattle(canvas.current):()=>{};
@@ -277,6 +279,7 @@ export default function App(){
  // A clear, actionable first step; never start a pending non-campaign attempt or a protected save.
  const firstStart=p.stage===1&&p.wave<=1&&p.kills===0&&!b.running&&b.phase!=='defeat'
   &&b.mode==='campaign'&&!b.pendingMode&&!g.recoveryRequired;
+ useFirstFightStart(firstStart&&cloudRead&&!g.panel,b.running);
  const founders=useFirst1000();
  const founderGoal=firstStart&&!!founders&&!founders.founder&&founders.count<founders.limit;
  const trophy=p.rewardOffer&&!p.rewardOffer.resolved?[...p.inventory,...(p.pendingLoot??[])].find(i=>i.id===p.rewardOffer!.itemId):undefined;const chooseGear=(slot:Slot)=>{if(slot==='wings'&&!p.equipment.wings){g.open('wings');return}g.open(`gear:${slot}`)};
