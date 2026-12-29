@@ -1,10 +1,10 @@
-/** B1 local-only story experiment. Uses already-recorded campaign victories; it never grants resources,
+/** Device-local daily expedition. Uses already-recorded campaign victories; it never grants resources,
  * changes a Player, starts a combat or acts as authority for a server reward. */
 export type Route='forest'|'bridge';
 export type Choice='escort'|'scout';
 export interface Counters {campaign:number;bosses:number;dungeon?:number}
 export interface Expedition {
- v:1;day:string;route:Route;first:Counters;choice?:Choice;second?:Counters;finished?:string;
+ v:1;day:string;route:Route;first:Counters;choice?:Choice;second?:Counters;restart?:Counters;finished?:string;
 }
 export const expeditionDay=(now=Date.now())=>new Date(now).toISOString().slice(0,10);
 const isDay=(s:unknown):s is string=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
@@ -21,10 +21,12 @@ export function parseExpedition(raw:string|null):Expedition|null{
   if(s.choice===undefined&&(s.second!==undefined||s.finished!==undefined))return null;
   if(s.second){
    if((s.first.dungeon===undefined)!==(s.second.dungeon===undefined))return null;
-   if(!expeditionProgress({...s,choice:undefined,second:undefined},s.second).ready)return null;
+   if(!expeditionProgress({...s,choice:undefined,second:undefined,restart:undefined},s.second).ready)return null;
   }
+  if(s.restart!==undefined&&(!s.second||!isCounters(s.restart)||
+    (s.restart.dungeon===undefined)!==(s.second.dungeon===undefined)))return null;
   if(s.finished!==undefined&&(!isDay(s.finished)||s.finished<s.day))return null;
-  return {v:1,day:s.day,route:s.route,first:{...s.first},...(s.choice&&s.second?{choice:s.choice,second:{...s.second}}:{}),...(s.finished?{finished:s.finished}:{})};
+  return {v:1,day:s.day,route:s.route,first:{...s.first},...(s.choice&&s.second?{choice:s.choice,second:{...s.second}}:{}),...(s.restart?{restart:{...s.restart}}:{}),...(s.finished?{finished:s.finished}:{})};
  }catch{return null}
 }
 export const canStartExpedition=(prior:Expedition|null,day:string)=>isDay(day)&&(!prior||!!prior.finished&&day>prior.finished);
@@ -33,12 +35,12 @@ export function startExpedition(prior:Expedition|null,route:Route,c:Counters,day
  return {v:1,day,route,first:{...c}};
 }
 export function expeditionGoal(s:Expedition):{key:"campaign"|"bosses";target:number;base:number}{
- if(s.choice&&s.second)return s.choice==='escort'?{key:'campaign',target:2,base:s.second.campaign}:{key:'bosses',target:1,base:s.second.bosses};
+ if(s.choice&&s.second)return s.choice==='escort'?{key:'campaign',target:2,base:(s.restart??s.second).campaign}:{key:'bosses',target:1,base:(s.restart??s.second).bosses};
  return s.route==='forest'?{key:'campaign',target:3,base:s.first.campaign}:{key:'bosses',target:1,base:s.first.bosses};
 }
 export function expeditionProgress(s:Expedition,c:Counters){
  // Older fixtures keep their original boss objective through completion.
- const start=s.second??s.first;
+ const start=s.restart??s.second??s.first;
  if(start.dungeon!==undefined){
   const target=s.choice?2:3;
   const risky=s.choice?s.choice==='scout':s.route==='bridge';
@@ -55,12 +57,27 @@ export function expeditionProgress(s:Expedition,c:Counters){
  return {...g,value,ready:value===g.target};
 }
 export function chooseExpeditionEnding(s:Expedition,choice:Choice,c:Counters):Expedition|null{
- if(s.choice||s.finished||!isChoice(choice)||!isCounters(c)||!expeditionProgress(s,c).ready)return null;
+ if(needsRestart(s,c)||s.choice||s.finished||!isChoice(choice)||!isCounters(c)||!expeditionProgress(s,c).ready)return null;
  const second:Counters={...c};
  if(s.first.dungeon===undefined)delete second.dungeon;
  return {...s,choice,second};
 }
 export function finishExpedition(s:Expedition,c:Counters,day:string):Expedition|null{
- if(s.finished||!s.choice||!s.second||!expeditionProgress(s,c).ready||!isDay(day)||day<s.day)return null;
+ if(needsRestart(s,c)||s.finished||!s.choice||!s.second||!expeditionProgress(s,c).ready||!isDay(day)||day<s.day)return null;
  return {...s,finished:day};
+}
+
+// The receipt for a completed outbound leg stays intact. Reset only the active
+// objective, never transfer a counter delta or grant a resource on recovery.
+export function needsRestart(s:Expedition,c:Counters){
+ const base=s.restart??s.second??s.first;
+ return !s.finished&&isCounters(c)&&(c.campaign<base.campaign||c.bosses<base.bosses||
+  (base.dungeon!==undefined&&c.dungeon!==undefined&&c.dungeon<base.dungeon));
+}
+export function restartLeg(s:Expedition,c:Counters,day:string):Expedition|null{
+ if(!needsRestart(s,c)||!isDay(day)||day<s.day)return null;
+ const base={...c};
+ if(s.first.dungeon===undefined)delete base.dungeon;
+ else if(c.dungeon===undefined)return null;
+ return s.second?{...s,restart:base}:{...s,first:base};
 }

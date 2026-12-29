@@ -63,3 +63,22 @@ test('new choices never count a previous leg twice and do not reset at local mid
  assert.equal(expeditionProgress(r,{...c,campaign:34,dungeon:6}).ready,true);
  assert.equal(canStartExpedition(r,tomorrow),false);
 });
+
+import {restartLeg,needsRestart} from '../src/saga/expeditionPreview';
+test('restored profile restarts the current leg only and cannot spend the same win twice',()=>{
+ const old={campaign:50,dungeon:4,bosses:10},low={campaign:2,dungeon:0,bosses:0};
+ const s=startExpedition(null,'forest',old,d)!;
+ assert.equal(needsRestart(s,low),true);
+ const first=restartLeg(s,low,tomorrow)!;
+ assert.equal(expeditionProgress(first,{...low,campaign:3}).value,1);
+ const second=chooseExpeditionEnding(s,'scout',{...old,campaign:53})!;
+ const reset=restartLeg(second,low,tomorrow)!;
+ assert.deepEqual(parseExpedition(JSON.stringify(reset)),reset);
+ assert.equal(reset.choice,'scout');
+ assert.equal(expeditionProgress(reset,low).value,0);
+ assert.equal(restartLeg(reset,low,tomorrow),null);
+ assert.equal(finishExpedition(reset,{...low,campaign:4},tomorrow),null);
+ const done=finishExpedition(reset,{...low,campaign:3,dungeon:1},tomorrow)!;
+ assert.ok(done.finished);assert.equal(restartLeg(done,low,tomorrow),null);
+ assert.equal(parseExpedition(JSON.stringify({...s,restart:low})),null);
+});

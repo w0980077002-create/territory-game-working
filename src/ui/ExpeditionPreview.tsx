@@ -3,36 +3,39 @@ import {lairRules} from '../saga/lair';
 import {useEffect,useState} from 'react';
 import type {Player} from '../core/types';
 import {useGame} from '../core/store';
-import {SAVE_KEY} from '../core/profile';
+import {SAVE_KEY,isolatedProfile} from '../core/profile';
 import {count} from '../saga/save';
 import {lang} from '../i18n';
 import copy from '../i18n/expedition-preview.json';
-import {canStartExpedition,chooseExpeditionEnding,expeditionProgress,finishExpedition,parseExpedition,startExpedition,type Expedition,type Choice,type Route} from '../saga/expeditionPreview';
+import {restartLeg,needsRestart,canStartExpedition,chooseExpeditionEnding,expeditionProgress,finishExpedition,parseExpedition,startExpedition,type Expedition,type Choice,type Route} from '../saga/expeditionPreview';
 import {CardDialog} from './SagaUI';
 import {Icon} from './Icon';
 
-/** This route is visible only in the explicitly selected isolated localhost dev profile. */
-export const expeditionPreviewEnabled=import.meta.env.DEV&&typeof window!=='undefined'&&
+const daily=import.meta.env.VITE_VVR_EXPEDITIONS==='1'&&!import.meta.env.VITE_PLATFORM&&!isolatedProfile;
+export const expeditionPreviewEnabled=daily||import.meta.env.DEV&&typeof window!=='undefined'&&
  ['localhost','127.0.0.1','[::1]'].includes(window.location.hostname)&&new URLSearchParams(window.location.search).get('testProfile')==='expedition'&&
  !new URLSearchParams(window.location.search).has('hero');
-const key=SAVE_KEY+':expedition-preview-v1';
-const read=()=>{try{return parseExpedition(localStorage.getItem(key))}catch{return null}};
+const key=SAVE_KEY+(daily?':expedition-v1':':expedition-preview-v1');
+const read=()=>{try{return localStorage.getItem(key)}catch{return undefined}};
 export function ExpeditionPreview({p,onClose}:{p:Player;onClose:()=>void}){
- const [s,setS]=useState(read),[error,setError]=useState(false),w=copy[lang],day=useUtcDay();
+ const [snapshot,setSnapshot]=useState(read),[error,setError]=useState(false),w=copy[lang],day=useUtcDay();
+ const s=parseExpedition(snapshot??null),broken=snapshot!==null&&!s;
  useEffect(()=>{
-  const refresh=(event:StorageEvent)=>{if(event.key===key)setS(read())};
+  const refresh=(event:StorageEvent)=>{if(event.key===key||event.key===null)setSnapshot(read())};
   window.addEventListener('storage',refresh);
   return ()=>window.removeEventListener('storage',refresh);
  },[]);
  const counters={campaign:count(p,'win:campaign'),bosses:p.bosses,dungeon:count(p,'win:dungeon')};
- const next=(state:Expedition|null)=>{
-  if(!state)return;
+ const next=(state:Expedition|null,clear=false)=>{
+  if(!state&&!clear)return;
   const write=()=>{
-   const raw=localStorage.getItem(key),current=parseExpedition(raw);
-   if((raw!==null&&!current)||JSON.stringify(current)!==JSON.stringify(s)){
-    setS(current);setError(true);return;
+   const raw=localStorage.getItem(key);
+   if(raw!==snapshot||useGame.getState().p!==p){
+    setSnapshot(raw);setError(true);return;
    }
-   localStorage.setItem(key,JSON.stringify(state));setS(state);setError(false);
+   if(clear)localStorage.removeItem(key);
+   else localStorage.setItem(key,JSON.stringify(state));
+   setSnapshot(clear?null:JSON.stringify(state));setError(false);
   };
   // Serialize choices across same-origin tabs. Refuse an unsafe write when unsupported.
   if(!navigator.locks){setError(true);return}
@@ -53,7 +56,10 @@ export function ExpeditionPreview({p,onClose}:{p:Player;onClose:()=>void}){
  const cost=w.cost+' '+lairRules.entry;
  return <CardDialog className="game-detail" title={w.title} onClose={onClose}>
   <div className="bonus-card"><b>{w.preview}</b><small>{w.noSave}</small></div>
-  {newRoute?<><p>{s?w.newDay:w.intro}</p><div className="game-actions">
+  {snapshot===undefined?<button className="action" onClick={()=>setSnapshot(read())}>{w.retry}</button>
+  :broken?<><p>{w.broken}</p><button className="action" data-expedition-clear onClick={()=>next(null,true)}>{w.clear}</button></>
+  :s&&needsRestart(s,counters)?<><p>{w.restored}</p><button className="action" data-expedition-restart onClick={()=>next(restartLeg(s,counters,day))}>{w.restart}</button></>
+  :newRoute?<><p>{s?w.newDay:w.intro}</p><div className="game-actions">
    <button type="button" className="action" data-expedition-route="forest" onClick={()=>start('forest')}>{w.forest}</button>
    <button type="button" className="action secondary" data-expedition-route="bridge" onClick={()=>start('bridge')}>{w.bridge}</button>
   </div><p><Icon name="map"/> {w.forestDetail}</p><p><Icon name="shield"/> {w.bridgeDetail} {cost}</p></>
@@ -71,6 +77,8 @@ export function ExpeditionPreview({p,onClose}:{p:Player;onClose:()=>void}){
    :goal.ready?<button type="button" className="action" data-expedition-finish onClick={()=>next(finishExpedition(s,counters,day))}>{w.finish}</button>
    :<button type="button" className="action" data-expedition-battle onClick={goBattle}>{pending?w.resolve:needsLair?w.lair:w.battle}</button>}
   </div>}
+  {s&&!s.finished&&day>s.day&&<button className="action secondary" data-expedition-new onClick={()=>next(null,true)}>{w.replace}</button>}
+  {s&&day<s.day&&<p role="alert">{w.clock}</p>}
   {error&&<p role="alert">{w.error}</p>}
  </CardDialog>
 }
