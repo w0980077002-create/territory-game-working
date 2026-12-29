@@ -89,6 +89,14 @@ jobs:
           VVR_PORTAL_PREVIEW=itchio python3 scripts/qa/itch-local-package.py
           node scripts/qa/crazygames-cabinet-preview.cjs
           node scripts/qa/itch-player-preview.cjs
+      # Alone, so it stays under the 32 MiB transfer limit of the person who uploads it.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VVR-crazygames-UPLOAD
+          path: .tmp/cabinet-packages/VVR-crazygames-UPLOAD.*
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
       - uses: actions/upload-artifact@v4
         with:
           name: VVR-crazygames-CABINET-QA-ONLY-new-heroes
