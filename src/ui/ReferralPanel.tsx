@@ -16,6 +16,7 @@ type PageRequest={before:string|null};
 
 export function ReferralPanel({mode}:{mode:'invite'|'friends'}){
  const open=useGame(state=>state.open);
+ const newcomer=useGame(({p})=>p.stage===1&&p.wave<=1&&p.kills===0);
  const notice=useGame(state=>state.notice);
  const [query,setQuery]=useState<PageRequest>({before:null});
  const [view,setView]=useState<{query:PageRequest;data:ReferralState|null;failed:boolean}>();
@@ -117,6 +118,10 @@ export function ReferralPanel({mode}:{mode:'invite'|'friends'}){
   {brotherhood&&(mode==='invite'||incoming)&&<section className="brother-card" aria-label="Дар братства">
    <h3><Icon name="chest"/>Дар братства</h3>
    {incoming&&<p>{'Вас пригласил игрок · '+incoming.name}</p>}
+   {import.meta.env.VITE_VVR_VICTORY_CARD==='1'&&!import.meta.env.VITE_PLATFORM&&mode==='invite'&&incoming&&newcomer&&
+    <button className="action" type="button" data-first-march onClick={()=>open(null)}>
+     {lang==='en'?'Go to my first battle':'Перейти к первому бою'}
+    </button>}
    {!chest&&<p>Сундук открывается после подтверждённой победы над первым боссом кампании.</p>}
    {chest?<BrotherAward award={chest} {...controls}/>:<BrotherResources resources={brotherhood.rewards.welcome.invitee}/>}
    <h4>Награда пригласившему</h4>

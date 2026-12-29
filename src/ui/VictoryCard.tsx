@@ -11,11 +11,11 @@ import copy from '../i18n/victory-card.json';
 import {CardDialog} from './SagaUI';
 
 const w=copy[lang];
-const preview=import.meta.env.DEV&&!import.meta.env.VITE_PLATFORM&&
- /^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(import.meta.env.VITE_VVR_COMMUNITY_URL??'');
+const enabled=!import.meta.env.VITE_PLATFORM&&import.meta.env.VITE_VVR_VICTORY_CARD==='1'&&
+ !!import.meta.env.VITE_VVR_COMMUNITY_URL;
 
 const credential=()=>platform().auth.credential()?.initData;
-const launch=preview?credential():undefined;
+const launch=enabled?credential():undefined;
 const sameLaunch=()=>!!launch&&launch===credential();
 function supportsPhoto(data:ShareData){
  try{return navigator.canShare?.(data)===true&&typeof navigator.share==='function'}catch{return false}
@@ -23,7 +23,7 @@ function supportsPhoto(data:ShareData){
 
 export function VictoryCard({p}:{p:Player}){
  const [open,setOpen]=useState(false);
- if(!preview||!telegramProfile||platform().id!=='telegram'||!firstTrophy(p))return null;
+ if(!enabled||!telegramProfile||platform().id!=='telegram'||!firstTrophy(p))return null;
  return <>
   <button className="action secondary" data-victory-open type="button" onClick={()=>setOpen(true)}>{w.open}</button>
   {open&&<Preview p={p} close={()=>setOpen(false)}/>}
@@ -32,6 +32,7 @@ export function VictoryCard({p}:{p:Player}){
 
 function Preview({p,close}:{p:Player;close:()=>void}){
  const [attempt,retry]=useState(0),[link,setLink]=useState<string|null>();
+ const [sentPhoto,showReminder]=useState(false);
  const [manual,setManual]=useState(false),[copied,setCopied]=useState(false);
  const canvas=useRef<HTMLCanvasElement>(null),[file,setFile]=useState<File>();
  useEffect(()=>{
@@ -85,11 +86,12 @@ function Preview({p,close}:{p:Player;close:()=>void}){
  };
  const photo=async()=>{
   if(!data||!valid())return;
-  try{await navigator.share(data)}catch(e){if((e as Error)?.name!=='AbortError')setManual(true)}
+  try{await navigator.share(data);showReminder(true)}catch(e){if((e as Error)?.name!=='AbortError')setManual(true)}
  };
  return <CardDialog className="game-detail victory-preview" title={w.title} onClose={close}>
   <canvas ref={canvas} width={600} height={480} style={{width:'100%',height:'auto'}} aria-label={w.loot}/>
   <p>{w.caption}</p>
+  {sentPhoto&&<p role="status" data-photo-warning>{w.warning}</p>}
   {link===undefined?<p>{w.wait}</p>:link===null?<><p>{w.failed}</p>
    <button type="button" className="action" onClick={()=>{setLink(undefined);retry(i=>i+1)}}>{w.retry}</button></>:<>
    <button type="button" className="action" data-chat onClick={chat}>{w.share}</button>

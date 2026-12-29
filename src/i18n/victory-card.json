@@ -1,4 +1,34 @@
 {
- "ru":{"open":"Моя первая победа над боссом","title":"Ледяная паутина пала","caption":"Я победил Матриарха ледяного шёлка и добыл клинок. Попробуй и ты!","loot":"Клинок ледяного шёлка","wait":"Проверяем приглашение…","share":"В чат Telegram","copy":"Копировать ссылку","photo":"Поделиться картинкой","failed":"Приглашение недоступно. Результат боя сохранён.","retry":"Повторить","copied":"Ссылка скопирована","manual":"Скопируй ссылку вручную","note":"В чат уйдут текст и ссылка только после твоего подтверждения. Карточка не даёт наград."},
- "en":{"open":"My first boss victory","title":"The ice web fell","caption":"I defeated the Ice Silk Matriarch and found her blade. Try it yourself!","loot":"Ice Silk Blade","wait":"Checking your invitation…","share":"Telegram chat","copy":"Copy link","photo":"Share image","failed":"Invitation unavailable. Your battle result is safe.","retry":"Retry","copied":"Link copied","manual":"Copy this link manually","note":"Chat shares text and a link only after you confirm. The card grants no rewards."}
+ "ru": {
+  "open": "Моя первая победа над боссом",
+  "title": "Ледяная паутина пала",
+  "caption": "Я победил Матриарха ледяного шёлка и добыл клинок. Попробуй и ты!",
+  "loot": "Клинок ледяного шёлка",
+  "wait": "Проверяем приглашение…",
+  "share": "Отправить ссылку в Telegram",
+  "copy": "Копировать ссылку",
+  "photo": "Поделиться карточкой",
+  "failed": "Приглашение недоступно. Результат боя сохранён.",
+  "retry": "Повторить",
+  "copied": "Ссылка скопирована",
+  "manual": "Скопируй ссылку вручную",
+  "note": "При отправке картинки подпись может исчезнуть. Проверь ссылку в чате. За карточку нет наград.",
+  "warning": "Если под картинкой нет ссылки, отправь её отдельно."
+ },
+ "en": {
+  "open": "My first boss victory",
+  "title": "The ice web fell",
+  "caption": "I defeated the Ice Silk Matriarch and found her blade. Try it yourself!",
+  "loot": "Ice Silk Blade",
+  "wait": "Checking your invitation…",
+  "share": "Send link via Telegram",
+  "copy": "Copy link",
+  "photo": "Share card",
+  "failed": "Invitation unavailable. Your battle result is safe.",
+  "retry": "Retry",
+  "copied": "Link copied",
+  "manual": "Copy this link manually",
+  "note": "Some apps drop image captions. Check the link in the chat. Sharing grants no rewards.",
+  "warning": "If the image has no link, send the link separately."
+ }
 }
