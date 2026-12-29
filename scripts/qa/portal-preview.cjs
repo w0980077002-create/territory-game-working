@@ -1,4 +1,5 @@
 // Offline iframe acceptance, real game with mock provider. No real external navigation or backend traffic.
+const startBattle=require('./start-battle.cjs');
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const base=process.env.BASE_URL||'http://127.0.0.1:18795/';
 const target=process.env.VVR_PORTAL_PREVIEW;
@@ -39,7 +40,7 @@ async function scenario(browser,width,height,mobile){
   assert.ok(!initial.events.includes('gameplayStart')&&!initial.events.includes('gameStart'));
   if(target==='playgama')assert.deepEqual(initial.events,['initialize','game_ready']);
   assert.equal(await frame.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  await frame.locator('button.central').click();
+  await startBattle(frame);
   await frame.waitForFunction(()=>window.__VVR_PORTAL_TEST__().running,{},{timeout:10000});
   if(target!=='playgama'){
    const event=target==='crazygames'?'gameplayStart':'gameStart';

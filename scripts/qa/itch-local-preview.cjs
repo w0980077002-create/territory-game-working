@@ -1,5 +1,6 @@
 // No actual itch.io submission. Separate loopback origins simulate an embedded web guest.
 // All internet requests are aborted before transmission; no real player data.
+const startBattle=require('./start-battle.cjs');
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const http=require('node:http');
 const base='http://127.0.0.1:18802/',origin=new URL(base).origin,host='http://127.0.0.1:18803';
@@ -48,7 +49,7 @@ async function scenario(browser,width,height,locale){
   assert.equal(start.saveKey,'lootborn-itch-local-qa-v1:itchio');assert.equal(start.recoveryRequired,false);
   assert.deepEqual(start.events,[]);assert.equal(await frame.evaluate(()=>typeof window.__lootborn),'undefined');
   assert.equal(await frame.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  await frame.locator('button.central').click();
+  await startBattle(frame);
   await frame.waitForFunction(()=>window.__VVR_PORTAL_TEST__().running);
   await frame.waitForFunction(()=>window.__VVR_PORTAL_TEST__().kills>0,{},{timeout:90000});
   if(await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().running))await frame.locator('button.central').click();
@@ -85,7 +86,7 @@ async function forbidden(browser,width,height,locale,words){
   assert.equal(await frame.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/itch-forbidden-'+width+'.png'});
   await note.locator('button').last().click();assert.equal(await note.count(),0);
-  await frame.locator('button.central').click();
+  await startBattle(frame);
   await frame.waitForFunction(()=>window.__VVR_PORTAL_TEST__().kills>0,{},{timeout:90000});
   assert.equal(await frame.evaluate(()=>window.__VVR_PORTAL_TEST__().recoveryRequired),false);assert.deepEqual(errors,[]);
   console.log('Local itch guest: storage forbidden, visit in memory, said openly PASS',width,height,locale);

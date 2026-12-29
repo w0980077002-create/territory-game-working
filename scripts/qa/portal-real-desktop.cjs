@@ -1,4 +1,5 @@
 // Real official SDK, same-origin LOCAL iframe; does not impersonate or contact portal hosts.
+const startBattle=require('./start-battle.cjs');
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {budget}=require('./portal-real-budget.cjs');
 const target=process.env.VVR_PORTAL_PREVIEW;
@@ -70,7 +71,7 @@ async function layout(frame,width,height){
     assert.equal(state.game.auth,null);assert.deepEqual(state.game.payments,[]);assert.equal(state.game.ads,null);
     assert.ok(sdkResponses.some(s=>s>=200&&s<300),'Actual SDK CDN response required in iframe');
     await layout(frame,640,480);
-    await frame.locator('button.central').click();
+    await startBattle(frame);
     await frame.waitForFunction(()=>window.__VVR_PORTAL_TEST__().running,{},{timeout:15000});
     if(target!=='playgama')await frame.waitForFunction(event=>window.__VVR_PORTAL_TEST__().events.includes(event),target==='gamepix'?'gameStart':'gameplayStart',{timeout:15000});
     measure('desktop iframe 640x480 first gameplay, nested bundle');

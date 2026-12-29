@@ -1,5 +1,6 @@
 // Clean itch.io package inside a page of that site. No real itch.io request: every address is served from the built folder.
 // itch.io adds its own small script to a game page; a double of it proves the package does not block it.
+const startBattle=require('./start-battle.cjs');
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const dir=path.resolve('.tmp/portal-player/itchio'),shots=path.resolve('.tmp/itch-player-shots');fs.mkdirSync(shots,{recursive:true});
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.png':'image/png','.mp3':'audio/mpeg'};
@@ -21,7 +22,7 @@ async function visit(browser,width,height,locale,forbid){
  assert.equal(await frame.evaluate(()=>innerWidth),width);assert.equal(await frame.evaluate(()=>window.__itchOwn),1,tag+": itch.io's own script was blocked");
  const note=frame.locator('#vvr-portal-unsaved');assert.equal(await note.count(),forbid?1:0,tag+': unsaved visit and its note');if(forbid)await note.locator('button').last().click();
  const kills=()=>frame.evaluate(k=>JSON.parse(localStorage.getItem(k)||'null')?.kills??0,KEY);
- await frame.locator('button.central').click();await frame.waitForFunction(k=>JSON.parse(localStorage.getItem(k)||'null')?.kills>0,KEY,{timeout:90000});
+ await startBattle(frame);await frame.waitForFunction(k=>JSON.parse(localStorage.getItem(k)||'null')?.kills>0,KEY,{timeout:90000});
  await page.screenshot({path:shots+'/'+tag+'.png'});
  const seen=await frame.evaluate(()=>({text:document.body.innerText,title:document.title,hook:typeof window.__VVR_PORTAL_TEST__,over:document.documentElement.scrollWidth>innerWidth+1,links:[...document.querySelectorAll('a[href]')].filter(a=>/^https?:/.test(a.href)).length}));
  assert.equal(/[а-яё]/i.test(seen.text),ru,tag+': language');assert.ok(!/\bQA\b|TEST ONLY|Telegram|USDT|\bTON\b/i.test(seen.text+seen.title),tag+': QA label or another platform');

@@ -2,6 +2,7 @@
 // The official SDK runs unmodified. The Player itself cannot be reproduced here, so a double written after the public SDK v3 guide
 // answers two things only: ad outcomes (pause handlers, then resume handlers, then the Promise) and the saved storage of a returning guest.
 // It proves our side of the contract. It is not the real GamePix Preview.
+const startBattle=require('./start-battle.cjs');
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 // VVR_PORTAL_MODE=player checks the clean package for players the same way.
 const clean=process.env.VVR_PORTAL_MODE==='player';
@@ -39,7 +40,7 @@ const save=f=>f.evaluate(k=>JSON.parse(localStorage.getItem(k)||'null'),KEY);
 async function until(s,check,ms,what){const end=Date.now()+ms;for(;;){const p=await save(s.frame);if(p&&check(p))return p;if(Date.now()>end)throw Error(what+': '+JSON.stringify(p&&{stage:p.stage,wave:p.wave,kills:p.kills}));await s.page.waitForTimeout(500)}}
 const held=f=>f.evaluate(()=>document.querySelector('#root').inert),audio=f=>f.evaluate(()=>window.__audio.map(c=>c.state)),asks=f=>f.evaluate(()=>window.__gpx.asks);
 const hide=(f,hidden)=>f.evaluate(hidden=>{if(hidden)Object.defineProperty(document,'hidden',{configurable:true,value:true});else delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))},hidden);
-const tap=async f=>f.locator('button.central').click();
+const tap=async f=>startBattle(f);
 // What the Player received: the SDK sends the whole storage of the game under its path.
 const sent=page=>page.evaluate(()=>{const m=window.__sent.filter(x=>x&&x.type==='UPDATE_LOCALSTORAGE').at(-1);return m?JSON.parse(JSON.parse(m.object).value):null});
 // A message the real Player sends to the real SDK, and what the SDK reported back about our integration.

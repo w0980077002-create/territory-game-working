@@ -10,7 +10,7 @@ const target=process.env.VVR_PORTAL_PREVIEW;
 if(!isPortalPreviewTarget(target))throw Error('Set VVR_PORTAL_PREVIEW to crazygames, gamepix, playgama or itchio');
 const itch=target==='itchio';
 // Shown in Playgama error reports. Raise it with every new public archive.
-const releaseVersion='r12';
+const releaseVersion='r13';
 const mode=process.env.VVR_PORTAL_MODE??'local';
 if(mode!=='local'&&mode!=='cabinet'&&mode!=='release'&&mode!=='host-preview'&&mode!=='player')throw Error('Unknown portal build mode');
 // Public guest package for real players: no vendor-host fence, QA labels or strict CSP. Playgama only (#81).
@@ -99,6 +99,10 @@ export default mergeConfig(standard,defineConfig({
    if(target==='playgama'&&id.endsWith('/src/core/lootStorage.ts'))
     return "export function observeLootSave(_raw:string,_replaced=false){}\nexport function lootStorageNotice(){return undefined}";
    if(id.endsWith('/src/i18n/index.ts')){
+    // Portal players mostly read English. As a separate file the dictionary could fail or arrive late, and the game stayed Russian.
+    code="import enDict from './en.json';\nimport polishDict from './en.polish.json';\n"+exact(code,
+     "const [dict,polish]=await Promise.all([import('./en.json'),import('./en.polish.json')]);",
+     "const dict={default:enDict},polish={default:polishDict};");
     if(target==='playgama')code="import {getPlaygamaLanguage,commitPlaygamaLanguage} from '../platform/playgamaProgressRuntime';\n"+exact(exact(code,
      "try{const saved=localStorage.getItem(KEY);if(saved==='ru'||saved==='en')return saved}catch{/* storage blocked */}",
      "const saved=getPlaygamaLanguage();if(saved)return saved;"),

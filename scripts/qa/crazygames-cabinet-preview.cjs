@@ -1,5 +1,6 @@
 // CrazyGames cabinet package inside a page of that domain. The SDK is a double written after the public v3 guide: it proves our side
 // of the contract only (portal-real-*.cjs run the real SDK locally, the real Preview is in the CrazyGames cabinet).
+const startBattle=require('./start-battle.cjs');
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const player=process.env.VVR_PORTAL_MODE==='player';
 const dir=path.resolve(player?'.tmp/portal-player/crazygames':'.tmp/portal-cabinet/crazygames'),shots=path.resolve('.tmp/crazygames-cabinet-shots');fs.mkdirSync(shots,{recursive:true});
@@ -28,7 +29,7 @@ async function visit(browser,width,height,forbid,without,real){
  await frame.waitForFunction(()=>{const b=window.__VVR_SDK_BOOT__;if(b?.error)throw Error(b.error);return document.querySelector('#vvr-portal-loading')?.hidden&&!document.querySelector('#root').inert},{},{timeout:60000});
  assert.equal(await frame.evaluate(()=>innerWidth),width,tag+': the game is really this wide');
  const note=frame.locator('#vvr-portal-unsaved');assert.equal(await note.count(),forbid?1:0,tag+': unsaved visit and its note');if(forbid)await note.locator('button').last().click();
- await frame.locator('button.central').click();await frame.waitForFunction(k=>JSON.parse(localStorage.getItem(k)||'null')?.kills>0,KEY,{timeout:90000});await page.screenshot({path:shots+'/'+tag+'.png'});
+ await startBattle(frame);await frame.waitForFunction(k=>JSON.parse(localStorage.getItem(k)||'null')?.kills>0,KEY,{timeout:90000});await page.screenshot({path:shots+'/'+tag+'.png'});
  if(without||real){
   const boot=await frame.evaluate(()=>({events:window.__VVR_SDK_BOOT__.events,error:window.__VVR_SDK_BOOT__.error,environment:window.CrazyGames?.SDK?.environment,running:window.__audio.some(c=>c.state==='running')}));
   assert.equal(boot.error,null,tag);assert.equal(boot.running,true,tag+': no sound');if(without)assert.equal(boot.events.includes('sdk:absent'),without!=='refusing',tag);

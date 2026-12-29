@@ -1,4 +1,5 @@
 // Local-only GamePix candidate smoke. The real SDK's documented localhost simulation is not live ads or host-cloud acceptance.
+const startBattle=require('./start-battle.cjs');
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const dir=path.resolve('.tmp/portal-gamepix-candidate/gamepix'),shots=path.resolve('.tmp/gamepix-local-shots');
 fs.mkdirSync(shots,{recursive:true});
@@ -33,7 +34,7 @@ const server=http.createServer((q,r)=>{
   const ready=()=>f.waitForFunction(()=>{const b=window.__VVR_SDK_BOOT__;if(b?.error)throw Error(b.error);return window.__VVR_PORTAL_TEST__?.().interactive},{},{timeout:45000});
   await ready();assert.ok(sdk.some(s=>s===200),'Official SDK unavailable');let state=await f.evaluate(()=>window.__VVR_PORTAL_TEST__());
   console.log('BOOT',JSON.stringify(state));assert.equal(state.saveKey,'lootborn-gamepix-candidate-v1:gamepix');assert.equal(state.auth,null);assert.deepEqual(state.payments,[]);
-  assert.deepEqual(state.events,['loading:0','loading:100','loaded']);await f.locator('button.central').click();
+  assert.deepEqual(state.events,['loading:0','loading:100','loaded']);await startBattle(f);
   await f.waitForFunction(()=>window.__VVR_PORTAL_TEST__().kills>0,{},{timeout:90000});
   console.log('FIRST_KILL',JSON.stringify(await f.evaluate(()=>({state:window.__VVR_PORTAL_TEST__(),sound:JSON.parse(localStorage.getItem(window.__VVR_PORTAL_TEST__().saveKey)||'{}').sound,audio:window.__audio.map(c=>({state:c.state,sampleRate:c.sampleRate})),audioError:window.__audioError,activation:navigator.userActivation.hasBeenActive}))));await el.screenshot({path:shots+'/first-kill.png'});
   await f.waitForFunction(()=>window.__audio.some(c=>c.state==='running'),{},{timeout:10000});
@@ -51,15 +52,15 @@ const server=http.createServer((q,r)=>{
   await standalone.addInitScript(()=>{window.__audio=[];window.__synth=0;const C=window.AudioContext;window.AudioContext=class extends C{constructor(...a){super(...a);window.__audio.push(this)}createOscillator(){window.__synth++;return super.createOscillator()}}});
   const q=await standalone.newPage();q.on('pageerror',e=>errors.push(e.message));await q.goto(base+'/?gpx_user=guest&gpx_ad=error');
   const standaloneReady=()=>q.waitForFunction(()=>{const b=window.__VVR_SDK_BOOT__;if(b?.error)throw Error(b.error);return window.__VVR_PORTAL_TEST__?.().interactive},{},{timeout:45000});
-  await standaloneReady();await q.locator('button.central').click();await q.waitForFunction(()=>window.__VVR_PORTAL_TEST__().kills>0,{},{timeout:90000});
+  await standaloneReady();await startBattle(q);await q.waitForFunction(()=>window.__VVR_PORTAL_TEST__().kills>0,{},{timeout:90000});
   await q.locator('button.central').click();
   const before=await q.evaluate(()=>{const s=window.__VVR_PORTAL_TEST__(),v=localStorage.getItem(s.saveKey);return {kills:s.kills,key:s.saveKey,savedKills:JSON.parse(v??'{}').kills,bytes:new TextEncoder().encode(v??'').length}});
   console.log('BEFORE_STANDALONE_RELOAD',JSON.stringify(before));assert.ok(before.savedKills>=1);
   await q.reload();await standaloneReady();const after=await q.evaluate(()=>window.__VVR_PORTAL_TEST__());console.log('AFTER_STANDALONE_RELOAD',JSON.stringify(after));
   assert.ok(after.kills>=before.savedKills&&!after.recoveryRequired,'Standalone reload lost confirmed kill or restored into recovery');
-  await q.locator('button.central').click();await q.waitForFunction(()=>window.__VVR_PORTAL_TEST__().running,{},{timeout:10000});
+  await startBattle(q);await q.waitForFunction(()=>window.__VVR_PORTAL_TEST__().running,{},{timeout:10000});
   const error=await q.evaluate(()=>window.GamePix.ads.interstitial());console.log('AD_ERROR',JSON.stringify(error));assert.equal(error.success,false);assert.equal(await q.evaluate(()=>window.__VVR_PORTAL_TEST__().running),true);
-  await q.goto(base+'/?gpx_user=guest&gpx_ad=success');await standaloneReady();await q.locator('button.central').click();
+  await q.goto(base+'/?gpx_user=guest&gpx_ad=success');await standaloneReady();await startBattle(q);
   await q.waitForFunction(()=>window.__VVR_PORTAL_TEST__().running&&window.__audio.some(c=>c.state==='running'),{},{timeout:10000});
   const adPromise=q.evaluate(()=>window.GamePix.ads.interstitial());await q.waitForFunction(()=>window.__VVR_PORTAL_TEST__().paused,{},{timeout:5000});
   await q.waitForTimeout(350);assert.equal(await q.evaluate(()=>window.__VVR_PORTAL_TEST__().running),false);

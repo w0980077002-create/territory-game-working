@@ -155,8 +155,8 @@ jobs:
           name: VVR-gamepix-HOST-PREVIEW-screenshots
           path: .tmp/gamepix-host-preview-shots/*.png
           retention-days: 30
-  # Playgama R12 from the same head: the public page changes only when the owner says so. #246 keeps the sources of the live R11.
-  playgama-r12:
+  # Playgama R13 from the same head: the public page changes only when the owner says so. #246 keeps the sources of R11.
+  playgama-r13:
     if: github.head_ref == 'codex/gamepix-local-candidate-20261226'
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -178,7 +178,7 @@ jobs:
       - run: node scripts/qa/portal-release.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: VVR-playgama-R12-NOT-PUBLISHED
+          name: VVR-playgama-R13-NOT-PUBLISHED
           path: .tmp/cabinet-packages/VVR-playgama-PUBLIC.*
           retention-days: 30
           if-no-files-found: error
@@ -186,6 +186,6 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: VVR-playgama-R12-screenshots
+          name: VVR-playgama-R13-screenshots
           path: .tmp/portal-release-shots/*.png
           retention-days: 30
