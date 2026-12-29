@@ -19,7 +19,14 @@ export function worldObjectsAround(cameraX:number):WorldObject[]{
 }
 export class WorldRenderer {
  textures=new Map<string,HTMLImageElement>();
- constructor(){for(const id of ['mountains','city','landmarks','road']){this.textures.set(id,sceneImage('world-'+id))}}
+ private fallback?:HTMLImageElement;
+ constructor(){
+  // Only one sky is drawn. Keep the backup off the normal download path.
+  const sky=sceneImage('world-mountains','high');
+  sky.onerror=()=>{this.fallback??=sceneImage('ice-world','high')};
+  this.textures.set('mountains',sky);
+  for(const id of ['city','landmarks','road'])this.textures.set(id,sceneImage('world-'+id));
+ }
  private ready(id:string){const i=this.textures.get(id);return sceneImageReady(i)?i:null}
  private objectRange='';
  private nearby:WorldObject[]=[];
@@ -44,13 +51,13 @@ export class WorldRenderer {
   if(this.objectRange!==key){this.objectRange=key;this.nearby=worldObjectsAround(cameraX)}
   return this.nearby;
  }
- draw(c:CanvasRenderingContext2D,j:JourneyState,time:number,fallback:HTMLImageElement,tension=0,quality=1,skyLayer?:(c:CanvasRenderingContext2D)=>void,
+ draw(c:CanvasRenderingContext2D,j:JourneyState,time:number,tension=0,quality=1,skyLayer?:(c:CanvasRenderingContext2D)=>void,
   /** Optional regional re-light of the far panoramas, prepared once per region (see RegionAtmosphere). */
   tint?:(id:'mountains'|'city',img:HTMLImageElement)=>HTMLImageElement|HTMLCanvasElement){
   const sky=this.ready('mountains'),city=this.ready('city'),atlas=this.ready('landmarks'),road=this.ready('road');
   c.fillStyle='#1286ed';c.fillRect(0,0,864,940);
   if(sky)this.panorama(c,tint?tint('mountains',sky):sky,j.cameraX,.085,35,3900,1300,1700);
-  else if(sceneImageReady(fallback))c.drawImage(fallback,0,0,864,1040);
+  else if(sceneImageReady(this.fallback))c.drawImage(this.fallback,0,0,864,1040);
   skyLayer?.(c);
   if(city)this.panorama(c,tint?tint('city',city):city,j.cameraX,.27,55,2050,683);
   if(atlas){

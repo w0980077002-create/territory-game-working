@@ -63,6 +63,8 @@ export function createAnalytics(send:(events:object[],closing:boolean)=>Promise<
   persist();
  };
  const add=(kind:AnalyticsKind,data:AnalyticsData)=>{
+  // A newcomer who leaves within the first minute was indistinguishable from one who never fought: this one fact goes out at once.
+  const newcomerFight=options.summarizeBattles&&kind==='battle'&&firstFight&&data.stage===1;
   if(options.summarizeBattles&&kind==='battle'&&firstFight)firstFight=false;
   else if(options.summarizeBattles&&kind==='battle'){
    const mode=token(String(data.mode??'unknown'),16);
@@ -83,7 +85,7 @@ export function createAnalytics(send:(events:object[],closing:boolean)=>Promise<
   for(const key of ['mode','sku','currency','version','source','from','result','phase','order'])
    if(typeof data[key]==='string')data={...data,[key]:token(data[key] as string,key==='sku'?48:key==='order'?36:24)};
   push(kind,data);
-  if(urgentKinds.has(kind)&&!soon)soon=setTimeout(()=>{soon=undefined;void flush()},ANALYTICS_URGENT_MS);
+  if((urgentKinds.has(kind)||newcomerFight)&&!soon)soon=setTimeout(()=>{soon=undefined;void flush()},ANALYTICS_URGENT_MS);
  };
  /** `closing`: the page is being hidden, so the request is sent with keepalive and survives the WebView closing. */
  const flush=async(closing=false):Promise<void>=>{
