@@ -31,7 +31,7 @@ module.exports=async function gearSchools(browser,out){
      const card=page.locator('.hero-school');
      assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
      if(lang==='en')assert.doesNotMatch(await card.innerText(),/[а-яё]/i);
-     if(id==='jade')assert.match(await card.locator('.school-skill small').first().innerText(),/4[.,]8.+4[.,]8/);
+     if(id==='jade')assert.match(await card.locator('.school-skill small').first().innerText(),/4[.,]8.+6(?:[.,]0)?/);
      if(id==='crag')assert.match(await card.locator('.school-comparison').innerText(),lang==='ru'?/Арена/:/Arena/);
      await page.screenshot({path:out+'/schools-'+id+'-'+lang+'-'+width+'.png'});
      await page.locator('.modal-header .close').tap();

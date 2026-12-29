@@ -216,7 +216,7 @@ async function stockFromW066(publisher:Options['scorePublisher'],input:{telegram
 // A network join cannot invent extra slots or stack a passive multiplier in stats.
 // The local two-client fixture has no publisher and never publishes results.
 async function verifyGear(options:Options,profile:{telegram:string;name:string},build:ArenaBuild,receipt?:string){
- if(!build.heroGear||options.local&&!options.scorePublisher)return;
+ if(!build.heroGear)return;
  if(!options.gearV2)throw new ArenaError(409,'Обновление Арены ещё не включено');
  let confirmed=false;
  try{

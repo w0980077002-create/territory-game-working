@@ -8,7 +8,7 @@ import {hasPerk,perkIds,setCounts,setIds,type PerkId,type SetId} from '../saga/g
 import {runeMultiplier,runeRules} from '../saga/runes';
 import {specId,type SpecId} from '../saga/specs';
 import {arenaHeroes,type ArenaHero} from './protocol';
-import {gearPreview,heroSlots,parts,specialty,type HeroSet} from '../saga/heroSets';
+import {gearPreview,issuedHeroSet,heroSlots,parts,specialty,type HeroSet} from '../saga/heroSets';
 
 export const gearCopyRequired='Обновите облачную копию героя перед боем';
 
@@ -23,6 +23,15 @@ export type ArenaBuild={
  runePower:Triple<number>;spec:SpecId;sets:Record<SetId,number>;perks:PerkId[];
  unique:GearEffectId[];aura:Aura;followers:ArenaFollower[];branches:[number,number];
 };
+
+// New matches never receive a personal set, even while the Solo flag is on.
+// Strip the items before calculating stats, sockets, passives and the team aura.
+// Keep the v2 codec below for historical matches and deterministic replays.
+export function pvpBuild(p:Player):ArenaBuild{
+ const equipment={...p.equipment};
+ for(const slot of parts)if(issuedHeroSet(equipment[slot]))delete equipment[slot];
+ return arenaBuild({...p,equipment},false);
+}
 
 export function arenaBuild(p:Player,enabled=gearPreview):ArenaBuild{
  const id=specialty(p.heroClass),slots=enabled?heroSlots(p,id):[];

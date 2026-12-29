@@ -10,7 +10,7 @@ import './heroHunt.css';
 export function HeroBonuses({id,p}:{id:HeroSet;p:Player}){
  const def=heroSets[id],n=equippedParts(p,id),active=def.hero===p.heroClass;
  return <div className="hero-bonus">
-  <strong>{def.name} · {n}/6</strong>
+  <strong>Solo · {def.name} · {n}/6</strong>
   <small>{def.tag} · {active?tr('Специализация активна'):tr('Другой класс · только характеристики')}</small>
   {def.bonuses.map((b,i)=><div key={i} style={{color:active&&n>=2*i+2?def.color:undefined}}><b>{2*i+2}</b> {b}</div>)}
  </div>

@@ -6,7 +6,7 @@ import {gearSnapshot,joinWithGearSnapshot} from '../arena/gearJoin';
 import {rewardLocalArenaDuel,useGame} from '../core/store';
 import type {Player} from '../core/types';
 import {ArenaRequestError,login,request,saveSession,sessionRequest,signedArena,tokenFromSession} from '../arena/client';
-import {arenaBuild} from '../arena/hero';
+import {pvpBuild} from '../arena/hero';
 import {beltStock,localArena,localTime,prepareLocalConsumable,settleLocalPotion,SOLO_ACTOR,startLocalArena,updateLocalArena} from '../arena/local';
 import {capacities,nextLiveWake,viewLive,type ArenaMode,type LiveAction,type LiveBattle,type LiveSearch,type LiveView,type RecentBattle} from '../arena/match';
 import {consumableStock,potionStock} from '../arena/potion';
@@ -251,7 +251,7 @@ export function OnlineArena({player}:{player:Player}){
    void perform(async()=>{
     // Capture both combat projections in the same tick, before login/network waits.
     const {p,recoveryRequired,storageError}=useGame.getState();
-    const join={mode:next,build:arenaBuild(p),stage:p.stage,localPotions:potionStock(p)},belt=playerBelt(p);
+    const join={mode:next,build:pvpBuild(p),stage:p.stage,localPotions:potionStock(p)},belt=playerBelt(p);
     const snapshot=join.build.heroGear&&telegramProfile&&communityEnabled&&!recoveryRequired&&!storageError?
      gearSnapshot(p):undefined;
     // The default belt is exactly the old behaviour, so it is not sent; a server that predates the belt rejects the

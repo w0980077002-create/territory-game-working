@@ -23,6 +23,7 @@ pg -c 'create role anon; create role authenticated; create role service_role;'
 for file in supabase/migrations/*.sql; do pg -1 < "$file"; done
 pg < tests/pg/w066-community.sql
 pg < tests/pg/w066-snapshots.sql
+pg < tests/pg/w066-personal-gear.sql
 pg < tests/pg/w066-equipment.sql
 pg < tests/pg/w066-market-professions.sql
 pg < tests/pg/w066-arena-scores.sql

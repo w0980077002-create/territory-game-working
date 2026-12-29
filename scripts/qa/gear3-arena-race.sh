@@ -74,4 +74,4 @@ begin
  if (public.vvr_snapshot_read(player,true)->>'raw') is distinct from good then raise exception 'protected backup unavailable'; end if;
 end $$;
 SQL
-echo 'HOLD reproduced: latest-revision legacy damage is accepted, previous copy still contains upgrade 7'
+echo 'Pre-migration baseline reproduced: latest-revision legacy damage is accepted, previous copy still contains upgrade 7'

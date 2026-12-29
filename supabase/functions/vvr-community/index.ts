@@ -1,3 +1,4 @@
+import {normalizeSaga} from '../../../src/saga/save.ts';
 import {adPostback, assortmentAction, assortmentWebhook} from '../_shared/assortment.ts';
 import {issueVvrSession,readVvrSession,verifyTelegramIdentity} from '../_shared/vvr-identity.ts';
 import {makeSecretReader} from '../_shared/w066-secrets.ts';
@@ -253,9 +254,18 @@ async function backup(request:Request,sessionKey:string,reply:(status:number,bod
  let result:{ok:boolean;data:unknown};
  if(Object.keys(data).length===1&&typeof data.previous==='boolean'){
   result=await rpc('vvr_snapshot_read',{p_player:player,p_previous:data.previous});
- }else if(Object.keys(data).length===3&&isUuid(data.requestId)&&typeof data.raw==='string'&&
+ }else if((Object.keys(data).length===3||Object.keys(data).length===4&&data.gearVersion===1)&&isUuid(data.requestId)&&typeof data.raw==='string'&&
   typeof data.expected==='number'&&Number.isInteger(data.expected)&&data.expected>=0&&data.expected<2_147_483_647){
-  result=await rpc('vvr_snapshot_store',{p_player:player,p_expected:data.expected,p_request:data.requestId,p_raw:data.raw});
+  if(data.gearVersion===1){
+   try{
+    const save=JSON.parse(data.raw);
+    const receipt=save?.saga?.box?.hunt;
+    if(save?.version!==1||!Array.isArray(receipt?.made)||!receipt.made.length||
+       JSON.stringify(receipt)!==JSON.stringify(normalizeSaga(save.saga).box.hunt))
+     return reply(400,{error:'invalid_snapshot'});
+   }catch{return reply(400,{error:'invalid_snapshot'})}
+  }
+  result=await rpc(data.gearVersion===1?'vvr_snapshot_store_guarded':'vvr_snapshot_store',{p_player:player,p_expected:data.expected,p_request:data.requestId,p_raw:data.raw});
  }else return reply(400,{error:'invalid_snapshot'});
  return result.ok?reply(200,result.data):reply(rpcError(result.data),{error:'snapshot_request_rejected'});
 }

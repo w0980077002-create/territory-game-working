@@ -9,7 +9,7 @@ import {hero} from '../scripts/sim/arena';
 import {heroIds,heroSets,parts,type HeroSet} from '../src/saga/heroSets';
 import {boxOf} from '../src/saga/save';
 import {gearSnapshot,joinWithGearSnapshot} from '../src/arena/gearJoin';
-import {arenaBuild,validArenaBuild,gearCopyRequired} from '../src/arena/hero';
+import {pvpBuild,arenaBuild,validArenaBuild,gearCopyRequired} from '../src/arena/hero';
 import {resolveHeroTurn} from '../src/arena/heroCombat';
 import {localArena,startLocalArena,updateLocalArena} from '../src/arena/local';
 import {replayProof} from '../src/arena/localProof';
@@ -28,8 +28,8 @@ function profile(id:HeroSet,n=6){
  boxOf(p,'hunt',()=>({target:id,made}));
  return p;
 }
-function fighter(id:HeroSet,n=6){
- const build=arenaBuild(profile(id,n));
+function fighter(id:HeroSet,n=6,current=false){
+ const build=current?pvpBuild(profile(id,n)):arenaBuild(profile(id,n));
  assert.ok(validArenaBuild(build));
  const a=createFighter({id,name:id,level:35,hero:build.hero,controller:'tab',kit:'balanced',rating:1000,build},1000);
  a.maxHp=1e6;a.hp=500000;a.attack=100;a.defense=0;
@@ -235,7 +235,7 @@ test('the temporary gear request omits unequipped items and keeps combat inputs'
 
 test('school shows actual Arena speed and hammer recovery across hero gear thresholds',()=>{
  for(const id of heroIds)for(const n of [0,2,4,6]){
-  const p=profile(id,n),a=fighter(id,n);
+  const p=profile(id,n),a=fighter(id,n,true);
   const before=structuredClone(p);
   hit(a,fighter('sun',0),1000,'hammer');
   for(const index of [0,1]){
@@ -245,6 +245,19 @@ test('school shows actual Arena speed and hammer recovery across hero gear thres
    assert.equal(hammer.solo,skillData[2].cd*(id==='jade'&&n>=4?.8:1));
    assert.equal(view.attributes.aspd>view.arenaSpeed,id==='crag'&&n>=4);
   }
+  assert.deepEqual(p,before);
+ }
+});
+
+test('PvP ignores all 18 pieces including base stats and upgrades, preserving Solo equipment',()=>{
+ for(const id of heroIds)for(const n of [1,2,4,6]){
+  const p=profile(id,n);
+  for(const slot of parts.slice(0,n))Object.assign(p.equipment[slot]!,{attack:800,hp:900,defense:550,upgrade:12});
+  const expected=structuredClone(p),before=structuredClone(p);
+  for(const slot of parts.slice(0,n))delete expected.equipment[slot];
+  assert.deepEqual(pvpBuild(p),arenaBuild(expected,false));
+  assert.equal(pvpBuild(p).heroGear,undefined);
+  assert.ok(validArenaBuild(pvpBuild(p)));
   assert.deepEqual(p,before);
  }
 });

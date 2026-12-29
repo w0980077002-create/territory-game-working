@@ -1,6 +1,7 @@
+import {equippedParts} from '../saga/heroSets';
 import type {Player} from '../core/types';
 import {odinCallMaxLevel,odinCallSeconds,skillPowerMultiplier,stats} from '../core/formulas';
-import {arenaBuild} from '../arena/hero';
+import {pvpBuild} from '../arena/hero';
 import {combatAura} from '../dark/rules';
 import {skillData} from '../data/catalog';
 import {hasPerk,setCounts} from '../saga/gear';
@@ -12,8 +13,8 @@ export function schoolPreview(player:Player,index:number){
  const p=structuredClone(player);
  chooseSpec(p,index);
  const attributes=stats(p),rate=combatAura(p).cooldownRate,fast=setCounts(p).rune>=4;
- const arena=arenaBuild(p);
- const jade=arena.heroGear?.id==='jade'&&arena.heroGear.slots.length>=4;
+ const arena=pvpBuild(p);
+ const jade=p.heroClass==='runologist'&&equippedParts(p,'jade')>=4;
  const skills=skillData.map(({cd,name},id)=>{
   const recovery=cd*(jade?.8:1);
   const level=p.skills[id],power=runeMultiplier(p,id);
@@ -24,7 +25,7 @@ export function schoolPreview(player:Player,index:number){
   return {name,id,level,current:effect(level),next:max?null:effect(level+1),
    cost:max?null:120*level,variant:id*3+p.runes[id],power,
    // Battle.tick and heroCombat.startSkill use different four-piece modifiers.
-   solo:recovery*(fast?.85:1)/rate,arena:recovery/(arena.aura.cooldownRate*(fast?1.15:1))};
+   solo:recovery*(fast?.85:1)/rate,arena:cd/(arena.aura.cooldownRate*(fast?1.15:1))};
  });
  return {spec:specOf(p),attributes,arenaSpeed:arena.stats.aspd,skills};
 }
