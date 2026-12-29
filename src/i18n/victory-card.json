@@ -13,7 +13,8 @@
   "copied": "Ссылка скопирована",
   "manual": "Скопируй ссылку вручную",
   "note": "При отправке картинки подпись может исчезнуть. Проверь ссылку в чате. За карточку нет наград.",
-  "warning": "Если под картинкой нет ссылки, отправь её отдельно."
+  "warning": "Если под картинкой нет ссылки, отправь её отдельно.",
+  "march": "Перейти к первому бою"
  },
  "en": {
   "open": "My first boss victory",
@@ -29,6 +30,7 @@
   "copied": "Link copied",
   "manual": "Copy this link manually",
   "note": "Some apps drop image captions. Check the link in the chat. Sharing grants no rewards.",
-  "warning": "If the image has no link, send the link separately."
+  "warning": "If the image has no link, send the link separately.",
+  "march": "Go to my first battle"
  }
 }

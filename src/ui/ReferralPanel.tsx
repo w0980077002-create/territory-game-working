@@ -4,6 +4,7 @@ import {telegramProfile} from '../core/profile';
 import {useGame} from '../core/store';
 import {tg} from '../core/telegram';
 import {lang} from '../i18n';
+import victoryCopy from '../i18n/victory-card.json';
 import {BrotherAward,BrotherResources,BrotherhoodMilestones,BrotherhoodOath,BrotherhoodLevels} from './Brotherhood';
 import {Icon} from './Icon';
 import {GiftSolo} from './GiftSolo';
@@ -120,7 +121,7 @@ export function ReferralPanel({mode}:{mode:'invite'|'friends'}){
    {incoming&&<p>{'Вас пригласил игрок · '+incoming.name}</p>}
    {import.meta.env.VITE_VVR_VICTORY_CARD==='1'&&!import.meta.env.VITE_PLATFORM&&mode==='invite'&&incoming&&newcomer&&
     <button className="action" type="button" data-first-march onClick={()=>open(null)}>
-     {lang==='en'?'Go to my first battle':'Перейти к первому бою'}
+     {victoryCopy[lang].march}
     </button>}
    {!chest&&<p>Сундук открывается после подтверждённой победы над первым боссом кампании.</p>}
    {chest?<BrotherAward award={chest} {...controls}/>:<BrotherResources resources={brotherhood.rewards.welcome.invitee}/>}
