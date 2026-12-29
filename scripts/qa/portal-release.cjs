@@ -18,7 +18,7 @@ platformService:{isReady:Promise.resolve(),getLanguage:()=>window.__lang||'de'},
  (window.__readyCalls=window.__readyCalls||[]).push({loader:!q('#vvr-portal-loading').hidden,inert:q('#root').inert,button:!!q('button.central'),drawn})}},
 userService:{getUser:async()=>({isAuthorized:true,id:'guest-double'}),authorizeUser:async()=>{}},
 cloudSaveApi:{getState:()=>__cloudGet(),setItems:v=>__cloudSet(v)}}})()`;
-async function open(browser,url,options,cloud,{lang,mute,sdkGate}={}){
+async function open(browser,url,options,cloud,{lang,mute,sdkGate,before}={}){
  const context=await browser.newContext(options),errors=[],outside=new Set(),missing=[];
  if(cloud){await context.exposeFunction('__cloudGet',()=>{if(cloud.refuse>0){cloud.refuse--;throw Error('Timeout')}return {...cloud.data}});await context.exposeFunction('__cloudSet',v=>{cloud.writes=(cloud.writes||0)+1;cloud.data={...v}})}
  await context.addInitScript(()=>{const C=window.AudioContext;window.__audio=[];window.__synth=0;window.__direct=[];
@@ -28,6 +28,7 @@ async function open(browser,url,options,cloud,{lang,mute,sdkGate}={}){
   const connect=AudioNode.prototype.connect;AudioNode.prototype.connect=function(to,...a){if(to instanceof AudioDestinationNode){const m=window.__meter=this.context.createAnalyser();m.fftSize=2048;connect.call(this,m)}return connect.call(this,to,...a)};
   // Bridge may use browser storage itself; the game's own scripts may not.
   for(const name of ['getItem','setItem','removeItem']){const real=Storage.prototype[name];Storage.prototype[name]=function(...a){if(/\/assets\/|vvr-sdk-bootstrap/.test(Error().stack.split('\n')[2]))window.__direct.push(name+':'+a[0]);return real.apply(this,a)}}});
+ if(before)await context.addInitScript(before);
  if(lang)await context.addInitScript(lang=>{window.__lang=lang},lang);
  if(mute)await context.addInitScript(()=>{let real;Object.defineProperty(window,'bridge',{configurable:true,get:()=>real,set(value){real=value;const init=value.initialize.bind(value);value.initialize=async(...a)=>{const r=await init(...a);let enabled=false;Object.defineProperty(value.platform,'isAudioEnabled',{configurable:true,get:()=>enabled});let proto=value.platform;while(!Object.hasOwn(proto,'on'))proto=Object.getPrototypeOf(proto);const on=Object.getOwnPropertyDescriptor(proto,'on').value.bind(value.platform);Object.defineProperty(value.platform,'on',{configurable:true,value:(name,f)=>{if(name===value.EVENT_NAME.AUDIO_STATE_CHANGED)window.__unmute=()=>{enabled=true;f(true)};return on(name,f)}});return r}}})});
  await context.route('**/*',route=>{const u=new URL(route.request().url());
@@ -195,6 +196,16 @@ async function lateStart(browser,base){
  assert.deepEqual(background,{now:{error:null,phase:'game',retry:false},said:0},'Background tab');assert.deepEqual(slow,{now:{error:null,phase:'late',retry:true},said:1},'Slow line');
  console.log('late start: a background tab waits for the player, a slow line offers a reload, both play afterwards PASS');
 }
+// A phone with an older browser has none of these. Every press used to throw there, so the game opened and could not be played.
+const oldPhone=()=>{for(const [o,k] of [[window,'structuredClone'],[Object,'hasOwn'],[Array.prototype,'at'],[String.prototype,'at'],[Crypto.prototype,'randomUUID'],[AbortSignal,'timeout'],[AbortSignal,'any'],[CanvasRenderingContext2D.prototype,'roundRect'],[Navigator.prototype,'locks'],[window,'reportError'],[window,'requestIdleCallback']])delete o[k]};
+async function olderBrowser(browser,base){
+ const cloud={data:{}},s=await open(browser,base+portal,phone,cloud,{lang:'en',before:oldPhone}),{page}=s;
+ assert.deepEqual(await page.evaluate(()=>[typeof AbortSignal.any,typeof navigator.locks,typeof reportError]),['undefined','undefined','undefined'],'The older browser is not imitated');
+ await startBattle(page);await until(page,p=>p.kills>0,60000);
+ await page.locator('button.side-menu').click();await page.locator('[data-panel="menu"] button.close').click();
+ const at=await saved(page);await page.reload();await ready(page);assert.ok((await saved(page)).kills>=at.kills,'Progress lost on an older browser');await finish(s);
+ console.log('older browser: first battle, menu, reload with progress PASS');
+}
 // Nobody touches anything: the first battle still starts by itself, once the platform lets it. English never depends on a second file.
 async function untouched(browser,base){
  assert.deepEqual(fs.readdirSync(dir+'/assets').filter(f=>/^en[.-]/.test(f)),[],'The dictionary is a separate file again');
@@ -219,5 +230,5 @@ async function savesRefused(browser,base,seed){
  console.log('saves refused: one refusal retried, a full refusal lets play without writing, the earlier hero returns PASS');
 }
 server.listen(0,'127.0.0.1',async()=>{const base='http://127.0.0.1:'+server.address().port+'/';const browser=await chromium.launch({args:['--no-sandbox'],executablePath:process.env.CHROMIUM_PATH||undefined});
- try{const done=await Promise.allSettled([newGuest(browser,base),untouched(browser,base),lateStart(browser,base),startOrder(browser,base),desktopPlayer(browser,base),layout(browser,base,'ru-RU',['Карта','Магазин','Приключения','Тёмная энергия']),layout(browser,base,'en-US',['Map','Shop','Adventures','Dark energy']),strongSave(browser,base).then(async seed=>{const all=await Promise.allSettled([...['show','empty','throw'].map(mode=>adOutcome(browser,base,seed,mode)),music(browser,base,seed),savesRefused(browser,base,seed)]);for(const r of all)if(r.status==='rejected')throw r.reason})]);for(const r of done)if(r.status==='rejected'){console.error(r.reason);process.exitCode=1}}
+ try{const done=await Promise.allSettled([newGuest(browser,base),untouched(browser,base),olderBrowser(browser,base),lateStart(browser,base),startOrder(browser,base),desktopPlayer(browser,base),layout(browser,base,'ru-RU',['Карта','Магазин','Приключения','Тёмная энергия']),layout(browser,base,'en-US',['Map','Shop','Adventures','Dark energy']),strongSave(browser,base).then(async seed=>{const all=await Promise.allSettled([...['show','empty','throw'].map(mode=>adOutcome(browser,base,seed,mode)),music(browser,base,seed),savesRefused(browser,base,seed)]);for(const r of all)if(r.status==='rejected')throw r.reason})]);for(const r of done)if(r.status==='rejected'){console.error(r.reason);process.exitCode=1}}
  finally{await browser.close();server.close()}});

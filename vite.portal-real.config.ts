@@ -53,7 +53,7 @@ function exact(code:string,from:string,to:string){if(!code.includes(from))throw 
 export default mergeConfig(standard,defineConfig({
  envPrefix:'VVR_REAL_TEST_UNUSED_',
  define:{__VVR_PORTAL_RELEASE__:release,__VVR_GAMEPIX_CANDIDATE__:gamepixPlayer,__VVR_GAMEPIX_HOST_PREVIEW__:hostPreview||gamepixUpload,__VVR_PORTAL_AUDIO__:JSON.stringify(audioFiles.map(name=>name.slice(0,-4))),__VVR_PORTAL_PREVIEW__:JSON.stringify(target),__ARENA_STAGING__:false,__WORLD_BOSS_URL__:JSON.stringify('')},
- build:{outDir,emptyOutDir:true,modulePreload:false},
+ build:{outDir,emptyOutDir:true,modulePreload:false,target:'es2020'},
  plugins:[{
   name:'vvr-real-sdk-local-test-entry',enforce:'pre',
   transform(code,id){

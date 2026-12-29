@@ -1,3 +1,4 @@
+import './core/compat'; // first: later modules may already need it
 import {createRoot} from 'react-dom/client';
 import App from './ui/App';
 import './ui/style.css';
