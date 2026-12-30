@@ -121,13 +121,31 @@ function patchCanvas(){
   };
  }
 }
+/** The longest an English player looks at the loading screen before the game opens without its dictionary. */
+export const DICTIONARY_WAIT_MS=5000;
+const DICTIONARY_RETRY_MS=[500,1000,2000,4000,8000,8000,8000];
+/**
+ * Plain files, not modules: a browser may remember a failed module and never ask for it again, and the game then stayed
+ * Russian until the next launch. Visual-polish strings live in their own file so parallel work on en.json never conflicts.
+ */
+export async function fetchDictionary(load:(url:string)=>Promise<Response>=url=>fetch(url),
+ pause=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms))):Promise<Record<string,string>>{
+ const read=async(url:string)=>{const r=await load(url);if(!r.ok)throw new Error('dictionary '+r.status);return await r.json() as Record<string,string>};
+ for(let attempt=0;;attempt++){
+  try{
+   const [dict,polish]=await Promise.all([read(new URL('./en.json',import.meta.url).href),read(new URL('./en.polish.json',import.meta.url).href)]);
+   return {...dict,...polish};
+  }catch(error){
+   if(attempt>=DICTIONARY_RETRY_MS.length)throw error;
+   await pause(DICTIONARY_RETRY_MS[attempt]);
+  }
+ }
+}
 /** Starts English translation of the whole page. No effect for Russian. */
 export async function startTranslation(){
  if(lang!=='en'||typeof document==='undefined')return;
  document.documentElement.lang='en';
- const [dict,polish]=await Promise.all([import('./en.json'),import('./en.polish.json')]);
- // Visual-polish strings live in their own file so parallel feature work on en.json never conflicts.
- loadDictionary({...dict.default,...polish.default} as Record<string,string>);
+ loadDictionary(await fetchDictionary());
  patchCanvas();
  translateNode(document.body);
  document.title=tr(document.title);
