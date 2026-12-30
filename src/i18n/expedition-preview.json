@@ -1,5 +1,7 @@
 {
   "ru": {
+    "unsupported": "Поход недоступен в этом браузере. Он не поддерживает безопасную запись маршрута. Можно продолжить кампанию.",
+    "campaign": "К кампании",
     "title": "Следы римского обоза",
     "preview": "Поход дня · пять побед",
     "intro": "Разведчик нашёл следы римского обоза. Реши, каким путём идти. Обычные победы кампании засчитываются по-настоящему.",
@@ -41,6 +43,8 @@
     "clock": "Проверь дату устройства. Поход начат позже текущей даты."
   },
   "en": {
+    "unsupported": "This browser cannot save a route safely, so the expedition is unavailable. You can still play the campaign.",
+    "campaign": "Go to campaign",
     "title": "Tracks of the Roman convoy",
     "preview": "Daily expedition · five victories",
     "intro": "A scout found tracks of a Roman convoy. Choose your path. Actual campaign victories count.",

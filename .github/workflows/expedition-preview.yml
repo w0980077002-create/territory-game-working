@@ -32,3 +32,4 @@ jobs:
           cat /tmp/expedition-vite.log
           exit 1
       - run: BASE_URL=http://127.0.0.1:5173/ node scripts/qa/expedition-preview.cjs
+      - run: BASE_URL=http://127.0.0.1:5173/ node scripts/qa/expedition-no-locks.cjs

@@ -26,6 +26,11 @@ export function ExpeditionPreview({p,onClose}:{p:Player;onClose:()=>void}){
   return ()=>window.removeEventListener('storage',refresh);
  },[]);
  const counters={campaign:count(p,'win:campaign'),bosses:p.bosses,dungeon:count(p,'win:dungeon')};
+ const locks=(()=>{try{return navigator.locks}catch{return undefined}})();
+ if(typeof locks?.request!=='function')return <CardDialog className="game-detail" title={w.title} onClose={onClose}>
+  <p role="alert" data-expedition-unavailable>{w.unsupported}</p>
+  <button className="action" data-expedition-campaign onClick={()=>useGame.getState().open('adventure')}>{w.campaign}</button>
+ </CardDialog>;
  const next=(state:Expedition|null,clear=false)=>{
   if(!state&&!clear)return;
   const write=()=>{
@@ -38,8 +43,7 @@ export function ExpeditionPreview({p,onClose}:{p:Player;onClose:()=>void}){
    setSnapshot(clear?null:JSON.stringify(state));setError(false);
   };
   // Serialize choices across same-origin tabs. Refuse an unsafe write when unsupported.
-  if(!navigator.locks){setError(true);return}
-  void navigator.locks.request(key,write).catch(()=>setError(true));
+  try{void locks.request(key,write).catch(()=>setError(true))}catch{setError(true)}
  };
  const start=(route:Route)=>next(startExpedition(s,route,counters,day));
  const choice=(path:Choice)=>{if(s)next(chooseExpeditionEnding(s,path,counters))};
