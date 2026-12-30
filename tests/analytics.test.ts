@@ -134,3 +134,9 @@ test('a newcomer’s first fight is sent within a second, later fights and other
  await new Promise(r=>setTimeout(r,1100));
  assert.equal(sent.length,1);assert.equal(veteran.queue.length,1);
 });
+
+test('TG.app listing only maps exact new launches, with legacy acquisition links intact',()=>{
+ for(const param of ['listed_on_tg_app','src_tgapp'])assert.equal(acquisitionSource(param),'tgapp');
+ for(const param of [undefined,null,'','listed_on_tg_app2','unknown'])assert.equal(acquisitionSource(param),'direct');
+ assert.equal(acquisitionSource('ref_123'),'referral');
+});

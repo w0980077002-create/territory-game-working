@@ -13,12 +13,17 @@ select who player_id,s session_id,scope,created created_at,created+delta::interv
 from (values
  (1,'a','verified','2026-12-01 08:00Z'::timestamptz,'0','enter','{"first":true,"source":"minotaur27_meta"}'),
  (1,'a','verified','2026-12-01 08:00Z','1 min','battle','{"mode":"campaign","win":false}'),
- (1,'a','verified','2026-12-01 08:00Z','3 min','battles','{"mode":"campaign","wins":1}'),
+ (1,'a','verified','2026-12-01 08:00Z','3 min','battles','{"mode":"campaign","wins":1,"count":1}'),
  (1,'a','verified','2026-12-01 08:00Z','4 min','stage','{"stage":2}'),
  (1,'a','verified','2026-12-01 08:00Z','5 min','session','{"seconds":300}'),
  (1,'b','verified','2026-12-01 08:00Z','6 hours','enter','{}'),
+ (1,'c','verified','2026-12-01 08:00Z','160 hours','enter','{}'),
+ (1,'d','verified','2026-12-01 08:00Z','161 hours','enter','{}'),
  (2,'a','verified','2026-12-01 08:00Z','0','enter','{"first":true,"source":"minotaur27_meta"}'),
  (2,'b','verified','2026-12-01 08:00Z','24 hours','enter','{}'),
+ (2,'a','verified','2026-12-01 08:00Z','170 hours','enter','{}'),
+ (2,'z','verified','2026-12-01 08:00Z','184 hours','enter','{}'),
+ (2,'b','verified','2026-12-01 08:00Z','1 min','battle','{"mode":"campaign","win":true}'),
  (3,'a','verified','2026-12-03 11:59Z','0','enter','{"first":true,"source":"minotaur27_meta"}'),
  (4,'a','verified','2026-12-01 08:00Z','0','enter','{"first":false,"source":"minotaur27_meta"}'),
  (5,'a','verified','2026-12-01 08:00Z','0','enter','{"first":true,"source":"minotaur27_meta2"}')
@@ -28,7 +33,10 @@ select n+10,'a',x,'2026-12-01 08:00Z','2026-12-01 08:00Z','enter','{"first":true
 from unnest(array['qa','guest','ram','portal','unsigned','unknown']) with ordinality u(x,n);
 SQL
 cat scripts/qa/first-session.sql
+echo "\set as_of '2026-12-09T00:00Z'"
+cat scripts/qa/first-session.sql
 echo 'rollback;'
-} | docker exec -i "$box" psql -XAtq -U postgres -v ON_ERROR_STOP=1 -v tags='{minotaur27_meta}' -v since='2026-12-01 00:00Z' -v as_of='2026-12-03 12:00Z')
+} | docker exec -i "$box" psql -XAtq -U postgres -v ON_ERROR_STOP=1 -v fixture_only=1 -v tags='{minotaur27_meta}' -v since='2026-12-01 00:00Z' -v as_of='2026-12-03 12:00Z')
 echo "SYNTHETIC $result"
-test "$result" = 'minotaur27_meta|3|2|1|1|1|1|1|1|2|1|2'
+test "$result" = 'minotaur27_meta|3|2|1|1|1|1|1|1|2|1|2|0|0
+minotaur27_meta|3|3|1|1|1|1|2|1|3|1|3|1|2'

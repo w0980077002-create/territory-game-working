@@ -25,6 +25,7 @@ export function resetTrackOnce(){once.clear()}
  * partners, `ref_<id>` Brotherhood invites (counted as "referral" without the inviter), else "direct".
  */
 export function acquisitionSource(startParam?:string|null){
+ if(startParam==='listed_on_tg_app')return 'tgapp';
  const channel=/^src_([a-z0-9_]{1,20})$/.exec(startParam??'');
  if(channel)return channel[1];
  return /^ref_/.test(startParam??'')?'referral':'direct';
