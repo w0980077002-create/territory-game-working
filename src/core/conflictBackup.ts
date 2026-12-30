@@ -1,3 +1,4 @@
+import {create} from 'zustand';
 import {cloudDigest} from './cloudDigest';
 import {SAVE_KEY,telegramProfile} from './profile';
 
@@ -26,6 +27,7 @@ export async function storeCopies(raws:string[],server:CopyServer){
  }
  return missing.length;
 }
+export const useBackupWarning=create<{failed:boolean}>(()=>({failed:false}));
 let queue:Promise<unknown>=Promise.resolve();
 /** Before a choice between copies both go to the server as well. The device copy stays the guarantee: without a network
  * the choice works as before, and a copy that did not get through is sent the next time it is offered. */
@@ -33,8 +35,15 @@ export function backupBeforeChoice(raws:string[]){
  if(!telegramProfile)return Promise.resolve();
  const run=queue.then(async()=>{
   const {communityEnabled,readW066Snapshot,storeW066Snapshot}=await import('../community/client');
-  if(communityEnabled)await storeCopies(raws,{read:()=>readW066Snapshot(false),store:storeW066Snapshot});
- }).catch(()=>{/* offline or refused */});
+  if(communityEnabled&&await storeCopies(raws,{read:()=>readW066Snapshot(false),store:storeW066Snapshot})){
+   useBackupWarning.setState({failed:false});
+  }
+ }).catch(async()=>{
+  useBackupWarning.setState({failed:true});
+  const {useGame}=await import('./store');
+  const {backupWarning}=await import('../ui/BackupWarning');
+  useGame.getState().notice(backupWarning());
+ });
  queue=run;return run;
 }
 /** When the copy was last played, in the player's own time; the same width for every date. */

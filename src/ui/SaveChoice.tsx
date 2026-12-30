@@ -1,3 +1,4 @@
+import {BackupWarning} from './BackupWarning';
 import {useMemo,useRef,useState} from 'react';
 import {stageLabel,stats} from '../core/formulas';
 import {savedTime} from '../core/conflictBackup';
@@ -27,6 +28,7 @@ export function SaveChoice(){
   <Copy key="current" side="current" title="Текущий прогресс" player={current} against={other.player} confirm={confirm==='current'} pick={pick}/>
  ];
  return <DialogShell panel="save-choice" title="Какой прогресс продолжить?" footer={null}>
+  <BackupWarning/>
   <div className="save-choice">{order>0?cards:cards.reverse()}</div>
   <p className="hint">Другая копия останется: Меню → Сохранение и восстановление.</p>
   <button type="button" className="action secondary" onClick={()=>open(null)}>Решить позже</button>

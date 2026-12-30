@@ -36,7 +36,9 @@ export function selectSet(id:HeroSet){
 }
 export function forgePart(id:HeroSet,index:number){
  if(!gearPreview||!heroIds.includes(id)||!Number.isInteger(index)||!parts[index])return false;
- return useGame.getState().mutate(p=>{
+ return useGame.getState().mutate(p=>applyRecipe(p,id,index),true);
+}
+export function applyRecipe(p:Player,id:HeroSet,index:number){
   const state=hunt(p),plan=planPart(p,id,index);
   if(state.target!==id||!plan.ready||!plan.material)return false;
   const item=makeItem(parts[index],p.level,index>=4?5:4);
@@ -45,6 +47,6 @@ export function forgePart(id:HeroSet,index:number){
   addLoot(p,item);
   sagaOf(p).n[matKey(plan.material)]--;
   sagaOf(p).box.hunt={target:id,made:[...state.made,plan.key]};
- },true);
+  return true;
 }
 export const materialName=(id:string)=>materials[id].name;

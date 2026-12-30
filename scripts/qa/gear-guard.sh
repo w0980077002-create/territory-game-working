@@ -55,10 +55,31 @@ grantMaterial(p,'ice',18);
 for(let i=0;i<12;i++)noteLairWin(p,miniIds[i%3]);
 useGame.setState({p,panel:null,recoveryRequired:false,storageError:false});
 const old=exportSave();
+import {applyVerifiedGear} from './server/gear/verified.ts';
+const verified=async(before,action,revision,save=false)=>{
+ const request=crypto.randomUUID();
+ const event={owner:player,request,revision,before,action};
+ const tx={lockVerifiedEvent:async()=>event,consumeAndSeal:async(e,raw)=>{
+  const next=JSON.parse(raw),client=JSON.parse(exportSave());
+  for(const k of ['inventory','equipment','pendingLoot','gold'])assert.deepEqual(next[k],client[k]);
+  assert.deepEqual(next.saga.box.hunt,client.saga.box.hunt);
+  assert.equal(next.saga.n['mat:ice'],client.saga.n['mat:ice']);
+  if(!save)return 0;
+  return +sql('select vvr.seal_gear_snapshot('+q(player)+','+revision+','+q(request)+','+q(raw)+')');
+ }};
+ await assert.rejects(applyVerifiedGear(tx,other,request,revision),/unverified_event/);
+ await assert.rejects(applyVerifiedGear(tx,player,request,revision+1),/unverified_event/);
+ return applyVerifiedGear(tx,player,request,revision);
+};
 assert.equal(await send(a,write(0,old)),1);
 for(const id of heroIds){
  assert.ok(selectSet(id));
- for(let i=0;i<6;i++)assert.ok(forgePart(id,i));
+ for(let i=0;i<6;i++){
+  const before=JSON.parse(exportSave()),action={kind:'forge',set:id,index:i};
+  assert.ok(forgePart(id,i));
+  await verified(before,action,1);
+  await assert.rejects(verified(JSON.parse(exportSave()),action,1),/insufficient_progress/);
+ }
 }
 const g=useGame.getState;
 g().equip('sun-boots');
@@ -68,7 +89,11 @@ assert.equal(seal(1,plain),2);
 g().upgrade('boots');
 const good=exportSave(),hero=JSON.parse(good);
 assert.equal(hero.equipment.boots.upgrade,1);
-assert.equal(seal(2,good),3);
+const upgrade={kind:'upgrade',slot:'boots',id:'sun-boots',rank:0};
+await assert.rejects(verified({...JSON.parse(plain),gold:0},upgrade,2),/insufficient_gold/);
+await assert.rejects(verified(hero,upgrade,2),/wrong_item/);
+assert.equal(await verified(JSON.parse(plain),upgrade,2,true),3);
+await assert.rejects(verified(JSON.parse(plain),upgrade,2,true),/snapshot_revision_conflict/);
 assert.throws(()=>seal(3,plain),/personal_gear_regression/);
 await send(foreign,write(0,good),409);
 await send(b,write(2,old),409);
@@ -96,7 +121,7 @@ await send(b,write(4,old),409);
 const c=await token(player,100);
 const recovery=await send(c,{previous:false});
 assert.equal(recovery.raw,latest);assert.equal(recovery.revision,4);
-assert.equal((await send(c,{previous:true})).raw,good);
+assert.deepEqual(JSON.parse((await send(c,{previous:true})).raw).equipment,hero.equipment);
 const restored=parseSave(recovery.raw,true);
 assert.equal(restored.inventory.find(x=>x.id==='sun-boots').upgrade,1);
 assert.equal(restored.saga.box.hunt.made.length,18);
@@ -122,6 +147,6 @@ assert.match(legacy.reason.message,/personal_gear_legacy_writer|snapshot_revisio
 await send(b,write(5,old),409);
 assert.equal((await send(c,{previous:false})).raw,next);
 assert.equal((await send(c,{previous:true})).raw,latest);
-if(process.env.RECOVERY_UI==='1')await (await import('./scripts/qa/gear-recovery.mjs')).recoverInBrowser(c,handler,next);
+if(process.env.RECOVERY_UI==='1')await (await import('./scripts/qa/gear-recovery.mjs')).recoverInBrowser(c,handler,next,old);
 console.log('PASS PG17 + Edge /backup: 18 forged, upgrade, other owner, stale and refreshed legacy, forgery, duplicates, retry, exact recovery');
 JS

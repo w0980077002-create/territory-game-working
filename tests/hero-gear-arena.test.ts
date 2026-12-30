@@ -249,12 +249,18 @@ test('school shows actual Arena speed and hammer recovery across hero gear thres
  }
 });
 
-test('PvP ignores all 18 pieces including base stats and upgrades, preserving Solo equipment',()=>{
+test('PvP preserves all 18 pieces and upgrades without v2 effects, preserving Solo equipment',()=>{
  for(const id of heroIds)for(const n of [1,2,4,6]){
   const p=profile(id,n);
   for(const slot of parts.slice(0,n))Object.assign(p.equipment[slot]!,{attack:800,hp:900,defense:550,upgrade:12});
   const expected=structuredClone(p),before=structuredClone(p);
-  for(const slot of parts.slice(0,n))delete expected.equipment[slot];
+  for(const slot of parts.slice(0,n)){
+   const item=expected.equipment[slot]!;
+   delete item.set;delete item.perk;item.id='ordinary-'+slot;
+  }
+  const bare=structuredClone(p);
+  for(const slot of parts.slice(0,n))delete bare.equipment[slot];
+  for(const stat of ['hp','attack','defense'] as const)assert.ok(pvpBuild(p).stats[stat]>pvpBuild(bare).stats[stat]);
   assert.deepEqual(pvpBuild(p),arenaBuild(expected,false));
   assert.equal(pvpBuild(p).heroGear,undefined);
   assert.ok(validArenaBuild(pvpBuild(p)));

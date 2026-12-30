@@ -24,6 +24,8 @@ jobs:
         run: bash scripts/qa/world-boss-pg.sh
       - name: Shared W066 identity, boss rewards, rankings and auction concurrency
         run: bash scripts/qa/w066-postgres.sh
+      - name: Personal gear receipts, old clients and protected upgrades (isolated PostgreSQL 17)
+        run: bash scripts/qa/gear-guard.sh
       - run: npx playwright install --with-deps chromium
       - name: World boss in the game UI (scratch database, local server, 320–430 px)
         run: bash scripts/qa/world-boss-e2e.sh
