@@ -129,12 +129,19 @@ export function readReferrals(before:string|null){
 }
 
 export type W066Snapshot={revision:number;raw:string;at:string};
+export function stageArenaGear(snapshot:object){
+ return authenticated<string>('',{snapshot},AbortSignal.timeout(7500),'/arena-loadout');
+}
+
 export function readW066Snapshot(previous:boolean){
  return authenticated<W066Snapshot|null>('',{previous},undefined,'/backup');
 }
 
 export function storeW066Snapshot(expected:number,requestId:string,raw:string){
- return authenticated<number>('',{expected,requestId,raw},undefined,'/backup');
+ // Keep the original wire format for profiles that never received a personal item.
+ let protectedGear=false;
+ try{protectedGear=!!JSON.parse(raw)?.saga?.box?.hunt?.made?.length}catch{ /* invalid snapshots are rejected by the server */ }
+ return authenticated<number>('',{expected,requestId,raw,...(protectedGear?{gearVersion:1}:{})},undefined,'/backup');
 }
 
 export function requestCampaignProof<T>(body:object,timeout=10000){

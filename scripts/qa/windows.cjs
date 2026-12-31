@@ -394,5 +394,6 @@ let browser;
   }
   assert.deepEqual(errors,[]);await context.close();
  }
+ if(!before)await require('./gear-school-ui.cjs')(browser,output);
  await browser.close();fs.writeFileSync(`${output}/${before?'before':'after'}-results.json`,JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
 })().catch(async e=>{console.error(e);await browser?.close();process.exitCode=1});

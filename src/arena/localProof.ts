@@ -60,7 +60,7 @@ function duelBotStats(hero:ArenaBuild,bot:ArenaBuild){
 
 export function localBattle(id:string,mode:ArenaMode,build:ArenaBuild,stage:number,potions:number,now:number,rng:()=>number,loadout?:(ArenaElixir|null)[],stock?:Partial<Record<ConsumableId,number>>){
  const t=threat(stage);
- const bot:ArenaBuild={...build,hero:build.hero==='berserker'?'ranger':'berserker',
+ const bot:ArenaBuild={level:build.level,hero:build.hero==='berserker'?'ranger':'berserker',
   stats:{hp:Math.round(t.bossHp*curve.arena_hp),attack:Math.round(t.bossAtk*.9),defense:Math.round(t.def),
    aspd:1,crit:.07,critDamage:1.5,lifesteal:0,dodge:.06,skillDamage:1,reduction:0},
   skills:[1,1,1],runes:[0,0,0],runePower:[1,1,1],spec:build.hero==='berserker'?'deadeye':'onslaught',

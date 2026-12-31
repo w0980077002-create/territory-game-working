@@ -1,4 +1,4 @@
-import {odinCallMaxLevel,skillDamageMultiplier,stats} from '../core/formulas';
+import {odinCallMaxLevel,skillDamageMultiplier,arenaStats,arenaCragSpeed} from '../core/formulas';
 import balance from '../../config/test-balance.v1.json';
 import {gearRules,equippedUniques} from '../core/gear';
 import type {GearEffectId,Player,Stats} from '../core/types';
@@ -8,24 +8,42 @@ import {hasPerk,perkIds,setCounts,setIds,type PerkId,type SetId} from '../saga/g
 import {runeMultiplier,runeRules} from '../saga/runes';
 import {specId,type SpecId} from '../saga/specs';
 import {arenaHeroes,type ArenaHero} from './protocol';
+import {gearPreview,heroSlots,parts,specialty,type HeroSet} from '../saga/heroSets';
 
+export const gearCopyRequired='Обновите облачную копию героя перед боем';
+
+// Absent = legacy 13-field build. Stats already include passives exactly once.
+// Only slot identities cross the wire, never client-defined effects or timers.
+export type ArenaGear={v:2;id:HeroSet;slots:(typeof parts[number])[]};
 type Triple<T>=[T,T,T];
 export type ArenaFollower={id:string;power:number;interval:number;role:'striker'|'guardian';awake:boolean};
 export type ArenaBuild={
+ heroGear?:ArenaGear;
  level:number;hero:ArenaHero;stats:Omit<Stats,'cp'>;skills:Triple<number>;runes:Triple<number>;
  runePower:Triple<number>;spec:SpecId;sets:Record<SetId,number>;perks:PerkId[];
  unique:GearEffectId[];aura:Aura;followers:ArenaFollower[];branches:[number,number];
 };
 
-export function arenaBuild(p:Player):ArenaBuild{
- const {cp: _cp,...combatStats}=stats(p);
+// Current server accepts v1. Preserve item stats, upgrades and sockets.
+// Only the 2/4/6 personal effects require verified v2 support.
+export function pvpBuild(p:Player):ArenaBuild{
+ return arenaBuild(p,false);
+}
+
+export function arenaBuild(p:Player,enabled=gearPreview):ArenaBuild{
+ const id=specialty(p.heroClass),slots=enabled?heroSlots(p,id):[];
+ const heroGear:ArenaGear|undefined=slots.length>=2?{v:2,id,slots}:undefined;
+ const sets=setCounts(p);
+ const {cp: _cp,...combatStats}=arenaStats(p,sets,heroGear);
  const squad=squadCombat(p);
+ const unique=[...new Set(equippedUniques(p).map(({def})=>def.effect))];
+ if(heroGear)unique.sort(); // jsonb can reorder equipment slots in the confirmed snapshot.
  return {
-  level:p.level,hero:p.heroClass,stats:combatStats,
+  ...(heroGear?{heroGear}:{}),level:p.level,hero:p.heroClass,stats:combatStats,
   skills:[p.skills[0],p.skills[1],p.skills[2]],runes:[p.runes[0],p.runes[1],p.runes[2]],
   runePower:[runeMultiplier(p,0),runeMultiplier(p,1),runeMultiplier(p,2)],
-  spec:specId(p),sets:setCounts(p),perks:perkIds.filter(id=>hasPerk(p,id)),
-  unique:[...new Set(equippedUniques(p).map(({def})=>def.effect))],aura:combatAura(p,squad),
+  spec:specId(p),sets,perks:perkIds.filter(id=>hasPerk(p,id)),
+  unique,aura:combatAura(p,squad),
   followers:[squad.striker,squad.guardian,...(squad.reserve?[squad.reserve]:[])].map(({id,power,interval,role,awake})=>({id,power,interval,role,awake})),
   branches:[branchOf(p,0),branchOf(p,1)],
  };
@@ -48,7 +66,7 @@ const triple=(value:unknown,test:(n:unknown)=>boolean)=>Array.isArray(value)&&va
 const ids=(value:unknown,allowed:readonly string[])=>Array.isArray(value)&&value.length<=allowed.length&&
  new Set(value).size===value.length&&value.every(v=>allowed.includes(v));
 export function validArenaBuild(value:unknown):value is ArenaBuild{
- if(!record(value)||Object.keys(value).length!==13||!int(value.level,1,1_000_000)||!arenaHeroes.includes(value.hero as ArenaHero)||
+ if(!record(value)||Object.keys(value).length!==(Object.hasOwn(value,'heroGear')?14:13)||!int(value.level,1,1_000_000)||!arenaHeroes.includes(value.hero as ArenaHero)||
   !triple(value.skills,n=>int(n,1,1_000_000))||
   !triple(value.runes,n=>int(n,0,2))||
   !triple(value.runePower,n=>bounded(n,1,1+runeRules.rankCosts.length*runeRules.upgradeEffect))||
@@ -58,12 +76,18 @@ export function validArenaBuild(value:unknown):value is ArenaBuild{
   !ids(value.perks,perkIds)||!ids(value.unique,Object.keys(gearRules.effects))||
   !Array.isArray(value.branches)||value.branches.length!==2||!value.branches.every(n=>int(n,-1,1))||!record(value.aura)||!Array.isArray(value.followers)||value.followers.length<2||value.followers.length>3)
   return false;
- const maxSkillDamage=skillDamageMultiplier(value.hero as ArenaHero,Number(value.sets.rune),maxSkillPowerBonus(Number(value.level)));
+ const gear=value.heroGear;
+ if(Object.hasOwn(value,'heroGear')&&(!record(gear)||Object.keys(gear).length!==3||gear.v!==2||
+    gear.id!==specialty(value.hero as ArenaHero)||!Array.isArray(gear.slots)||!ids(gear.slots,parts)||gear.slots.length<2||
+    gear.slots.length+Object.values(value.sets).reduce<number>((sum,n)=>sum+Number(n),0)>12))return false;
+ const active=gear as ArenaGear|undefined;
+ const crag=active?.id==='crag'&&active.slots.length>=4;
+ const maxSkillDamage=(active?.id==='jade'?1.24:1)*skillDamageMultiplier(value.hero as ArenaHero,Number(value.sets.rune),maxSkillPowerBonus(Number(value.level)));
  // The game adds bonuses from several sources in a different order.
- if(!fields(value.stats,{...statLimits,skillDamage:[1,maxSkillDamage+1e-12]}))return false;
+ if(!fields(value.stats,{...statLimits,aspd:[1,crag?1.32*arenaCragSpeed:1.32],skillDamage:[1,maxSkillDamage+1e-12]}))return false;
  const {firstBlock,...aura}=value.aura;
  const speed=balance.new_player_test_start.attacks_per_second*(value.hero==='ranger'?1.2:1)*(Number(value.sets.storm)>=2?1.1:1);
- return Number((value.stats as Record<string,unknown>).aspd)===speed&&
+ return Number((value.stats as Record<string,unknown>).aspd)===speed*(crag?arenaCragSpeed:1)&&
   ['hp','attack','defense'].every(key=>Number.isSafeInteger((value.stats as Record<string,unknown>)[key]))&&
   Number((value.skills as unknown[])[1])<=odinCallMaxLevel&& typeof firstBlock==='boolean'&&fields(aura,auraLimits)&&[0,6].includes(Number(aura.boltEvery))&&
   value.followers.every((f,i)=>record(f)&&Object.keys(f).length===5&&typeof f.id==='string'&&Object.hasOwn(companions,f.id)&&companions[f.id].role===f.role&&

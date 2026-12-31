@@ -1,0 +1,13 @@
+.hero-hunt{margin:8px 0;padding:10px;border:1px solid #96754c;border-radius:14px;background:linear-gradient(135deg,#263044,#101925);color:#fff3dc;font-size:13px;line-height:1.4;text-align:left;overflow-wrap:anywhere}
+.hero-hunt summary{color:#ffdb87;cursor:pointer;font-weight:800;padding:5px}
+.hero-hunt .hunt-switch{display:flex;gap:4px;margin:8px 0}
+.hero-hunt button{min-height:42px;flex:1;min-width:0;padding:4px;border:1px solid #b49463;border-radius:9px;background:#34465c;color:#fff;font-size:12px;white-space:normal}
+.hero-hunt button[aria-pressed=true],.hero-hunt .hunt-part button:enabled{background:#ffce74;color:#2d1b15;font-weight:bold}
+.hero-hunt button:disabled{opacity:.65}
+.hero-bonus{padding:8px;background:#0003;border-radius:8px;text-align:left;color:#c0ccdc;font-size:13px;overflow-wrap:anywhere}
+.hero-bonus strong,.hunt-part strong{color:#fff0cb}
+.hero-hunt small,.hero-bonus small{display:block;color:#b7d7e8;font-size:12px}
+.hero-bonus b{color:#ffc75e;margin-right:4px}
+.hero-hunt .hunt-part{display:grid;grid-template-columns:36px minmax(0,1fr) 70px;align-items:center;gap:5px;padding:8px 0;border-top:1px solid #ffffff24}
+.hero-hunt .hunt-part svg{width:36px;height:36px}
+.hero-hunt .hunt-switch button[aria-pressed=true]{background:#ffce74!important;color:#291805!important}

@@ -5,10 +5,12 @@ import {skillData} from '../data/catalog';
 import {combos} from '../saga/companions';
 import {team as companionTactics} from '../game/CompanionBrain';
 import {zones,type ArenaMove,type ArenaSkill,type ArenaZone} from './protocol';
+import {setContact} from '../saga/heroSets';
 import type {ArenaBuild} from './hero';
 import {consumableBattle,consumableRules,healingPotion,type ConsumableId} from './potion';
 
 export type HeroState={
+ gearState?:Record<string,number>;
  build:ArenaBuild;started:number;lastAction:number;shield:number;callsUntil:number;controlUntil:number;
  turns:number;strikes:number;mark:Record<string,number>;ramp:number;target?:string;firstBlock:boolean;
  revived:boolean;burn:number;burnTarget?:string;cooldowns:Partial<Record<string,number>>;
@@ -56,6 +58,7 @@ function strikeDamage(p:HeroFighter,amount:number,now:number,log:Log){
  if(s){
   const soaked=Math.min(s.shield,amount);
   amount-=soaked;s.shield-=soaked;
+  if(soaked&&s.build.heroGear?.id==='sun'&&s.build.heroGear.slots.length===6)(s.gearState??={}).sunGuard=1;
   if(soaked)log(p.name+' · щит поглощает '+soaked+' HP');
  }
  const taken=Math.min(p.hp,Math.round(amount));
@@ -86,7 +89,8 @@ export function pickHeroSkill(p:HeroFighter,now:number){
 
 function startSkill(p:HeroFighter,skill:ArenaSkill,s:HeroState,now:number,log:Log){
  const i=skills.indexOf(skill),{sets,aura,runes,runePower,skills:levels}=s.build;
- p.ready[skill]=now+1000*skillData[i].cd/(aura.cooldownRate*(sets.rune>=4?1.15:1));
+ const jade=s.build.heroGear?.id==='jade'&&s.build.heroGear.slots.length>=4;
+ p.ready[skill]=now+1000*skillData[i].cd*(jade?.8:1)/(aura.cooldownRate*(sets.rune>=4?1.15:1));
  if(has(s,'crown'))recover(p,p.maxHp*.04,log,'Корона Морока',now);
  if(skill==='call'){
   s.callsUntil=now+1000*odinCallSeconds(levels[1],has(s,'echo'));
@@ -202,7 +206,23 @@ export function resolveHeroTurn(a:HeroFighter,b:HeroFighter,move:ArenaMove,block
    if(targetState.build.sets.legion>=6)start(targetState,'rally',now,4);
    log(target.name+' · Спутник прикрывает удар');
   }
-  return strikeDamage(target,damage(power,defense*callDefense,target.level,mult*reduction*guard,useCrit,stats.critDamage),now,log);
+  let amount=damage(power,defense*callDefense,target.level,mult*reduction*guard,useCrit,stats.critDamage);
+  const gear=s.build.heroGear;
+  // Only a damaging primary contact can advance a set. Splash, reflected,
+  // companion and periodic damage never re-enter this path.
+  if(gear&&target===b){
+   const shields=(t?.shield??0)+(fxOn(t,'aegis',now)?t?.fx?.aegis??0:0);
+   if(Math.round(amount-shields)>0){
+    const proc=setContact(gear.id,gear.slots.length,s.gearState??={},(now-s.started)/1000,special);
+    if(proc){
+     amount=Math.round(amount*proc.mult);
+     if(proc.heal)recover(a,a.maxHp*proc.heal,log,'☀',now);
+     if(proc.shield)s.shield=Math.max(s.shield,Math.round(a.maxHp*proc.shield));
+     log(a.name+' · '+proc.label);
+    }
+   }
+  }
+  return strikeDamage(target,amount,now,log);
  };
  const wasAlive=b.hp>0;
  let dealt=0;

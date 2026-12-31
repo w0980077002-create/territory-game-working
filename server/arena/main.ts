@@ -16,6 +16,7 @@ const scoreUrl=process.env.VVR_ARENA_SCORE_URL,scoreToken=process.env.VVR_ARENA_
 const scorePublisher=!local&&scoreUrl?.startsWith('https://')&&scoreToken&&/^[a-f0-9]{64}$/.test(scoreToken)
  ?{url:scoreUrl,token:scoreToken}:undefined;
 const server=createArenaServer({
+ gearV2:false, // Personal gear is Solo only, including during a staged rollout.
  dbPath,webRoot:resolve(process.env.ARENA_WEB_ROOT??'.tmp/arena/web'),local,allowedUsers:local||allowedUsers.size===0?undefined:allowedUsers,
  botToken:local?randomBytes(32).toString('hex'):process.env.ARENA_BOT_TOKEN??'',
  testLevels:process.env.ARENA_TEST_LEVELS,scorePublisher,

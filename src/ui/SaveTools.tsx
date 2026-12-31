@@ -1,6 +1,7 @@
+import {BackupWarning,backupWarning} from './BackupWarning';
 import {useEffect, useRef, useState} from 'react';
-import {communityEnabled,CommunityError,readW066Snapshot,storeW066Snapshot} from '../community/client';
-import {backupBeforeChoice,savedTime} from '../core/conflictBackup';
+import {communityEnabled,readW066Snapshot,storeW066Snapshot} from '../community/client';
+import {backupBeforeChoice,savedTime,useBackupWarning} from '../core/conflictBackup';
 import {stageLabel} from '../core/formulas';
 import {LEGACY_SAVE_KEY, telegramProfile} from '../core/profile';
 import {acknowledgeCloud, compareProgress, exportSave, isolatedProfile, parseSave, SAVE_KEY, unreadableSave, useGame} from '../core/store';
@@ -91,14 +92,13 @@ export function SaveTools() {
       const revision=await storeW066Snapshot(serverRevision,crypto.randomUUID(),exportSave());
       if(!current(id))return;
       setServerRevision(revision);
+      useBackupWarning.setState({failed:false});
       setCandidate(undefined);
       notice('Облачная копия сохранена');
-    }catch(error){
-      if(!current(id))return;
-      setServerRevision(undefined);
-      notice(error instanceof CommunityError&&error.status===409
-        ?'Облачная копия обновлена на другом устройстве · откройте её заново'
-        :'Не удалось сохранить облачную копию');
+    }catch{
+      useBackupWarning.setState({failed:true});
+      notice(backupWarning());
+      if(current(id))setServerRevision(undefined);
     }finally{if(current(id))setServerBusy(false)}
   };
   const previewLocal = (key:string, missing:string, strict:boolean) => {
@@ -141,6 +141,7 @@ export function SaveTools() {
     setCandidate(undefined);
   };
   return <DialogShell panel="save-tools" title="Сохранение и восстановление" onBack={()=>open('menu')} backLabel="К меню" footer={null}>
+  <BackupWarning/>
     <div className="save-actions">
       <button type="button" className="action" onClick={download}>Экспорт сохранения</button>
       <button type="button" className="action secondary" onClick={copy}>Скопировать резервную копию</button>

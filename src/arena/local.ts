@@ -1,5 +1,5 @@
 import type {Player} from '../core/types';
-import {arenaBuild,validArenaBuild} from './hero';
+import {pvpBuild,validArenaBuild} from './hero';
 import {advanceLocal,applyLocal,arenaRandom,localBattle,MAX_PROOF_MOVES,SOLO_ACTOR,type LocalProof,type ProofMove} from './localProof';
 import {capacities,type ArenaMode,type LiveAction,type LiveMatch} from './match';
 import {addConsumable,consumableIds,consumableStock,potionStock,type ConsumableId,type ConsumableStock} from './potion';
@@ -32,7 +32,7 @@ export function startLocalArena(p:Player,id:string,mode:ArenaMode,now:number,pro
  const loadout=playerBelt(p),carries=beltHas(loadout,'potion');
  const stock=beltStock(p,loadout);
  for(const item of consumableIds)if(item!=='potion'&&confirmedStock[item])stock[item]=(stock[item]??0)+confirmedStock[item]!;
- const match=localBattle(id,mode,proof?.hero??arenaBuild(p),proof?.stage??p.stage,
+ const match=localBattle(id,mode,proof?.hero??pvpBuild(p),proof?.stage??p.stage,
   proof?.potions??(carries?potionStock(p)+confirmedPotions:0),proof?.startedAt??now,random?.next??Math.random,proof?.loadout??loadout,
   proof?proof.stock:stock);
  p.localArena={match,...(confirmedPotions>0?{confirmedPotions}:{}),...(Object.keys(confirmedStock).length?{confirmedStock}:{}),...(random?{proof:{random:random.state(),moves:[],clockOffset:serverNow-now}}:{})};
