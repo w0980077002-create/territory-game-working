@@ -1,0 +1,66 @@
+// «Полночь 2027»: the card, a real victory, the chest, the title after a reload, the end of the season and the switched-off game.
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+const base=process.env.BASE_URL||'http://127.0.0.1:5173/',output=process.env.OUT||'.tmp/window-qa/midnight';fs.mkdirSync(output,{recursive:true});
+const day=n=>base+'?hero=midnight-2027&midnightDay='+n;
+const box=(page,sel)=>page.locator(sel).evaluate(e=>{const r=e.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom}});
+const apart=(a,b)=>a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1;
+async function open(browser,{width=390,height=844,lang='ru',url,reduced}){
+ const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:process.env.SHOTS?2:1,reducedMotion:reduced?'reduce':'no-preference'}),errors=[];
+ await context.route('https://telegram.org/**',route=>route.abort());await context.addInitScript(lang=>localStorage.setItem('vvr-lang',lang),lang);
+ const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(url);await page.waitForFunction(()=>window.__lootborn?.battle);
+ return {context,page,errors};
+}
+const hero=(page,change)=>page.evaluate(change=>window.__lootborn.useGame.getState().mutate(p=>{Object.assign(p,change)}),change);
+const state=page=>page.evaluate(()=>window.__lootborn.useGame.getState().p.saga?.box.midnight_2027);
+async function journey(browser,width,height,lang){
+ const {context,page,errors}=await open(browser,{width,height,lang,url:day(1)}),shot=name=>process.env.SHOTS?page.screenshot({path:`${output}/${lang}-${width}-${name}.png`}):undefined;
+ try{
+  assert.equal(await page.locator('.midnight-entry').count(),0,'the first fights of a newcomer stay free of the card');
+  await hero(page,{bosses:20,mission:20,level:14,gold:5000});
+  const entry=page.locator('.midnight-entry');await entry.waitFor();
+  const card=await box(page,'.midnight-entry');
+  for(const other of ['.treasure-chest','[aria-label="Арена"],[aria-label="Arena"]','.hp-panel','.battle-row'])assert.ok(apart(card,await box(page,other)),'the card covers '+other);
+  assert.ok(card.right<=width&&card.right-card.left>=44&&card.bottom-card.top>=44);
+  await shot('main');await entry.tap();
+  const first=page.locator('.midnight-paths article').first();await first.locator('.action').tap();
+  assert.equal((await state(page)).path,'defender');assert.equal(await page.locator('.midnight-garland i').count(),7);
+  assert.equal(await page.locator('.midnight-paths article[data-locked] .action').count(),0,'a closed path has no button');
+  assert.ok(await page.evaluate(()=>{const b=document.querySelector('.modal-body');return b.scrollWidth<=b.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth}),'no sideways scroll');
+  const heights=await page.locator('.midnight-panel .action').evaluateAll(all=>all.map(e=>e.getBoundingClientRect().height));assert.ok(heights.every(h=>h>=44),heights.join());
+  if(lang==='en')assert.ok(!/[А-Яа-яЁё]/.test(await page.locator('.midnight-panel').innerText()),'untranslated text');
+  await shot('paths');await first.locator('.action').tap();
+  await page.waitForFunction(()=>window.__lootborn.battle.running,null,{timeout:4000});
+  assert.equal(await page.locator('.midnight-panel').count(),0,'«В бой» closes the window and the fight goes on');
+  // A real fight won by the real engine: only its last blow is hurried.
+  await page.waitForFunction(()=>window.__lootborn.battle.phase==='fight',null,{timeout:20000});
+  await page.evaluate(()=>{for(const u of window.__lootborn.battle.units)u.hp=1});
+  await page.waitForFunction(()=>window.__lootborn.useGame.getState().p.saga?.box.midnight_2027.done.defender===1,null,{timeout:15000});
+  assert.equal((await page.locator('.midnight-count').innerText()).trim(),'1/7');await page.waitForTimeout(600);await shot('salute');
+  await page.reload();await page.waitForFunction(()=>window.__lootborn?.battle);assert.equal((await state(page)).done.defender,1,'a reload neither loses nor repeats the lamp');
+  for(let i=0;i<6;i++)await page.evaluate(()=>window.__lootborn.useGame.getState().mutate(p=>{p.saga.n['win:farm']=(p.saga.n['win:farm']??0)+1}));
+  const money=()=>page.evaluate(()=>{const p=window.__lootborn.useGame.getState().p;return [p.gold,p.gems,p.chaosite,p.inventory.length].join()}),before=await money();
+  await page.locator('.midnight-entry').tap();await page.locator('.midnight-chest .action').dblclick();
+  await page.locator('.midnight-chest.is-open').waitFor();assert.deepEqual((await state(page)).chests,['defender']);assert.equal(await money(),before,'the chest changes no currency');await shot('chest');
+  // After the season the title stays and the card is gone.
+  await page.goto(day(8));await page.waitForFunction(()=>window.__lootborn?.battle);await page.locator('.midnight-title').waitFor();
+  assert.equal(await page.locator('.midnight-entry').count(),0);{const title=await box(page,'.midnight-title');for(const other of ['.avatar','.stage-path','[aria-label="Задания"],[aria-label="Quests"]'])if(await page.locator(other).count()===1)assert.ok(apart(title,await box(page,other)),'the title covers '+other)}
+  await shot('title');assert.deepEqual(errors,[]);console.log(`${lang} ${width}: card → fight → chest → title`);
+ }finally{await context.close()}
+}
+async function quiet(browser,name,url,extra){
+ const {context,page,errors}=await open(browser,{url,...extra});
+ try{
+  await hero(page,{bosses:20,mission:20,level:14});await page.waitForTimeout(200);
+  if(extra?.reduced){const run=await page.locator('.midnight-entry img').evaluate(e=>getComputedStyle(e).animationName);assert.equal(run,'none');assert.equal(await page.locator('.midnight-entry').count(),1)}
+  else{assert.equal(await page.locator('.midnight-entry').count(),0,name);assert.equal(await state(page),undefined,name)}
+  assert.deepEqual(errors,[]);console.log(name+': ok');
+ }finally{await context.close()}
+}
+(async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
+ try{
+  await Promise.all([[320,568,'ru'],[390,844,'en']].map(a=>journey(browser,...a)));
+  await Promise.all([[360,780,'en'],[430,932,'ru']].map(a=>journey(browser,...a)));
+  await Promise.all([quiet(browser,'switched off',base+'?testProfile=midnight-off'),quiet(browser,'the day before',day(0)),quiet(browser,'reduced motion',day(1),{reduced:true})]);
+ }finally{await browser.close()}
+})().catch(error=>{console.error(error);process.exitCode=1});
