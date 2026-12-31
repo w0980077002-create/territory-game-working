@@ -1,4 +1,4 @@
-// «Полночь 2027»: the card, a real victory, the chest, the title after a reload, the end of the season and the switched-off game.
+// «Полночь 2027»: the card, a real victory, the chest, the title after a reload and what an ordinary player sees before, during and after the season.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
 const base=process.env.BASE_URL||'http://127.0.0.1:5173/',output=process.env.OUT||'.tmp/window-qa/midnight';fs.mkdirSync(output,{recursive:true});
 const day=n=>base+'?hero=midnight-2027&midnightDay='+n;
@@ -105,6 +105,21 @@ async function quiet(browser,name,url,extra){
   assert.deepEqual(errors,[]);console.log(name+': ok');
  }finally{await context.close()}
 }
+// No test hero here: the published game decides by the date our server answers with, whatever the phone clock says.
+async function player(browser,name,date,shown){
+ const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true}),errors=[];
+ await context.route('https://telegram.org/**',route=>route.abort());
+ await context.route(url=>url.searchParams.has('clock'),route=>route.fulfill({status:200,headers:{date:new Date(date).toUTCString()},body:''}));
+ const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.clock.install();
+ try{
+  await page.goto(base+'?testProfile=midnight-player');await page.waitForFunction(()=>window.__lootborn?.battle);
+  await hero(page,{bosses:20,mission:20,level:14});
+  // The card looks at the clock twice a minute.
+  await page.waitForTimeout(700);await page.clock.fastForward(31_000);await page.waitForTimeout(700);
+  assert.equal(await page.locator('.midnight-entry').count(),shown?1:0,name);
+  assert.deepEqual(errors,[]);console.log(name+': ok');
+ }finally{await context.close()}
+}
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
  try{
   // ONLY=finale runs one part while working on it; CI runs all of them.
@@ -113,6 +128,6 @@ async function quiet(browser,name,url,extra){
   await part('card',()=>[journey(browser,360,780,'en'),journey(browser,430,932,'ru')]);
   await part('troll',()=>[troll(browser,320,568,'ru'),troll(browser,390,844,'en')]);
   await part('finale',()=>[finale(browser,320,568,'en'),finale(browser,390,844,'ru')]);
-  await part('quiet',()=>[quiet(browser,'switched off',base+'?testProfile=midnight-off'),quiet(browser,'the day before',day(0)),quiet(browser,'reduced motion',day(1),{reduced:true})]);
+  await part('quiet',()=>[player(browser,'an ordinary player a minute before midnight','2026-12-31T21:59:00Z',false),player(browser,'an ordinary player after midnight in Kyiv','2026-12-31T22:00:30Z',true),player(browser,'an ordinary player after the season','2027-01-07T22:00:30Z',false),quiet(browser,'the day before',day(0)),quiet(browser,'reduced motion',day(1),{reduced:true})]);
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});

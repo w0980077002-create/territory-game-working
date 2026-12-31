@@ -20,8 +20,8 @@ const save=(p:Player,change:(draft:Player)=>unknown,phase:'live'|'soon'|'over'|'
 };
 const win=(mode='campaign')=>(p:Player)=>bumpCount(p,'win:'+mode);
 
-test('the season opens and closes at midnight in Kyiv, and the switch is off until the release',()=>{
- assert.equal(config.enabled,false);assert.equal(midnightEnabled,false);
+test('the season opens and closes at midnight in Kyiv, and one switch turns it off',()=>{
+ assert.equal(config.enabled,true);assert.equal(midnightEnabled,true);
  assert.equal(new Date(midnightWindow.start).toISOString(),'2026-12-31T22:00:00.000Z');
  assert.equal(midnightWindow.end-midnightWindow.start,7*86_400_000);
  const local=(ms:number)=>new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',dateStyle:'short',timeStyle:'short'}).format(ms);
@@ -30,11 +30,12 @@ test('the season opens and closes at midnight in Kyiv, and the switch is off unt
  assert.equal(midnightPhase(midnightWindow.end-1,true),'live');assert.equal(midnightPhase(midnightWindow.end,true),'over');
  assert.equal(midnightPhase(midnightWindow.start,false),'off');
 });
-test('with the switch off nothing is written into the save',()=>{
- const p=freshPlayer();
+test('outside the season and with the switch off nothing is written into the save',()=>{
+ const p=freshPlayer(),now=Date.now;
  useGame.setState({p,panel:null,recoveryRequired:false,storageError:false});
- assert.ok(useGame.getState().mutate(win()));
- assert.equal(useGame.getState().p.saga?.box[config.id],undefined);
+ // The date is fixed: these tests also run during the holiday itself.
+ try{for(const at of [midnightWindow.start-1,midnightWindow.end]){Date.now=()=>at;assert.ok(useGame.getState().mutate(win()));assert.equal(useGame.getState().p.saga?.box[config.id],undefined)}}finally{Date.now=now}
+ const next=structuredClone(p);win()(next);assert.equal(updateMidnight(p,next,'off'),undefined);
  assert.equal(chooseMidnight(p,'defender','off'),false);assert.equal(midnightVisible(p,'off'),false);
 });
 test('seven victories in any PvE mode light the garland once each',()=>{

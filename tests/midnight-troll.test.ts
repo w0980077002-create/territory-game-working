@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import config from '../config/midnight-2027.v1.json';
 import en from '../src/i18n/en.json';
+import config from '../config/midnight-2027.v1.json';
 import polish from '../src/i18n/en.polish.json';
 import {fight,referencePlayer} from '../scripts/sim/fairness';
 import {installHeadless,seedRandom,restoreRandom} from '../scripts/sim/bot';
@@ -12,7 +12,7 @@ import {useGame} from '../src/core/store';
 import {validEncounter} from '../src/game/snapshot';
 import {stats} from '../src/core/formulas';
 import {freshWorld} from '../src/core/world';
-import {chestReady,midnightState,noteTrollWin,openMidnightChest} from '../src/saga/midnight';
+import {chestReady,chooseMidnight,midnightWindow,midnightState,noteTrollWin,openMidnightChest} from '../src/saga/midnight';
 import {newRealmRun,realmBox,realmRun} from '../src/dark/realm';
 import type {HeroClass,Player} from '../src/core/types';
 
@@ -69,11 +69,14 @@ test('a defeat costs nothing and the fight may be tried again',()=>{
   assert.equal(b.mode,'campaign');assert.equal(b.hp,before.encounter?.hp);assert.equal(midnightState(useGame.getState().p).done.hero,undefined);
  }finally{b.destroy();restoreRandom()}
 });
-test('with the switch off the fight cannot be started; the victory counts once and opens one chest',()=>{
- assert.equal(config.enabled,false);
- const p=referencePlayer(5,'ranger','neglected');useGame.setState({p,panel:null,recoveryRequired:false});
+test('before and after the season the fight cannot be started; the victory counts once and opens one chest',()=>{
+ const p=referencePlayer(5,'ranger','neglected');chooseMidnight(p,'hero','live');useGame.setState({p,panel:null,recoveryRequired:false});
  const b=new Battle({getContext:()=>({})} as unknown as HTMLCanvasElement);
- try{assert.equal(b.startTroll(),false);assert.equal(b.mode,'campaign')}finally{b.destroy()}
+ const now=Date.now;
+ try{
+  for(const at of [midnightWindow.start-1,midnightWindow.end]){Date.now=()=>at;assert.equal(b.startTroll(),false);assert.equal(b.startTroll(true),false);assert.equal(b.mode,'campaign')}
+  Date.now=()=>midnightWindow.start;assert.equal(b.startTroll(true),false,'the last fight waits for the seventh day');
+ }finally{Date.now=now;b.destroy()}
  assert.equal(noteTrollWin(p),true);assert.equal(noteTrollWin(p),false);
  assert.equal(chestReady(p),'hero');assert.equal(openMidnightChest(p,'hero','live'),true);assert.equal(openMidnightChest(p,'hero','live'),false);
 });
