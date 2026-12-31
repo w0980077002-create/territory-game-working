@@ -1,4 +1,5 @@
 // Dedicated real SDK candidates. Cabinet QA is separate from loopback tests and production.
+import {mountAtOnce} from './scripts/portal-main-entry';
 import {defineConfig,mergeConfig} from 'vite';
 import {createHash} from 'node:crypto';
 import {copyFileSync,existsSync,readdirSync,readFileSync,rmSync} from 'node:fs';
@@ -10,7 +11,7 @@ const target=process.env.VVR_PORTAL_PREVIEW;
 if(!isPortalPreviewTarget(target))throw Error('Set VVR_PORTAL_PREVIEW to crazygames, gamepix, playgama or itchio');
 const itch=target==='itchio';
 // Shown in Playgama error reports. Raise it with every new public archive.
-const releaseVersion='r13';
+const releaseVersion='r14';
 const mode=process.env.VVR_PORTAL_MODE??'local';
 if(mode!=='local'&&mode!=='cabinet'&&mode!=='release'&&mode!=='host-preview'&&mode!=='player')throw Error('Unknown portal build mode');
 // Public guest package for real players: no vendor-host fence, QA labels or strict CSP. Playgama only (#81).
@@ -60,6 +61,7 @@ export default mergeConfig(standard,defineConfig({
    if(id.endsWith('/src/main.tsx')){
     if(target==='crazygames')code=exact(code,"import './ui/pveSideSize.css';","import './ui/pveSideSize.css';\nimport './ui/crazygamesLayout.css';");
     if(playerAssets)code=exact(code,"import './ui/pveSideSize.css';","import './ui/pveSideSize.css';\nimport './ui/portalLayout.css';");
+    code=mountAtOnce(code);
     if(stripped){
      const begin=code.indexOf('// Test hook for isolated');
      const end=code.indexOf("createRoot(document.getElementById('root')!).render(<App/>);");
@@ -101,8 +103,8 @@ export default mergeConfig(standard,defineConfig({
    if(id.endsWith('/src/i18n/index.ts')){
     // Portal players mostly read English. As a separate file the dictionary could fail or arrive late, and the game stayed Russian.
     code="import enDict from './en.json';\nimport polishDict from './en.polish.json';\n"+exact(code,
-     "const [dict,polish]=await Promise.all([import('./en.json'),import('./en.polish.json')]);",
-     "const dict={default:enDict},polish={default:polishDict};");
+     "const [dict,polish]=await Promise.all([read(new URL('./en.json',import.meta.url).href),read(new URL('./en.polish.json',import.meta.url).href)]);",
+     "const dict:Record<string,string>=enDict,polish:Record<string,string>=polishDict;");
     if(target==='playgama')code="import {getPlaygamaLanguage,commitPlaygamaLanguage} from '../platform/playgamaProgressRuntime';\n"+exact(exact(code,
      "try{const saved=localStorage.getItem(KEY);if(saved==='ru'||saved==='en')return saved}catch{/* storage blocked */}",
      "const saved=getPlaygamaLanguage();if(saved)return saved;"),
@@ -243,6 +245,10 @@ export default mergeConfig(standard,defineConfig({
  }]:[]),{
   name:'vvr-sdk-gated-module-entry',enforce:'post',
   transformIndexHtml:{order:'post',handler(html){
+   // Portals show their own loader until the SDK is ready; the still title of the Telegram page would stay under it.
+   const rootBegin=html.indexOf('<div id="root">'),still='VIKING<br>VS ROME</div></div>',rootEnd=html.indexOf(still,rootBegin);
+   if(rootBegin<0||rootEnd<rootBegin)throw Error('Loading page changed');
+   html=html.slice(0,rootBegin)+'<div id="root"></div>'+html.slice(rootEnd+still.length);
    const pattern=/<script\b(?=[^>]*type="module")(?=[^>]*src="([^"]+)")[^>]*><\/script>/g;
    const found=[...html.matchAll(pattern)];if(found.length!==1)throw Error('Expected one built static game module, found '+found.length);
    const entry=found[0][1];if(!entry.startsWith('./assets/'))throw Error('Unexpected built module path: '+entry);

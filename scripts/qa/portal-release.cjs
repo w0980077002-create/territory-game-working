@@ -211,8 +211,17 @@ async function untouched(browser,base){
  assert.deepEqual(fs.readdirSync(dir+'/assets').filter(f=>/^en[.-]/.test(f)),[],'The dictionary is a separate file again');
  const s=await open(browser,base+portal,phone,{data:{}},{lang:'en'}),{page}=s;assert.ok(!/[а-яё]/i.test(await text(page)),'Russian text for an English guest');
  await hide(page,true);await page.waitForTimeout(4500);assert.equal(await page.locator('button.central').getAttribute('aria-pressed'),'false','Started in a hidden tab');await hide(page,false);
- await until(page,p=>p.kills>0,60000);assert.deepEqual(await page.evaluate(()=>window.__ads),[],'Ad at the start');await finish(s);
- console.log('untouched: a hidden tab waits, then the first battle starts and is won without a tap PASS');
+ await until(page,p=>p.kills>0,60000);assert.deepEqual(await page.evaluate(()=>window.__ads),[],'Ad at the start');
+ // The next launch: a large action, then the fight goes on by itself. A tap at that very moment must not stop it; a later pause stays.
+ // The page itself watches every frame and taps, so a slow machine cannot miss the moment.
+ const state=()=>page.evaluate(()=>({running:document.querySelector('button.central').getAttribute('aria-pressed')==='true',big:!!document.querySelector('.battle-status.first-start:not(.wear-finds)'),panel:!!document.querySelector('[role=dialog]')}));
+ await page.addInitScript(()=>{window.__big=false;const look=()=>{const line=document.querySelector('.battle-row .battle-status'),axes=document.querySelector('button.central');if(axes?.getAttribute('aria-pressed')==='true'){window.__tapped=true;line.click();return}
+  if(line?.matches('.first-start:not(.wear-finds)'))window.__big=true;requestAnimationFrame(look)};requestAnimationFrame(look)});
+ await page.reload();await ready(page);await page.waitForFunction(()=>window.__tapped,{},{timeout:20000});await page.waitForTimeout(500);
+ assert.equal(await page.evaluate(()=>window.__big),true,'A returning guest sees no large action');assert.deepEqual(await state(),{running:true,big:false,panel:false},'The late tap stopped the battle');
+ await page.waitForTimeout(1500);await page.locator('button.central').tap();await page.waitForTimeout(5000);const own=await state();assert.ok(!own.running&&own.big,'Own pause was not kept');
+ await finish(s);
+ console.log('untouched: a hidden tab waits, then the first battle starts and is won without a tap; the next launch goes on by itself, own pause kept PASS');
 }
 // The platform refuses to read the save. One refusal is retried and nobody notices; when it never answers the guest still plays,
 // is told that this visit is not saved, and the copy in the cloud stays byte for byte.

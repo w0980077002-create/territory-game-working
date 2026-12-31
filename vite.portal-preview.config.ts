@@ -1,4 +1,5 @@
 // Only this explicit config builds an offline portal preview. Normal Vite/Pages unchanged.
+import {mountAtOnce} from './scripts/portal-main-entry';
 import {defineConfig,mergeConfig} from 'vite';
 import standard from './vite.config';
 import {isPortalPreviewTarget} from './src/platform/portalPreviewTarget';
@@ -17,6 +18,7 @@ export default mergeConfig(standard,defineConfig({
    // dynamic secondary entry caused initialization-order errors in the iframe.
    if(!id.endsWith('/src/main.tsx'))return;
    const importMarker="import {startCampaignProof} from './community/campaignProof';";
+   code=mountAtOnce(code);
    const startMarker="createRoot(document.getElementById('root')!).render(<App/>);";
    const storeMarker="import {useGame,isolatedProfile} from './core/store';";
    if(!code.includes(importMarker)||!code.includes(startMarker)||!code.includes(storeMarker))throw Error('Game entry changed; review portal test hook');
