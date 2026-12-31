@@ -75,7 +75,9 @@ async function startOrder(browser,base){
  let let_go;const sdkGate=new Promise(resolve=>let_go=resolve),s=await open(browser,base+portal,{...phone,locale:'en-US'},{data:{}},{lang:'ru',mute:true,sdkGate}),{page}=s;
  await s.opened;await page.waitForTimeout(2500);
  assert.deepEqual(await page.evaluate(()=>({canvas:document.querySelectorAll('canvas').length,loader:!document.querySelector('#vvr-portal-loading').hidden,game:performance.getEntriesByType('resource').filter(r=>/\/(assets|art|fonts)\//.test(r.name)).length,ready:window.__readyCalls})),{canvas:0,loader:false,game:0,ready:undefined},'Game started before Bridge');
+ await page.evaluate(()=>{const own=document.querySelector('#vvr-portal-loading');window.__twice=0;new MutationObserver(()=>{if(!own.hidden&&document.querySelector('.pg-loader-overlay'))window.__twice++}).observe(own,{attributes:true})});
  let_go();await ready(page);assert.ok(/[а-яё]/i.test(await text(page)),'Platform language ru ignored');
+ assert.equal(await page.evaluate(()=>window.__twice),0,'Our loading screen over the one of Bridge');
  await startBattle(page);await until(page,p=>p.kills>0,60000);assert.ok((await audio(page)).every(state=>state!=='running'),'Sound on a muted platform');
  // The host's own sound button is outside the game: no tap inside follows it.
  await page.evaluate(()=>window.__unmute());
@@ -152,7 +154,14 @@ async function strongSave(browser,base){
 // Bridge without a portal around it, desktop window, reload, a damaged copy and the way out for the player.
 async function desktopPlayer(browser,base){
  const s=await open(browser,base,{viewport:{width:1280,height:720},locale:'ru-RU'}),{page}=s;
- const box=await page.locator('.game').boundingBox();assert.ok(box.height>=715&&box.y>=-1&&box.x>=0,'Game must fill the window height');
+ const box=await page.locator('.game').boundingBox();assert.ok(box.height>=710&&box.y>=-1&&box.x>=-1,'Game must fill the window');
+ // Most guests come from a computer: the battle and the controls stand side by side and nothing covers a control.
+ assert.ok(box.width>=1275,'Narrow strip on a wide screen: '+JSON.stringify(box));
+ for(const [width,height] of [[1920,1080],[1000,600],[800,450],[1280,720]]){await page.setViewportSize({width,height});await page.waitForTimeout(350);
+  assert.deepEqual(await page.evaluate(()=>{const seen=e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,r}};
+   return [...document.querySelectorAll('.game button')].filter(e=>e.offsetParent&&!e.closest('.world-card')).flatMap(e=>{const {x,y,r}=seen(e);
+    return r.x>=-1&&r.y>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&e.contains(document.elementFromPoint(x,y))?[]:[(e.className||e.innerText).slice(0,40)+' '+[r.x,r.y,r.right,r.bottom].map(Math.round)]})}),[],'Covered or outside at '+width+'x'+height);
+  assert.ok((await page.locator('.game').boundingBox()).height>=Math.min(height,width/1.8)-5,'Small game at '+width+'x'+height)}
  clean(await text(page));await page.screenshot({path:shots+'/desktop.png'});
  await startBattle(page);const before=await until(page,p=>p.kills>0,60000);
  await hide(page,true);
@@ -193,7 +202,7 @@ async function lateStart(browser,base){
  const [background,slow]=await Promise.all([start(async page=>{await page.addInitScript(()=>{let hidden=true;const queue=[],raf=window.requestAnimationFrame.bind(window);Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
    window.requestAnimationFrame=f=>hidden?queue.push(f):raf(f);window.__show=()=>{hidden=false;document.dispatchEvent(new Event('visibilitychange'));for(const f of queue.splice(0))raf(f)}});return ()=>page.evaluate(()=>window.__show())}),
   start(async page=>{let go;const gate=new Promise(resolve=>go=resolve);await page.route('**/assets/index-*.js',route=>gate.then(()=>route.continue()));return go})]);
- assert.deepEqual(background,{now:{error:null,phase:'game',retry:false},said:0},'Background tab');assert.deepEqual(slow,{now:{error:null,phase:'late',retry:true},said:1},'Slow line');
+ assert.deepEqual(background,{now:{error:null,phase:'sdk',retry:false},said:0},'Background tab');assert.deepEqual(slow,{now:{error:null,phase:'late',retry:true},said:1},'Slow line');
  console.log('late start: a background tab waits for the player, a slow line offers a reload, both play afterwards PASS');
 }
 // A phone with an older browser has none of these. Every press used to throw there, so the game opened and could not be played.

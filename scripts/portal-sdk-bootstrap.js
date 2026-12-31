@@ -9,7 +9,7 @@
  const root=document.getElementById('root');
  const overlay=document.getElementById('vvr-portal-loading'),message=document.getElementById('vvr-portal-loading-message');
  const status={target,initialized:false,events:[],error:null};
- let moduleDeadline,finished=false,language=target==='crazygames'||forPlayers?'en':navigator.language;
+ let styles,moduleDeadline,finished=false,language=target==='crazygames'||forPlayers?'en':navigator.language;
  function display(phase){
   const ru=/^ru(?:[-_]|$)/i.test(language||''),late=phase==='late';
   const labels=ru?{sdk:'Подключение игровых сервисов…',game:'Загрузка игры…',late:'Игра загружается дольше обычного…',failed:finished?'Игра остановлена для защиты прогресса. Последние изменения могли не сохраниться.':'Не удалось запустить игру. Попробуйте обновить страницу.'}:{sdk:'Loading game services…',game:'Loading game…',late:'Loading takes longer than usual…',failed:finished?'Game stopped to protect progress. Recent changes may not be saved.':'Unable to start the game. Try reloading the page.'};
@@ -157,6 +157,15 @@
    if(release)try{sdk.gameVersion=script.dataset.version}catch{/* reports stay without a version */}
    await timeout(sdk.initialize());
    if(mode==='cabinet'&&!['qa_tool','playgama_sandbox'].includes(sdk.platform?.id))throw Error('Playgama QA platform not confirmed');
+   // Playgama forbids loading anything of the game before Bridge. From here on everything is fetched at once.
+   if(release){
+    styles=new Promise((resolve,reject)=>{
+     const style=document.createElement('link');style.rel='stylesheet';style.href=script.dataset.style;
+     style.onload=resolve;style.onerror=()=>reject(Error('Game styles failed'));document.head.appendChild(style);
+    });
+    styles.catch(()=>{/* reported where it is awaited */});
+    const ahead=document.createElement('link');ahead.rel='modulepreload';ahead.href=entry;document.head.appendChild(ahead);
+   }
    status.events.push('initialize');sdk.setGameLoadingProgress(0);status.events.push('loading:0');status.language=sdk.platform.language;
    if(!sdk.storage?.get||!sdk.storage?.set)throw Error('Actual Playgama storage unavailable');
    const stored=await readSave(sdk.storage,release?'vvr_progress_v1':mode==='cabinet'?'vvr_cabinet_progress_v1':'vvr_sdk_test_progress_v1');
@@ -164,14 +173,12 @@
    window.__VVR_PLAYGAMA_STORAGE_INITIAL__=stored[0];status.events.push('storage:read');
   }else throw Error('Unknown portal');
   language=status.language||language;
-  display('game');
+  // Bridge already shows its own loading screen: a second one over it made the player wait twice.
+  if(!release||!document.querySelector('.pg-loader-overlay'))display('game');
   status.initialized=true;
   if(forPlayers)waitForGame(45);
   else moduleDeadline=setTimeout(()=>fail(Error('Game did not become ready')),45000);
-  if(release)await new Promise((resolve,reject)=>{
-   const style=document.createElement('link');style.rel='stylesheet';style.href=script.dataset.style;
-   style.onload=resolve;style.onerror=()=>reject(Error('Game styles failed'));document.head.appendChild(style);
-  });
+  if(release)await styles;
   const mod=document.createElement('script');
   mod.type='module';mod.src=entry;
   mod.onerror=()=>fail(new Error('Game module failed'));

@@ -186,7 +186,7 @@ jobs:
       - run: node scripts/qa/portal-release.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: VVR-playgama-R14-NOT-PUBLISHED
+          name: VVR-playgama-R15-NOT-PUBLISHED
           path: .tmp/cabinet-packages/VVR-playgama-PUBLIC.*
           retention-days: 30
           if-no-files-found: error
@@ -194,6 +194,6 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: VVR-playgama-R14-screenshots
+          name: VVR-playgama-R15-screenshots
           path: .tmp/portal-release-shots/*.png
           retention-days: 30

@@ -11,7 +11,7 @@ const target=process.env.VVR_PORTAL_PREVIEW;
 if(!isPortalPreviewTarget(target))throw Error('Set VVR_PORTAL_PREVIEW to crazygames, gamepix, playgama or itchio');
 const itch=target==='itchio';
 // Shown in Playgama error reports. Raise it with every new public archive.
-const releaseVersion='r14';
+const releaseVersion='r15';
 const mode=process.env.VVR_PORTAL_MODE??'local';
 if(mode!=='local'&&mode!=='cabinet'&&mode!=='release'&&mode!=='host-preview'&&mode!=='player')throw Error('Unknown portal build mode');
 // Public guest package for real players: no vendor-host fence, QA labels or strict CSP. Playgama only (#81).
@@ -60,6 +60,7 @@ export default mergeConfig(standard,defineConfig({
   transform(code,id){
    if(id.endsWith('/src/main.tsx')){
     if(target==='crazygames')code=exact(code,"import './ui/pveSideSize.css';","import './ui/pveSideSize.css';\nimport './ui/crazygamesLayout.css';");
+    if(release)code=exact(code,"import './ui/pveSideSize.css';","import './ui/pveSideSize.css';\nimport './ui/playgamaLayout.css';");
     if(playerAssets)code=exact(code,"import './ui/pveSideSize.css';","import './ui/pveSideSize.css';\nimport './ui/portalLayout.css';");
     code=mountAtOnce(code);
     if(stripped){
@@ -115,7 +116,7 @@ export default mergeConfig(standard,defineConfig({
     (itch?"const sdkLang=navigator.language||'en';\n":"const sdkLang=(window as unknown as {__VVR_SDK_BOOT__?:{language?:string}}).__VVR_SDK_BOOT__?.language;\n")+" if(sdkLang)return /^ru(?:[-_]|$)/i.test(sdkLang)?'ru':'en';\n const tg=undefined as string|undefined;");
    }
    if(id.endsWith('/src/ui/App.tsx')){
-    if(target==='crazygames')code=exact(code,'return Math.min(width/864,height/1536);','return window.matchMedia("(min-aspect-ratio: 4/3)").matches?Math.min(width/1728,height/960):Math.min(width/864,height/1536);');
+    if(target==='crazygames'||release)code=exact(code,'return Math.min(width/864,height/1536);','return window.matchMedia("(min-aspect-ratio: 4/3)").matches?Math.min(width/1728,height/960):Math.min(width/864,height/1536);');
     code=exact(code,"<Side icon=\"handshake\" label=\"Приглашение\" panel=\"invite\" style={{left:0,top:514}}/>","");
     code=exact(code," {(panel==='friends'||panel==='invite')&&<><PanelIntro icon=\"handshake\" title=\"Боевое братство\">Отправьте ссылку другу, чтобы он открыл игру в Telegram.</PanelIntro><ReferralPanel mode={panel}/></>}","");
     code=exact(code," return <>\n  <Suspense fallback={null}><OnlineArena player={p}/></Suspense>\n  {onArena&&<details className=\"saga-disclosure\"><summary>Предыдущий одиночный поединок</summary>{solo}</details>}\n </>;"," return solo;");

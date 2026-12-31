@@ -1,0 +1,7 @@
+/* Playgama package on a computer: the wide layout made for CrazyGames, with its text sizes. Phones and upright windows keep theirs. */
+@import url('./crazygamesLayout.css') (min-aspect-ratio: 4/3);
+@media (min-aspect-ratio: 4/3) {
+ /* The axes covered almost half of the horn button, and its name broke into a second line below the edge. */
+ .game .horn-counter { top: 884px; }
+ .game .horn-counter small { left: -60px; right: -60px; top: 43px; white-space: nowrap; line-height: 1; }
+}
