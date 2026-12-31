@@ -1,4 +1,5 @@
 import {lairKeeper} from './lair';
+import {TROLL_MODE,trollPlan} from '../game/snowTroll';
 /**
  * One place that decides who the hero meets in every mode. Deterministic for a given save,
  * so a reload rebuilds exactly the same plan (the fight itself is restored from the snapshot).
@@ -19,6 +20,7 @@ function firstChapterPlan(wave:number):EncounterPlan{
 }
 export function planFor(p:Player,mode:string,dungeonKeeper=lairKeeper(p)):EncounterPlan{
  const stage=p.stage,wave=p.wave,seed=p.world?.seed??7,region=regionOf(stage),t=threat(stage);
+ if(mode===TROLL_MODE)return trollPlan(p);
  if(mode==='campaign')return stage===1?firstChapterPlan(wave):campaignPlan(stage,wave,seed);
  if(mode==='farm'){const plan=stage===1?firstChapterPlan(Math.min(4,wave)):campaignPlan(stage,Math.min(4,wave),seed);return {...plan,units:plan.units.slice(0,2).map(u=>({id:u.id,hp:u.hp*curve.farm_hp,atk:u.atk*curve.farm_attack,def:u.def})),title:'Фарм · '+region.name,hint:'Золото и опыт без продвижения по главе.',role:'Фарм',hazard:undefined}}
  const solo=(unit:FoePlan,title:string,hint:string,role:string,timer=rules.boss_timer_seconds as number):EncounterPlan=>({units:[unit],boss:true,finale:false,timer,title,hint,role,region,bossName:unit.title??nameOf(unit.id)});

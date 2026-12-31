@@ -53,8 +53,8 @@ export function MidnightPanel({p,onGo}:{p:Player;onGo:(path:MidnightPath)=>void}
     <div><h4>{w[path]}</h4><p>{w[`${path}Task`]}</p>
      {open?(active||done>0)&&<>{goal>1&&<Garland done={done} goal={goal}/>}{active&&!finished&&<small>{w[`${path}Now`]}</small>}</>:<small>{w.locked}</small>}
      <span className="midnight-prize"><Icon name="medal"/>{w[`t_${path}`]}</span></div>
-    {open&&(finished?<b className="midnight-ok">✓ {w.doneMark}</b>
-     :active?<button type="button" className="action" onClick={()=>onGo(path)}>{path==='hero'?w.heroGo:path==='seeker'?w.goSeeker:w.go} · {done}/{goal}</button>
+    {open&&(finished?<><b className="midnight-ok">✓ {w.doneMark}</b>{path==='hero'&&active&&<button type="button" className="action secondary" onClick={()=>onGo(path)}>{w.again}</button>}</>
+     :active?<button type="button" className="action" onClick={()=>onGo(path)}>{path==='hero'?w.heroGo:`${path==='seeker'?w.goSeeker:w.go} · ${done}/${goal}`}</button>
      :<button type="button" className="action secondary" onClick={()=>save(draft=>chooseMidnight(draft,path))}>{w.take}</button>)}
    </article>;
   })}</div></>}

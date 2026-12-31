@@ -20,7 +20,7 @@
     "seekerNow": "Нажимайте на тайники, торговцев и алтари на пути главы",
     "hero": "Герой",
     "heroTask": "Одолейте Снежного Тролля",
-    "heroNow": "Срывайте его броски ударом меча",
+    "heroNow": "Бесплатно, сколько угодно попыток. Он силён ровно настолько, насколько силён ваш герой",
     "heroGo": "Догнать Тролля",
     "locked": "Тролль ещё прячется в горах",
     "take": "Выбрать",
@@ -41,7 +41,8 @@
     "t_defender": "Защитник праздника",
     "t_seeker": "Хранитель огня",
     "t_hero": "Гроза Тролля",
-    "saveFailed": "Не удалось сохранить. Попробуйте ещё раз."
+    "saveFailed": "Не удалось сохранить. Попробуйте ещё раз.",
+    "again": "Ещё бой, ради удовольствия"
   },
   "en": {
     "window": "Midnight 2027",
@@ -64,7 +65,7 @@
     "seekerNow": "Tap caches, merchants and altars on the way through the chapter",
     "hero": "Hero",
     "heroTask": "Defeat the Snow Troll",
-    "heroNow": "Break his throws with your sword strike",
+    "heroNow": "Free, as many tries as you like. He is exactly as strong as your hero",
     "heroGo": "Catch the Troll",
     "locked": "The Troll is still hiding in the mountains",
     "take": "Choose",
@@ -85,6 +86,7 @@
     "t_defender": "Defender of the Feast",
     "t_seeker": "Keeper of the Fire",
     "t_hero": "Terror of the Troll",
-    "saveFailed": "Could not save. Please try again."
+    "saveFailed": "Could not save. Please try again.",
+    "again": "One more fight, just for fun"
   }
 }

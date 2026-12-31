@@ -1,7 +1,7 @@
 import textures from '../data/boss-textures.json';
 import {frameGeometry, type Pose} from './actorGeometry';
 
-export const bossTextures = textures as Record<string, {width:number;height:number}>;
+export const bossTextures: Record<string, {width:number;height:number}> = {...textures, snow_troll:{width:663,height:768}};
 
 /** Animate original artwork at its native aspect ratio. Rotations are fitted
  * inside the registered pose, so a cast/knockback cannot cross the HUD. All

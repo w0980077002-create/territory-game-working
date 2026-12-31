@@ -84,6 +84,14 @@ const abyss={
  storm:{kind:'breath',ability:'Огненный шторм',windup:1.15,action:.28,beats:single,cue:'growl',tone:'#ff3d28'},
  cinder:{kind:'crush',ability:'Испепеление',windup:1.6,action:.28,beats:single,cue:'growl'},
 } as const satisfies Record<string,BossPattern>;
+// «Полночь 2027»: the Snow Troll throws whatever he has stolen. His fight is free and gives no loot.
+const troll={
+ snowball:{kind:'breath',ability:'Снежок',windup:1.15,action:.28,beats:single,tone:'#bdf3ff'},
+ whirl:{kind:'wave',ability:'Снежный вихрь',windup:1.15,action:.28,beats:single,cue:'whoosh',tone:'#bdf3ff'},
+ gifts:{kind:'flurry',ability:'Мешок подарков',windup:1.15,action:.92,beats:[{left:.64,share:.4},{left:.32,share:.3},{left:0,share:.3}],cue:'whoosh',tone:'#ffd84d'},
+ stomp:{kind:'smash',ability:'Топот тролля',windup:1.15,action:.28,beats:single,tone:'#ffffff'},
+ last:{kind:'crush',ability:'Последний бросок',windup:1.6,action:.28,beats:single,cue:'growl',tone:'#ff5d4d'},
+} as const satisfies Record<string,BossPattern>;
 /** Boss → attack order for phases I, II and III. */
 export const bossPatterns:Record<string,readonly (readonly BossPattern[])[]>={
  capybara_bruiser:[
@@ -120,6 +128,11 @@ export const bossPatterns:Record<string,readonly (readonly BossPattern[])[]>={
   [abyss.breath,abyss.meteors,abyss.breath],
   [abyss.storm,abyss.meteors,abyss.cinder],
   [abyss.cinder,abyss.meteors,abyss.storm],
+ ],
+ snow_troll:[
+  [troll.snowball,troll.whirl,troll.snowball],
+  [troll.gifts,troll.whirl,troll.gifts,troll.stomp],
+  [troll.last,troll.gifts,troll.whirl],
  ],
 };
 const scripts=(id:string)=>Object.hasOwn(bossPatterns,id)?bossPatterns[id]:undefined;

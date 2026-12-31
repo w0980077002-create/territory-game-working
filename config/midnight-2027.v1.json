@@ -4,5 +4,5 @@
   "startAt": "2026-12-31T22:00:00Z",
   "endAt": "2027-01-07T22:00:00Z",
   "goals": { "defender": 7, "seeker": 3 },
-  "open": ["defender", "seeker"]
+  "open": ["defender", "seeker", "hero"]
 }

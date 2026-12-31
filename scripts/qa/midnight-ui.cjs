@@ -48,6 +48,29 @@ async function journey(browser,width,height,lang){
   await shot('title');assert.deepEqual(errors,[]);console.log(`${lang} ${width}: card → fight → chest → title`);
  }finally{await context.close()}
 }
+/** The Troll: starts from the window, leaves the card, loses nothing on a reload, and gives the interrupted fight back. */
+async function troll(browser,width,height,lang){
+ const {context,page,errors}=await open(browser,{width,height,lang,url:day(1)}),shot=name=>process.env.SHOTS?page.screenshot({path:`${output}/${lang}-${width}-${name}.png`}):undefined;
+ const mode=()=>page.evaluate(()=>window.__lootborn.battle.mode),fight=()=>page.evaluate(()=>{const e=window.__lootborn.useGame.getState().p.encounter;return e.id+e.mode+e.hp});
+ // The road to the Troll takes ten seconds; the same steps are made at once.
+ const arrive=()=>page.evaluate(()=>{const b=window.__lootborn.battle;for(let i=0;i<900&&b.phase==='walk';i++)b.update(.05)});
+ const start=async()=>{await page.locator('.midnight-entry').tap();const path=page.locator('.midnight-paths article').last();if(!(await state(page))?.path)await path.locator('.action').tap();await path.locator('.action').tap();await page.waitForFunction(()=>window.__lootborn.battle.mode==='yule'&&window.__lootborn.battle.running,null,{timeout:5000})};
+ try{
+  await hero(page,{bosses:20,mission:20,level:14,gold:5000});await start();const saved=await fight();
+  assert.equal(await page.locator('.midnight-entry').count(),0,'one Troll on the screen');assert.equal(await page.locator('.midnight-panel').count(),0);
+  await arrive();assert.equal(await fight(),saved,'the interrupted fight stays in the save');
+  await page.waitForFunction(()=>window.__lootborn.battle.units[0].windup>0,null,{timeout:10000});await shot('troll');
+  await page.reload();await page.waitForFunction(()=>window.__lootborn?.battle);assert.equal(await mode(),'campaign');assert.equal(await fight(),saved);
+  await start();await arrive();
+  const money=()=>page.evaluate(()=>{const p=window.__lootborn.useGame.getState().p;return [p.gold,p.gems,p.chaosite,p.kills,p.bosses,p.inventory.length].join()}),before=await money();
+  await page.evaluate(()=>{window.__lootborn.battle.units[0].hp=1});await page.waitForFunction(()=>window.__lootborn.battle.phase==='victory',null,{timeout:15000});await page.waitForTimeout(500);await shot('troll-win');
+  await page.locator('.midnight-chest .action').waitFor({timeout:8000});assert.equal(await mode(),'campaign');assert.equal(await fight(),saved);assert.equal(await money(),before,'the fight pays nothing');
+  await page.locator('.midnight-chest .action').tap();await page.locator('.midnight-chest.is-open').waitFor();assert.deepEqual((await state(page)).chests,['hero']);
+  await page.locator('.midnight-paths article').last().locator('.action.secondary').waitFor();
+  if(lang==='en')assert.ok(!/[А-Яа-яЁё]/.test(await page.locator('.midnight-panel').innerText()),'untranslated text');
+  assert.deepEqual(errors,[]);console.log(`${lang} ${width}: the Troll → reload → victory → the old fight is back`);
+ }finally{await context.close()}
+}
 async function quiet(browser,name,url,extra){
  const {context,page,errors}=await open(browser,{url,...extra});
  try{
@@ -61,6 +84,7 @@ async function quiet(browser,name,url,extra){
  try{
   await Promise.all([[320,568,'ru'],[390,844,'en']].map(a=>journey(browser,...a)));
   await Promise.all([[360,780,'en'],[430,932,'ru']].map(a=>journey(browser,...a)));
+  await Promise.all([[320,568,'ru'],[390,844,'en']].map(a=>troll(browser,...a)));
   await Promise.all([quiet(browser,'switched off',base+'?testProfile=midnight-off'),quiet(browser,'the day before',day(0)),quiet(browser,'reduced motion',day(1),{reduced:true})]);
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});

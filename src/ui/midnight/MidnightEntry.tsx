@@ -14,7 +14,7 @@ const w=copy[lang];
 export const midnightName=w.window;
 /** The holiday card on the main screen, in the empty place between the treasure chest and the Arena. */
 export function MidnightEntry(){
- const p=useGame(s=>s.p),open=useGame(s=>s.open),notice=useGame(s=>s.notice),{phase}=useMidnightClock();
+ const p=useGame(s=>s.p),open=useGame(s=>s.open),notice=useGame(s=>s.notice),{phase}=useMidnightClock(),chase=useGame(s=>s.battle.mode==='yule');
  const state=midnightState(p),total=midnightPaths.reduce((sum,path)=>sum+(state.done[path]??0),0);
  const seen=useRef(total),[shot,setShot]=useState(0);
  useEffect(()=>{void syncMidnightClock()},[]);
@@ -31,14 +31,15 @@ export function MidnightEntry(){
  const ready=!!chestReady(p),path=state.path;
  return <>
   <FireworksCanvas shot={shot} count={ready?8:4} width={576} height={320} className="midnight-sky"/>
-  <button type="button" className={'midnight-entry'+(p.reducedMotion?' is-static':'')} onClick={()=>open('midnight')} aria-haspopup="dialog"
+  {/* The Troll himself is on the stage: his card steps aside. */}
+  {!chase&&<button type="button" className={'midnight-entry'+(p.reducedMotion?' is-static':'')} onClick={()=>open('midnight')} aria-haspopup="dialog"
    aria-label={w.card+(ready?' · '+w.chestReady:path?` · ${state.done[path]??0}/${midnightGoal(path)}`:'')}>
    <span className="midnight-glow" aria-hidden="true"/>
    <img src={art('snow_troll')} alt="" draggable={false}/>
    {(ready||!path)&&<b className="midnight-badge" aria-hidden="true">!</b>}
    <span className="midnight-label" aria-hidden="true">{w.card}</span>
    {path&&<span className="midnight-count" key={total} aria-hidden="true">{state.done[path]??0}/{midnightGoal(path)}</span>}
-  </button>
+  </button>}
  </>;
 }
 /** The worn keepsake title: its own line under the name, so a Founder's title keeps its place. */

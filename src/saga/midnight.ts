@@ -73,6 +73,13 @@ export function openMidnightChest(p:Player,path:MidnightPath,phase=midnightPhase
  put(p,{...state,chests:[...state.chests,path],wear:path});
  return true;
 }
+/** The Troll fell. A fight can start only in the season, but it may end after it. Counted once; repeats are for pleasure. */
+export function noteTrollWin(p:Player){
+ const state=midnightState(p);
+ if(state.done.hero)return false;
+ put(p,{...state,done:{...state.done,hero:1}});
+ return true;
+}
 export function wearMidnight(p:Player,path?:MidnightPath){
  const {wear,...state}=midnightState(p);
  if(wear===path||path&&!state.chests.includes(path))return false;
