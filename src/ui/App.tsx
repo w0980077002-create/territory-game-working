@@ -41,6 +41,7 @@ import {First1000Card,FounderTitle,FoundersCard,FoundersLine,useFirst1000} from 
 import {AdDragon} from './AdDragon';
 import {MidnightEntry,MidnightTitle,midnightName} from './midnight/MidnightEntry';
 import {MidnightPanel} from './midnight/MidnightPanel';
+import {greetingUrl} from '../community/growthShare';
 import {TonWallet} from './TonWallet';
 import {unreadMail} from '../saga/mail';
 import {canClaimHonor,honorRank} from '../saga/honor';
@@ -50,7 +51,7 @@ import {glacierUpgradeCost} from '../core/progression';
 import {offerKeptCopy,offerSaveChoice} from '../core/saveChoice';
 import {SaveChoice} from './SaveChoice';
 import {lateStartTap,useFirstFightStart} from './firstFightStart';
-import {setupTelegram,readCloud,telegramFirstName} from '../core/telegram';
+import {setupTelegram,readCloud,telegramFirstName,tg} from '../core/telegram';
 import {observeTelegramViewport} from '../core/telegramViewport';
 import {LEGACY_SAVE_KEY,telegramProfile,carnivalNow,mailAcceptanceProfile} from '../core/profile';
 import type {Slot,Item,Player} from '../core/types';
@@ -469,8 +470,11 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
   {journal==='achievements'&&<><QuestBoard p={p} tab="mastery" setTab={setQuestTab} onGo={goFromQuest}/><details className="saga-disclosure"><summary><Icon name="book"/><span>Летопись</span></summary><Chronicle/></details></>}
  </>}
  {panel==='rewards'&&<><DailyRewards p={p}/><AdOffer place="daily" label="Добавка к дару дня · реклама по желанию"/></>}
- {panel==='midnight'&&<MidnightPanel p={p} onGo={path=>{
-  if(path==='hero'){battle?.startTroll();return}
+ {panel==='midnight'&&<MidnightPanel p={p} onShare={['telegram','web'].includes(platform().id)?text=>{
+  const url=greetingUrl(text),app=tg();
+  if(app?.openTelegramLink)app.openTelegramLink(url);else window.open(url,'_blank','noopener,noreferrer');
+ }:undefined} onGo={path=>{
+  if(path==='hero'||path==='finale'){battle?.startTroll(path==='finale');return}
   // «В бой» starts at once: the fight already chosen goes on, any other one gives way to the chapter.
   if(battle&&(battle.pendingMode||battle.mode!=='campaign'&&(path==='seeker'||battle.mode==='arena')))battle.challenge();
   g.open(null);

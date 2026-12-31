@@ -71,6 +71,31 @@ async function troll(browser,width,height,lang){
   assert.deepEqual(errors,[]);console.log(`${lang} ${width}: the Troll → reload → victory → the old fight is back`);
  }finally{await context.close()}
 }
+/** The seventh day: a player who comes only today still gets the finale, the title, the hat, the greeting and the archive. */
+async function finale(browser,width,height,lang){
+ const {context,page,errors}=await open(browser,{width,height,lang,url:day(7)}),shot=name=>process.env.SHOTS?page.screenshot({path:`${output}/${lang}-${width}-${name}.png`}):undefined;
+ try{
+  await hero(page,{bosses:20,mission:20,level:14,gold:5000});await page.locator('.midnight-entry').tap();
+  const fires=page.locator('.midnight-fires button');assert.equal(await fires.count(),7);assert.equal(await page.locator('.midnight-fires [data-closed]').count(),0);
+  assert.ok((await fires.evaluateAll(all=>all.map(e=>{const r=e.getBoundingClientRect();return Math.min(r.width,r.height)}))).every(size=>size>=36),'the fires are easy to tap');
+  await shot('road');await fires.nth(6).tap();await page.locator('.midnight-road .action').tap();
+  await page.waitForFunction(()=>window.__lootborn.battle.mode==='yule',null,{timeout:5000});
+  await page.evaluate(()=>{const b=window.__lootborn.battle;for(let i=0;i<900&&b.phase==='walk';i++)b.update(.05);b.units[0].hp=1});
+  await page.waitForFunction(()=>window.__lootborn.battle.phase==='victory',null,{timeout:15000});await page.waitForTimeout(700);await shot('new-year');
+  await page.locator('.midnight-epilogue').waitFor({timeout:8000});assert.equal((await state(page)).wear,'legend');await page.waitForTimeout(300);await shot('epilogue');
+  await page.evaluate(()=>{window.open=url=>{window.shared=url}});await page.locator('.midnight-epilogue .action').tap();
+  const link=new URL(await page.evaluate(()=>window.shared));assert.equal(link.origin+link.pathname,'https://t.me/share/url');assert.equal(link.searchParams.get('url'),'https://t.me/VikingRomeGame');
+  // Three fires: the goose wears the hat, and it can be taken off.
+  await page.evaluate(()=>window.__lootborn.useGame.getState().mutate(p=>{Object.assign(p.saga.box.midnight_2027.steps,{1:1,2:2})}));
+  const hat=page.locator('.midnight-hat .action');await hat.waitFor();assert.equal(await hat.getAttribute('aria-pressed'),'true');await hat.tap();assert.equal((await state(page)).bare,true);await hat.tap();assert.equal((await state(page)).bare,undefined);await shot('hat');
+  assert.ok(await page.evaluate(()=>{const b=document.querySelector('.modal-body');return b.scrollWidth<=b.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth}),'no sideways scroll');
+  if(lang==='en')assert.ok(!/[А-Яа-яЁё]/.test(await page.locator('.midnight-panel').innerText()),'untranslated text');
+  await page.goto(day(8));await page.waitForFunction(()=>window.__lootborn?.battle);await page.waitForTimeout(500);await shot('goose');
+  await page.evaluate(()=>window.__lootborn.useGame.getState().open('collection'));await page.locator('.midnight-archive-link').tap();await page.locator('.midnight-archive').waitFor();
+  assert.equal(await page.locator('.midnight-road,.midnight-paths').count(),0,'nothing to do after the season');await shot('archive');
+  assert.deepEqual(errors,[]);console.log(`${lang} ${width}: day 7 → finale → greeting → hat → archive`);
+ }finally{await context.close()}
+}
 async function quiet(browser,name,url,extra){
  const {context,page,errors}=await open(browser,{url,...extra});
  try{
@@ -82,9 +107,12 @@ async function quiet(browser,name,url,extra){
 }
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
  try{
-  await Promise.all([[320,568,'ru'],[390,844,'en']].map(a=>journey(browser,...a)));
-  await Promise.all([[360,780,'en'],[430,932,'ru']].map(a=>journey(browser,...a)));
-  await Promise.all([[320,568,'ru'],[390,844,'en']].map(a=>troll(browser,...a)));
-  await Promise.all([quiet(browser,'switched off',base+'?testProfile=midnight-off'),quiet(browser,'the day before',day(0)),quiet(browser,'reduced motion',day(1),{reduced:true})]);
+  // ONLY=finale runs one part while working on it; CI runs all of them.
+  const part=async(name,runs)=>{if(!process.env.ONLY||process.env.ONLY===name)await Promise.all(runs())};
+  await part('card',()=>[journey(browser,320,568,'ru'),journey(browser,390,844,'en')]);
+  await part('card',()=>[journey(browser,360,780,'en'),journey(browser,430,932,'ru')]);
+  await part('troll',()=>[troll(browser,320,568,'ru'),troll(browser,390,844,'en')]);
+  await part('finale',()=>[finale(browser,320,568,'en'),finale(browser,390,844,'ru')]);
+  await part('quiet',()=>[quiet(browser,'switched off',base+'?testProfile=midnight-off'),quiet(browser,'the day before',day(0)),quiet(browser,'reduced motion',day(1),{reduced:true})]);
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});

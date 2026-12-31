@@ -3,6 +3,15 @@
   "enabled": false,
   "startAt": "2026-12-31T22:00:00Z",
   "endAt": "2027-01-07T22:00:00Z",
-  "goals": { "defender": 7, "seeker": 3 },
-  "open": ["defender", "seeker", "hero"]
+  "goals": {
+    "defender": 7,
+    "seeker": 3
+  },
+  "open": [
+    "defender",
+    "seeker",
+    "hero"
+  ],
+  "steps": [1, 2, 1, 5, 1, 5, 1],
+  "gooseHatAt": 3
 }
