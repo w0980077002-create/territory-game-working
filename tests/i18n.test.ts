@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {loadDictionary,translate,detectLang} from '../src/i18n';
+import {fetchDictionary,loadDictionary,translate,detectLang} from '../src/i18n';
 
 test('exact strings, patterns and dot-separated parts translate; unknown text stays',()=>{
  loadDictionary({'Рюкзак':'Backpack','Этап {0}':'Stage {0}','Победить {0} боссов':'Defeat {0} bosses','Золото':'Gold','Ледяные вершины':'Icy Peaks','Регион {0} · этап {1}':'Region {0} · stage {1}'});
@@ -34,4 +34,16 @@ test('every Russian string a player can see has an English entry (owner-only and
  const ownerOnly=/^ui\/(NetworkAdmin|TonWallet|RedLedgerPanel|PaidNavalPanel)\.tsx$|^ui\/admin\//;
  const left=missing.filter(m=>!ownerOnly.test(m.file)).map(m=>m.file+' · '+m.ru);
  assert.deepEqual(left,[],'add these to src/i18n/en.json');
+});
+test('the English dictionary is asked for again after a lost or refused answer, and gives up in the end',async()=>{
+ let calls=0;const pauses:number[]=[];const pause=async(ms:number)=>{pauses.push(ms)};
+ const dict=await fetchDictionary(async url=>{
+  calls++;if(calls<=2)throw new TypeError('Failed to fetch');
+  if(calls<=4)return new Response('',{status:503});
+  return new Response(JSON.stringify(url.includes('polish')?{'Б':'B'}:{'А':'A'}));
+ },pause);
+ assert.deepEqual(dict,{'А':'A','Б':'B'});assert.deepEqual(pauses,[500,1000]);
+ pauses.length=0;
+ await assert.rejects(fetchDictionary(async()=>{throw new TypeError('offline')},pause),/offline/);
+ assert.equal(pauses.length,7);
 });
