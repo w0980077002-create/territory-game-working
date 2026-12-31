@@ -13,6 +13,7 @@ import {validEncounter} from '../src/game/snapshot';
 import {stats} from '../src/core/formulas';
 import {freshWorld} from '../src/core/world';
 import {chestReady,midnightState,noteTrollWin,openMidnightChest} from '../src/saga/midnight';
+import {newRealmRun,realmBox,realmRun} from '../src/dark/realm';
 import type {HeroClass,Player} from '../src/core/types';
 
 installHeadless();
@@ -75,4 +76,25 @@ test('with the switch off the fight cannot be started; the victory counts once a
  try{assert.equal(b.startTroll(),false);assert.equal(b.mode,'campaign')}finally{b.destroy()}
  assert.equal(noteTrollWin(p),true);assert.equal(noteTrollWin(p),false);
  assert.equal(chestReady(p),'hero');assert.equal(openMidnightChest(p,'hero','live'),true);assert.equal(openMidnightChest(p,'hero','live'),false);
+});
+
+test('a paid fight in the Lair or the Dark Realm waits for the end of the Troll fight and comes back as it was',()=>{
+ for(const mode of ['dungeon','darkness'])for(const ending of ['victory','defeat','leave'] as const){
+  seedRandom(11);const p=referencePlayer(12,'berserker','prepared');p.level=12;p.world=freshWorld(11);p.chaosite=50;
+  if(mode==='darkness'){const run=newRealmRun(1,'ward','test');run.r=1;run.stage='COMBAT' as typeof run.stage;run.total=1;realmBox(p).run=run}
+  useGame.setState({p,auto:true,panel:null,selected:null,recoveryRequired:false,storageError:false});
+  const b=new Battle({getContext:()=>({})} as unknown as HTMLCanvasElement);
+  try{
+   b.mode=mode;b.spawn();b.entryPaid=true;b.running=true;b.phase='fight';b.intro=0;b.units[0].max=b.units[0].hp=1e7;
+   for(let i=0;i<30;i++)b.update(.05);
+   assert.equal(b.pause(),true);const saved=structuredClone(useGame.getState().p),name=mode+' · '+ending;assert.equal(saved.encounter?.mode,mode,name);assert.equal(b.phase,'fight',name);
+   b.mode=TROLL_MODE;b.hp=b.maxHp=stats(p).hp;b.spawn(true);b.running=true;for(let i=0;i<20;i++)b.update(.05);
+   assert.equal(useGame.getState().persist(),true);assert.equal(useGame.getState().p.encounter?.id,saved.encounter?.id,name);
+   if(ending==='victory'){b.phase='fight';for(const u of b.units)u.hp=0;b.victory()}else if(ending==='defeat'){b.phase='fight';b.hp=0;b.defeat()}else b.challenge();
+   for(let i=0;i<80&&b.mode===TROLL_MODE;i++)b.update(.05);
+   assert.equal(b.mode,mode,name);assert.equal(b.id,saved.encounter?.id,name);assert.equal(b.hp,saved.encounter?.hp,name);assert.equal(b.entryPaid,true,name);assert.equal(b.running,false,name);
+   assert.deepEqual(b.units.map(u=>[u.id,u.hp]),saved.encounter?.units.map(u=>[u.id,u.hp]),name);
+   const now=useGame.getState().p;assert.equal(now.chaosite,saved.chaosite,name);if(mode==='darkness')assert.deepEqual(realmRun(now),realmRun(saved),name);
+  }finally{b.destroy();restoreRandom()}
+ }
 });

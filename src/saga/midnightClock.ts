@@ -10,7 +10,10 @@ const previewDay=(()=>{
  const day=Number(query.get('midnightDay')??1);
  return Number.isInteger(day)&&day>=0&&day<=8?day:1;
 })();
-export const midnightEnabled=config.enabled||previewDay!==undefined;
+/** The holiday starts in Telegram. Packages for other storefronts are built with this name defined and stay without it. */
+declare const __VVR_PORTAL_PREVIEW__:unknown;
+const portalPackage=typeof __VVR_PORTAL_PREVIEW__!=='undefined';
+export const midnightEnabled=config.enabled&&!portalPackage||previewDay!==undefined;
 
 let offset=0;
 /** The clock of the event: the device clock corrected by the time of the server that serves the game. */
