@@ -140,3 +140,13 @@ test('TG.app listing only maps exact new launches, with legacy acquisition links
  for(const param of [undefined,null,'','listed_on_tg_app2','unknown'])assert.equal(acquisitionSource(param),'direct');
  assert.equal(acquisitionSource('ref_123'),'referral');
 });
+
+test('campaign tags preserve the src_ contract and never guess a channel from a bare label',()=>{
+ for(const name of ['tcatalog','tgminigames','hammerloot30_meta','dog30_meta','hammerloot30_1234567','dog30_12345678901234']){
+  assert.equal(acquisitionSource('src_'+name),name);
+  assert.equal(acquisitionSource(name),'direct');
+ }
+ for(const invalid of ['src_hammerloot30_12345678','src_dog30_123456789012345','src_hammerloot30_*','src_dog30_*']){
+  assert.equal(acquisitionSource(invalid),'direct');
+ }
+});

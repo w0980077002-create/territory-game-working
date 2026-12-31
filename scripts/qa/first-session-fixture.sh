@@ -30,13 +30,40 @@ from (values
 ) v(who,s,scope,created,delta,kind,d)
 union all
 select n+10,'a',x,'2026-12-01 08:00Z','2026-12-01 08:00Z','enter','{"first":true,"source":"minotaur27_meta"}'
-from unnest(array['qa','guest','ram','portal','unsigned','unknown']) with ordinality u(x,n);
+from unnest(array['qa','guest','ram','portal','unsigned','unknown']) with ordinality u(x,n)
+union all
+select 100+id,session_id,'verified',t,t+offset_at,kind,body
+from (values
+ (1,'reload','2026-12-01 10:00:00Z'::timestamptz,'0'::interval,'10 seconds'::interval),
+ (2,'midnight','2026-12-01 23:59:55Z','0','10 seconds'),
+ (3,'short','2026-12-01 23:00Z','40 minutes','29 minutes 59 seconds'),
+ (4,'exact','2026-12-01 23:00Z','40 minutes','30 minutes'),
+ (5,'edge','2026-12-01 23:30Z','0','30 minutes'),
+ (6,'late','2026-12-01 20:00Z','3 hours 50 minutes','10 minutes'),
+ (7,'day7','2026-12-01 08:00Z','159 hours 59 minutes','1 minute'),
+ (8,'after','2026-12-01 23:30Z','0','30 minutes 1 second')
+) cases(id,tag,t,activity,gap)
+cross join lateral (values
+ ('first',interval '0','enter',jsonb_build_object('first',true,'source',tag)),
+ ('first',activity,'shop_open','{}'::jsonb),
+ ('other',activity+gap,'enter','{}'::jsonb)
+) events(session_id,offset_at,kind,body);
 SQL
 cat scripts/qa/first-session.sql
 echo "\set as_of '2026-12-09T00:00Z'"
+cat scripts/qa/first-session.sql
+echo "\set tags '{after,day7,edge,exact,late,midnight,reload,short}'"
 cat scripts/qa/first-session.sql
 echo 'rollback;'
 } | docker exec -i "$box" psql -XAtq -U postgres -v ON_ERROR_STOP=1 -v fixture_only=1 -v tags='{minotaur27_meta}' -v since='2026-12-01 00:00Z' -v as_of='2026-12-03 12:00Z')
 echo "SYNTHETIC $result"
 test "$result" = 'minotaur27_meta|3|2|1|1|1|1|1|1|2|1|2|0|0
-minotaur27_meta|3|3|1|1|1|1|2|1|3|1|3|1|2'
+minotaur27_meta|3|3|1|1|1|1|2|1|3|1|3|1|2
+after|1|1|0|0|0|0|1|1|1|1|1|0|1
+day7|1|1|0|0|0|0|1|0|1|0|1|0|1
+edge|1|1|0|0|0|0|1|1|1|1|1|0|1
+exact|1|1|0|0|0|0|1|1|1|1|1|0|1
+late|1|1|0|0|0|0|1|0|1|0|1|0|1
+midnight|1|1|0|0|0|0|1|0|1|0|1|0|1
+reload|1|1|0|0|0|0|1|0|1|0|1|0|1
+short|1|1|0|0|0|0|1|0|1|0|1|0|1'

@@ -35,7 +35,9 @@ insert into vvr.test_players(player_id,marked_by) select id,'qa' from vvr.player
 insert into vvr.admin_access(player_id,role) select id,'owner' from vvr.players where telegram_id='78003';
 insert into vvr.world_boss_admins(telegram_id) values('78004');
 SQL
+PGBOX="$box" node --import tsx scripts/qa/first-session-edge.mjs
 result=$({ echo 'begin read only;';cat scripts/qa/first-session.sql;echo 'rollback;'; } |
  pg -v tags='{}' -v since='2000-01-01T00:00Z' -v as_of='2100-01-01T00:00Z')
-test "$result" = 'tgapp|1|1|1|0|0|0|1|0|1|0|1|0|1'
+test "$result" = 'tcatalog|1|1|1|1|0|0|1|0|1|0|1|0|1
+tgapp|1|1|1|0|0|0|1|0|1|0|1|0|1'
 echo 'SYNTHETIC PASS signed gateway, retry, campaign loss, QA and both admin lists excluded'
