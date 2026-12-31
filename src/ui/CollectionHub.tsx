@@ -15,6 +15,7 @@ import {HallOfFame} from './HallOfFame';
 import {GameTabs} from './CompactGame';
 import {Icon,gearIcon} from './Icon';
 import {MiniReward} from './MiniReward';
+import {MidnightArchive} from './midnight/MidnightEntry';
 import './collections.css';
 
 type Tab='album'|'hall'|CollectionId;
@@ -40,6 +41,7 @@ export function CollectionHub({p}:{p:Player}){
  const page=tab==='album'||tab==='hall'?undefined:pages.find(c=>c.id===tab);
  return <section className="collection-hub">
   <GameTabs label="Коллекции" value={tab} items={tabs} onChange={setTab}/>
+  {tab==='album'&&<MidnightArchive/>}
   {tab==='album'&&<Album p={p}/>}
   {tab==='hall'&&<HallOfFame p={p}/>}
   {page&&<><Progress found={page.found} total={page.total} label={page.name}/><Milestones p={p} id={page.id}/></>}

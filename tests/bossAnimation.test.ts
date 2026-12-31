@@ -6,9 +6,10 @@ import {bossIds,miniIds} from '../src/data/catalog';
 import formations from '../src/data/enemy-formations.json';
 
 test('every boss and miniboss uses a lossless original with resolution for mobile DPR 3',()=>{
- assert.deepEqual(Object.keys(bossTextures).sort(),[...bossIds,...miniIds].sort());
+ assert.deepEqual(Object.keys(bossTextures).sort(),[...bossIds,...miniIds,'snow_troll'].sort());
  for(const [id,t] of Object.entries(bossTextures)){
-  const height=formations[id as keyof typeof formations].actors[0].height;
+  // The Snow Troll of the New Year event stands in the place of the Moss Eater.
+  const height=formations[(id==='snow_troll'?'moss_eater':id) as keyof typeof formations].actors[0].height;
   // The battle canvas is 864 units wide and fills a 390–430 CSS px phone: at DPR 3 one unit is at most 430*3/864 ≈ 1.5 device px.
   assert.ok(t.height>=height*1.5,id+' texture must not need enlargement at DPR 3');
   assert.ok(statSync(new URL('../public/art/bosses/'+id+'.webp',import.meta.url)).size>1000,id);
@@ -16,7 +17,7 @@ test('every boss and miniboss uses a lossless original with resolution for mobil
 });
 
 test('all boss poses preserve the original proportions and fit their registered bounds',()=>{
- for(const id of [...bossIds,...miniIds])for(let time=0;time<3;time+=.13){
+ for(const id of [...bossIds,...miniIds,'snow_troll'])for(let time=0;time<3;time+=.13){
   for(const state of [{},{walking:true},{attack:.65},{attack:.35},{attack:.1},{hurt:.2},{windup:1},{death:.03},{death:.3}]){
    const p=bossPose(id,247,{time,...state})!,t=bossTextures[id];
    assert.ok(Math.abs(p.width/p.height-t.width/t.height)<1e-8,id+' no stretching');

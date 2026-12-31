@@ -183,7 +183,7 @@ test('a fatal blow ends the series: a revived hero is not hit by its remainder',
 });
 
 test('scripts run in the Lair, the Dark Realm and the campaign, but not in the proof of the server',()=>{
- assert.deepEqual(Object.keys(bossPatterns).sort(),[...miniIds,...bossIds].sort(),'every boss has a script');
+ assert.deepEqual(Object.keys(bossPatterns).sort(),[...miniIds,...bossIds,'snow_troll'].sort(),'every boss has a script');
  for(const mode of ['arena','farm']){const b=lair();b.mode=mode;b.boss=true;assert.equal(b.scripted,false,mode);close(b)}
  for(const id of bossIds){const b=lord(id);assert.equal(b.units[0].id,id);assert.equal(b.scripted,true);close(b)}
 });
