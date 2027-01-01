@@ -48,9 +48,10 @@ import {canClaimHonor,honorRank} from '../saga/honor';
 import './windowContent.css';
 import {stats,xpNeeded,stageLabel} from '../core/formulas';
 import {glacierUpgradeCost} from '../core/progression';
-import {offerKeptCopy,offerSaveChoice} from '../core/saveChoice';
+import {offerKeptCopy,offerSaveChoice,useSaveChoice} from '../core/saveChoice';
 import {SaveChoice} from './SaveChoice';
 import {lateStartTap,useFirstFightStart} from './firstFightStart';
+import {realmSessionWritable,whenSessionWritable} from '../dark/session';
 import {setupTelegram,readCloud,telegramFirstName,tg} from '../core/telegram';
 import {observeTelegramViewport} from '../core/telegramViewport';
 import {LEGACY_SAVE_KEY,telegramProfile,carnivalNow,mailAcceptanceProfile} from '../core/profile';
@@ -73,7 +74,7 @@ import {WorldBossPanel} from './WorldBossPanel';
 import {worldBossEnabled} from '../worldBoss/client';
 import {backTarget,goBack} from './navStack';
 import {communityEnabled} from '../community/client';
-import {hudNew,hudShown,newcomer,type HudPart} from '../core/newcomer';
+import {hudNew,hudShown,earlyHero,newcomer,type HudPart} from '../core/newcomer';
 import {lang,setLang} from '../i18n';
 import {BlessingOdds} from './BlessingOdds';
 import {AdventureRules} from './AdventureRules';
@@ -190,7 +191,10 @@ export default function App(){
  useEffect(()=>{
   setupTelegram();
   let active=true,cloudReady=!telegramProfile;
-  if(telegramProfile)void readCloud().then(result=>{
+  if(telegramProfile)void readCloud().then(async result=>{
+   // The tab gets the right to save a moment after the launch. Asked earlier, the question about two copies was skipped
+   // and came 15 s later, over a fight that had already begun.
+   if(result.status==='found')await Promise.race([whenSessionWritable(),new Promise(done=>setTimeout(done,2000))]);
    if(!active)return;
    cloudReady=true;
    try{
@@ -236,7 +240,10 @@ export default function App(){
    if(window.requestIdleCallback)idleId=window.requestIdleCallback(maintain,{timeout:1000});
    else idleId=window.setTimeout(maintain,0);
   },15000);
+  // A phone may report one departure several times (hidden twice, pagehide before or after hidden). The first report
+  // pauses the fight, so the later ones must not take that pause for the player's own.
   let resumeWhenVisible=false;
+  const marching=()=>!!battle?.running&&battle.mode!=='darkness';
   const checkpoint = () => {
    if(battle)battle.pause();
    else if(cloudReady)useGame.getState().persist();
@@ -244,19 +251,26 @@ export default function App(){
   };
   const visibility = () => {
    if(document.hidden){
-    resumeWhenVisible=!!battle?.running&&battle.mode!=='darkness';
-    checkpoint();
-   }else if(resumeWhenVisible){
-    resumeWhenVisible=false;
-    if(battle?.mode!=='darkness')battle?.resume();
-   }
+    resumeWhenVisible||=marching();
+    // After pagehide everything is already saved and the right to save is gone: a second try would only raise a false alarm.
+    if(battle?.running||realmSessionWritable())checkpoint();
+   }else comeBack();
   };
-  const leave = () => {resumeWhenVisible=false;checkpoint()};
+  // The right to save comes back a moment after the player: wait for it up to 3 s, then let the usual notice speak.
+  const comeBack = (tries=30) => {
+   if(!active||document.hidden||!resumeWhenVisible)return;
+   if(!realmSessionWritable()&&tries>0){setTimeout(()=>comeBack(tries-1),100);return}
+   resumeWhenVisible=false;
+   if(battle?.mode!=='darkness')battle?.resume();
+  };
+  const comeBackNow = () => comeBack();
+  const leave = () => {resumeWhenVisible||=marching();checkpoint()};
   // Save an active paid Lair before the profile's pagehide handler releases its lock.
   const saveLairOnExit = () => {if(battle?.mode==='dungeon'&&battle.entryPaid&&!battle.rewarded)battle.pause()};
   window.addEventListener('pagehide',saveLairOnExit,true);
   document.addEventListener('visibilitychange',visibility);
-  window.addEventListener('pagehide',leave);
+  window.addEventListener('pagehide',leave,true); // in the capture phase, while this tab may still save
+  window.addEventListener('pageshow',comeBackNow);
   return()=>{
    active=false;
    stop();
@@ -267,7 +281,8 @@ export default function App(){
    }
    stopViewport();
    document.removeEventListener('visibilitychange',visibility);
-   window.removeEventListener('pagehide',leave);
+   window.removeEventListener('pagehide',leave,true);
+   window.removeEventListener('pageshow',comeBackNow);
    window.removeEventListener('pagehide',saveLairOnExit,true);
   };
  },[]);
@@ -285,10 +300,11 @@ export default function App(){
  const founders=useFirst1000();
  const founderGoal=firstStart&&!!founders&&!founders.founder&&founders.count<founders.limit;
  const trophy=p.rewardOffer&&!p.rewardOffer.resolved?[...p.inventory,...(p.pendingLoot??[])].find(i=>i.id===p.rewardOffer!.itemId):undefined;const chooseGear=(slot:Slot)=>{if(slot==='wings'&&!p.equipment.wings){g.open('wings');return}g.open(`gear:${slot}`)};
- // A newcomer who comes back or has paused sees the same large action; veterans keep the small line above the axes.
- const resting=(firstStart||newcomer(p)&&!g.panel)&&!b.running&&b.phase!=='defeat'&&b.mode==='campaign'&&!b.pendingMode&&!g.recoveryRequired&&!trophy;
+ // A hero of the first chapter who comes back or has paused sees the same large action; veterans keep the small line above the axes.
+ const resting=(firstStart||earlyHero(p)&&!g.panel)&&!b.running&&b.phase!=='defeat'&&b.mode==='campaign'&&!b.pendingMode&&!g.recoveryRequired&&!trophy;
  const startAction=resting?firstStart?'Начать первый бой':'Продолжить бой':undefined;
- useFirstFightStart(resting&&cloudRead&&!g.panel,b.running);
+ const undecided=useSaveChoice(s=>!!s.undecided);
+ useFirstFightStart(resting&&cloudRead&&!undecided&&!g.panel,b.running);
  // A newcomer wears the first finds with one tap on the way between fights; the place is that of «Начать первый бой».
  const wearFinds=newcomer(p)&&upgrades.length>0&&b.running&&b.mode==='campaign'&&(b.phase==='walk'||b.phase==='victory')&&!trophy&&!g.panel
   ?upgrades.reduce((worn,{slot,item})=>({...worn,[slot]:item}),p.equipment):undefined;

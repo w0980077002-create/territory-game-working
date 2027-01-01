@@ -39,7 +39,7 @@ import {applyMail,type MailAction} from '../saga/mail';
 import {updateMidnight} from '../saga/midnight';
 import {normalizeCarnival,prepareCarnivalClaim,updateCarnival,type CarnivalClaimResult} from '../saga/carnival';
 import {balanceOf,soloVictory} from '../saga/soloEconomy';
-import {realmSessionWritable} from '../dark/session';
+import {realmSessionWritable,sessionReturning} from '../dark/session';
 import {realmRun,realmVictory,realmClaim,migrateRealm,realmBox} from '../dark/realm';
 import {lootBonus,addRes,rollGem,gemBox,gemLabel,resCount,migrateSquad,raiseFollowerLevel,followerId,FOLLOWER_MAX_LEVEL} from '../dark/rules';
 let sequence=0;
@@ -294,7 +294,7 @@ export const useGame=create<Store>((set,get)=>{
     return false;
    }
    if(ownsLock)return true;
-   get().notice('Игра открыта в другой вкладке · продолжите там');
+   if(!sessionReturning())get().notice('Игра открыта в другой вкладке · продолжите там');
    return false;
   }catch{set({storageError:true});return false}
  };
