@@ -7,15 +7,16 @@ import {realmSessionWritable} from '../dark/session';
 
 type Source='telegram'|'kept';
 interface Offer {source:Source;raw:string;player:Player}
-/** Another copy of the progress, shown next to the current one until the player picks: one that another device
+/** `undecided` stays after «Решить позже»: nothing plays by itself on a copy the player has not chosen.
+ * Another copy of the progress, shown next to the current one until the player picks: one that another device
  * left in Telegram, or a further one kept on this device by an earlier choice. */
-export const useSaveChoice=create<{other?:Offer}>(()=>({}));
+export const useSaveChoice=create<{other?:Offer;undecided?:boolean}>(()=>({}));
 let asked=false;
 /** At most once per launch, never on top of another window or in the middle of a special fight. Nothing changes until a tap. */
 function offer(other:Offer){
  const g=useGame.getState();
  if(asked||g.panel||g.selected||g.recoveryRequired||g.battle.running&&g.battle.mode!=='campaign'||!realmSessionWritable())return false;
- asked=true;useSaveChoice.setState({other});g.open('save-choice');
+ asked=true;useSaveChoice.setState({other,undecided:true});g.open('save-choice');
  // The further copy goes last: it is the one the server shows first.
  const current=exportSave();
  void backupBeforeChoice(compareProgress(other.player,g.p)>0?[current,other.raw]:[other.raw,current]);
@@ -39,7 +40,7 @@ export function offerKeptCopy(){
  if(!kept||kept.player.stage<=current.stage||compareProgress(kept.player,current)<=0)return false;
  return offer({source:'kept',...kept});
 }
-const finish=(message:string)=>{useSaveChoice.setState({other:undefined});useGame.getState().open(null);useGame.getState().notice(message)};
+const finish=(message:string)=>{useSaveChoice.setState({other:undefined,undecided:false});useGame.getState().open(null);useGame.getState().notice(message)};
 /** importSave keeps the current progress as the previous backup before it writes anything. */
 export function continueOther(){
  const other=useSaveChoice.getState().other;

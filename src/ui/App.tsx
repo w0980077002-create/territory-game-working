@@ -48,10 +48,10 @@ import {canClaimHonor,honorRank} from '../saga/honor';
 import './windowContent.css';
 import {stats,xpNeeded,stageLabel} from '../core/formulas';
 import {glacierUpgradeCost} from '../core/progression';
-import {offerKeptCopy,offerSaveChoice} from '../core/saveChoice';
+import {offerKeptCopy,offerSaveChoice,useSaveChoice} from '../core/saveChoice';
 import {SaveChoice} from './SaveChoice';
 import {lateStartTap,useFirstFightStart} from './firstFightStart';
-import {realmSessionWritable} from '../dark/session';
+import {realmSessionWritable,whenSessionWritable} from '../dark/session';
 import {setupTelegram,readCloud,telegramFirstName,tg} from '../core/telegram';
 import {observeTelegramViewport} from '../core/telegramViewport';
 import {LEGACY_SAVE_KEY,telegramProfile,carnivalNow,mailAcceptanceProfile} from '../core/profile';
@@ -191,7 +191,10 @@ export default function App(){
  useEffect(()=>{
   setupTelegram();
   let active=true,cloudReady=!telegramProfile;
-  if(telegramProfile)void readCloud().then(result=>{
+  if(telegramProfile)void readCloud().then(async result=>{
+   // The tab gets the right to save a moment after the launch. Asked earlier, the question about two copies was skipped
+   // and came 15 s later, over a fight that had already begun.
+   if(result.status==='found')await Promise.race([whenSessionWritable(),new Promise(done=>setTimeout(done,2000))]);
    if(!active)return;
    cloudReady=true;
    try{
@@ -300,7 +303,8 @@ export default function App(){
  // A hero of the first chapter who comes back or has paused sees the same large action; veterans keep the small line above the axes.
  const resting=(firstStart||earlyHero(p)&&!g.panel)&&!b.running&&b.phase!=='defeat'&&b.mode==='campaign'&&!b.pendingMode&&!g.recoveryRequired&&!trophy;
  const startAction=resting?firstStart?'Начать первый бой':'Продолжить бой':undefined;
- useFirstFightStart(resting&&cloudRead&&!g.panel,b.running);
+ const undecided=useSaveChoice(s=>!!s.undecided);
+ useFirstFightStart(resting&&cloudRead&&!undecided&&!g.panel,b.running);
  // A newcomer wears the first finds with one tap on the way between fights; the place is that of «Начать первый бой».
  const wearFinds=newcomer(p)&&upgrades.length>0&&b.running&&b.mode==='campaign'&&(b.phase==='walk'||b.phase==='victory')&&!trophy&&!g.panel
   ?upgrades.reduce((worn,{slot,item})=>({...worn,[slot]:item}),p.equipment):undefined;
