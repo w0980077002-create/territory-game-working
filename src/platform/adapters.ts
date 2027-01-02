@@ -79,3 +79,11 @@ function guestPlatform(id:Exclude<PlatformId,'telegram'>):Platform{
 export const guestPlatforms={
  web:guestPlatform('web'),android:guestPlatform('android'),ios:guestPlatform('ios'),playgama:guestPlatform('playgama'),
 } as const;
+
+// A chat chooser is optional. Never navigate away when the bridge is absent.
+export function openTelegramShare(url:string){
+ if(!url.startsWith('https://t.me/share/url?'))return false;
+ const bridge=tg();
+ if(!bridge?.openTelegramLink)return false;
+ try{bridge.openTelegramLink(url);return true}catch{return false}
+}
