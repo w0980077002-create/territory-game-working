@@ -15,7 +15,8 @@ interface Mote {x:number;y:number;vx:number;vy:number;life:number;max:number;siz
 const hash=(n:number)=>{const v=Math.sin(n*91.7+17.3)*43758.5453;return v-Math.floor(v)};
 const glows=new Map<string,HTMLCanvasElement>();
 function glow(color:string){let g=glows.get(color);if(!g){g=document.createElement('canvas');g.width=g.height=64;const c=g.getContext('2d')!,r=c.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,color);r.addColorStop(.35,color+'88');r.addColorStop(1,color+'00');c.fillStyle=r;c.fillRect(0,0,64,64);glows.set(color,g)}return g}
-function light(c:CanvasRenderingContext2D,color:string,x:number,y:number,radius:number,alpha:number){if(alpha<=.01)return;const a=c.globalAlpha;c.globalAlpha=a*Math.min(1,alpha);c.drawImage(glow(color),x-radius,y-radius,radius*2,radius*2);c.globalAlpha=a}
+/** A soft cached light, shared with the regional landmarks. */
+export function light(c:CanvasRenderingContext2D,color:string,x:number,y:number,radius:number,alpha:number){if(alpha<=.01)return;const a=c.globalAlpha;c.globalAlpha=a*Math.min(1,alpha);c.drawImage(glow(color),x-radius,y-radius,radius*2,radius*2);c.globalAlpha=a}
 /** Deterministic set dressing of one site's approach road. Exported for tests and budgets. */
 export function propsOfSite(index:number):Prop[]{
  const a=siteX(index),d=index%5,s=index*13+5,P=(kind:PropKind,dx:number,tone=0):Prop=>({kind,x:a+dx,seed:hash(s+dx),district:d,tone});

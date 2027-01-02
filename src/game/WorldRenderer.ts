@@ -1,16 +1,18 @@
 import landmarkFrames from '../data/world-landmarks.json';
 import {sceneImage,sceneImageReady} from './sceneImages';
+import {paintLandmark,regionSheet,roadLandmark,siteLandmark,type LandmarkPart} from './RegionLandmarks';
+import type {LifeEnv} from './WorldLife';
 import {SITE_SPACING,FIRST_SITE,siteX,type JourneyState} from './Journey';
-export interface WorldObject {id:string;kind:number;worldX:number;worldY:number;width:number;height:number;depth:number;flip:boolean;lit:boolean}
+export interface WorldObject {id:string;kind:number;worldX:number;worldY:number;width:number;height:number;depth:number;flip:boolean;lit:boolean;/** The region's own landmark; `kind` stays as the picture until its sheet is ready. */parts?:LandmarkPart[]}
 const seed=(n:number)=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
 /** Authored districts have persistent world addresses. Only nearby scenery is materialised. */
-export function worldObjectsAround(cameraX:number):WorldObject[]{
+export function worldObjectsAround(cameraX:number,region='ice'):WorldObject[]{
  const objects:WorldObject[]=[];
  const first=Math.max(0,Math.floor((cameraX-FIRST_SITE-1800)/SITE_SPACING)),last=Math.max(2,Math.ceil((cameraX+2100-FIRST_SITE)/SITE_SPACING));
  for(let i=first;i<=last;i++){
   const district=i%5,anchor=siteX(i),depth=.76;
-  objects.push({id:`site-${i}`,kind:[0,1,2,3,5][district],worldX:anchor*depth+140,worldY:715,width:district===4?650:590,height:district===4?560:510,depth,flip:false,lit:district!==3});
-  objects.push({id:`approach-${i}`,kind:(district+3)%5,worldX:(anchor-620)*.9-30,worldY:720,width:290+seed(i+3)*100,height:285+seed(i+7)*100,depth:.9,flip:i%2===0,lit:false});
+  objects.push({id:`site-${i}`,kind:[0,1,2,3,5][district],worldX:anchor*depth+140,worldY:715,width:district===4?650:590,height:district===4?560:510,depth,flip:false,lit:district!==3,parts:siteLandmark(region,i)??undefined});
+  objects.push({id:`approach-${i}`,kind:(district+3)%5,worldX:(anchor-620)*.9-30,worldY:720,width:290+seed(i+3)*100,height:285+seed(i+7)*100,depth:.9,flip:i%2===0,lit:false,parts:roadLandmark(region,i)??undefined});
   objects.push({id:`ridge-${i}`,kind:i%2?4:3,worldX:(anchor+640)*.58+80,worldY:706,width:390+seed(i+29)*100,height:320+seed(i+17)*80,depth:.58,flip:i%3===0,lit:false});
  }
  // Opening composition: a large dragon-roof gate at the left, with an open road ahead.
@@ -46,14 +48,16 @@ export class WorldRenderer {
    }else c.drawImage(img,sourceX,0,sourceWidth,sourceHeight,x+left,y,right-left,visibleHeight);
   }
  }
- private objects(cameraX:number){
-  const key=[Math.floor((cameraX-FIRST_SITE-1800)/SITE_SPACING),Math.ceil((cameraX+2100-FIRST_SITE)/SITE_SPACING),cameraX<1200].join(':');
-  if(this.objectRange!==key){this.objectRange=key;this.nearby=worldObjectsAround(cameraX)}
+ private objects(cameraX:number,region:string){
+  const key=[region,Math.floor((cameraX-FIRST_SITE-1800)/SITE_SPACING),Math.ceil((cameraX+2100-FIRST_SITE)/SITE_SPACING),cameraX<1200].join(':');
+  if(this.objectRange!==key){this.objectRange=key;this.nearby=worldObjectsAround(cameraX,region)}
   return this.nearby;
  }
  draw(c:CanvasRenderingContext2D,j:JourneyState,time:number,tension=0,quality=1,skyLayer?:(c:CanvasRenderingContext2D)=>void,
   /** Optional regional re-light of the far panoramas, prepared once per region (see RegionAtmosphere). */
-  tint?:(id:'mountains'|'city',img:HTMLImageElement)=>HTMLImageElement|HTMLCanvasElement){
+  tint?:(id:'mountains'|'city',img:HTMLImageElement)=>HTMLImageElement|HTMLCanvasElement,
+  /** The region being walked and the mood of the moment: its own landmarks replace the shared ones. */
+  place?:{region:string;env:LifeEnv}){
   const sky=this.ready('mountains'),city=this.ready('city'),atlas=this.ready('landmarks'),road=this.ready('road');
   c.fillStyle='#1286ed';c.fillRect(0,0,864,940);
   if(sky)this.panorama(c,tint?tint('mountains',sky):sky,j.cameraX,.085,35,3900,1300,1700);
@@ -61,9 +65,10 @@ export class WorldRenderer {
   skyLayer?.(c);
   if(city)this.panorama(c,tint?tint('city',city):city,j.cameraX,.27,55,2050,683);
   if(atlas){
-
-   for(const o of this.objects(j.cameraX)){
-    const x=o.worldX-j.cameraX*o.depth;if(x+o.width/2<0||x-o.width/2>864)continue;
+   const sheet=place&&regionSheet(place.region);
+   for(const o of this.objects(j.cameraX,place?.region??'ice')){
+    const x=o.worldX-j.cameraX*o.depth,own=sheet&&o.parts;if(x+(own?460:o.width/2)<0||x-(own?460:o.width/2)>864)continue;
+    if(own){paintLandmark(c,place.region,own,x,o.worldY,seed(o.worldX),place.env,sheet);continue}
     c.save();c.translate(x,o.worldY);if(o.flip)c.scale(-1,1);
     const [sx,sy,sw,sh]=landmarkFrames[o.kind];c.drawImage(atlas,sx,sy,sw,sh,-o.width/2,-o.height,o.width,o.height);c.restore();
     if(o.lit){const lightX=x-o.width*.22,lightY=o.worldY-o.height*.2,r=35+Math.sin(time*9+o.worldX)*4;const light=c.createRadialGradient(lightX,lightY,0,lightX,lightY,r);light.addColorStop(0,'#ffbd5c55');light.addColorStop(1,'#ff9a0000');c.fillStyle=light;c.fillRect(lightX-r,lightY-r,r*2,r*2);
