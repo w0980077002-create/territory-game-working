@@ -26,6 +26,7 @@ import {communityEnabled,readReferrals} from './community/client';
 import {telegramProfile} from './core/profile';
 import {tg} from './core/telegram';
 import {login,signedArena,tokenFromSession} from './arena/client';
+import {rivalText,useRival} from './community/bossChallenge';
 import {startWaveProof} from './community/waveProof';
 import {startCampaignProof} from './community/campaignProof';
 // Test hook for isolated ?hero= profiles only: lets automated checks jump to late chapters.
@@ -61,12 +62,23 @@ if(communityEnabled&&telegramProfile){
    const incoming=brotherhood?.incoming;
    if(!incoming)return;
    startWaveProof(account);
+   const challenged=()=>useGame.getState().p.stage===1;
+   if(challenged())useRival.setState({name:incoming.name});
    if(!/^ref_[a-f0-9-]{36}$/.test(startParam??''))return;
    const previewKey='vvr-brotherhood-preview:'+account+':'+startParam;
    try{if(sessionStorage.getItem(previewKey))return;}catch{/* storage unavailable */}
    if(startParam!=='ref_'+incoming.inviterId||useGame.getState().panel)return;
-   useGame.getState().open('invite');
-   try{sessionStorage.setItem(previewKey,'1');}catch{/* storage unavailable */}
+   const showInvite=()=>{
+    useGame.getState().open('invite');
+    try{sessionStorage.setItem(previewKey,'1');}catch{/* storage unavailable */}
+   };
+   if(!challenged())return showInvite();
+   // A challenged friend fights first: the gift window comes after the first boss, when its chest can be opened.
+   useGame.getState().notice(rivalText('welcome',incoming.name,lang));
+   const stop=useGame.subscribe(g=>{
+    if(g.p.stage<2||g.panel||g.selected||g.p.rewardOffer&&!g.p.rewardOffer.resolved)return;
+    stop();showInvite();
+   });
   }).catch(()=>{ /* Offline play still works. */ }).finally(()=>{loadingReferral=false;});
  };
  window.addEventListener('online',loadReferral);

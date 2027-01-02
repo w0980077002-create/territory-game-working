@@ -1,0 +1,36 @@
+{
+ "ru": {
+  "down": "Босс «{title}» повержен{time}.",
+  "time": " за {n} с",
+  "accepted": "Вызов принят!",
+  "turn": "Твой ход!",
+  "beat": "Победи моего босса!",
+  "catchUp": "Догонишь? Твой первый босс: {first}.",
+  "goal": "Вызов · {name}",
+  "welcome": "{name} бросает вызов: победи первого босса!",
+  "call": "Победи моего босса",
+  "reply": "Ответить другу",
+  "hint": "Бросить вызов · чат выберете сами",
+  "wait": "Готовим ссылку…",
+  "failed": "Нет связи. Победа сохранена, нажмите ещё раз.",
+  "manual": "Скопируйте сообщение и отправьте другу",
+  "replyHint": "Вызов принят · чат выберете сами"
+ },
+ "en": {
+  "down": "Boss down: {title}{time}.",
+  "time": " in {n} s",
+  "accepted": "Challenge accepted!",
+  "turn": "Your turn!",
+  "beat": "Beat my boss!",
+  "catchUp": "Can you catch up? Your first boss: {first}.",
+  "goal": "Challenge · {name}",
+  "welcome": "{name} challenges you: defeat the first boss!",
+  "call": "Beat my boss",
+  "reply": "Answer your friend",
+  "hint": "Challenge a friend · you choose the chat",
+  "wait": "Preparing the link…",
+  "failed": "No connection. Your victory is saved, tap again.",
+  "manual": "Copy this message and send it to a friend",
+  "replyHint": "Challenge accepted · you choose the chat"
+ }
+}

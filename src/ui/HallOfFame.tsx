@@ -1,3 +1,4 @@
+import {BossChallenge} from './BossChallenge';
 import type {Player} from '../core/types';
 import {art,rarityColors} from '../data/catalog';
 import {stageLabel} from '../core/formulas';
@@ -35,6 +36,7 @@ export function HallOfFame({p}:{p:Player}){
    <p><small>Следующий босс</small><strong>{ahead.title}</strong><span><span>{land.name}</span> · {stageLabel(p.stage).replace('-','\u2011')}</span></p>
    <p className="hall-count"><small>Всего побед</small><b>{hall.victories.toLocaleString('ru')}</b></p>
   </div>
+  {hall.victories>0&&<BossChallenge stage={hall.victories}/>}
   <Scout p={p}/>
   {hall.halls.map(h=><details key={h.id} className={'saga-disclosure'+(h.beaten===h.bosses.length?' complete':'')} open={h.current}>
    <summary><span><span>{h.name}</span> · {h.beaten}/{h.bosses.length}</span></summary>
