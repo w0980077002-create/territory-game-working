@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import {installHeadless} from '../scripts/sim/bot';
 import {freshPlayer, makeItem, parseSave, salvageYield, SAVE_KEY, useGame} from '../src/core/store';
 import {shopOffers, shopQuote, shopSold, shopStatus} from '../src/saga/shop';
+import economy from '../config/solo-economy.v1.json';
 import {claimDailyGift, claimSeason, dailyCalendar, dailyGift, seasonBadge, seasonReceivedHorn} from '../src/saga/events';
 import {bumpCount} from '../src/saga/save';
 import {resCount} from '../src/dark/rules';
@@ -55,6 +56,13 @@ test('daily gifts preserve the original grant, rotate, and respect Horn capacity
   assert.equal(claimDailyGift(p,now),null);
   assert.notDeepEqual(dailyGift(now).extra,dailyGift(now+86_400_000).extra);
   assert.ok(claimDailyGift(p,now+86_400_000));
+});
+
+test('a device clock before 1970 still opens the gift and keeps today\'s order unchanged', () => {
+  for(let day=-9;day<0;day++)assert.ok(dailyGift(day*86_400_000+1).extra,`day ${day}`);
+  assert.equal(dailyCalendar(freshPlayer(),Date.UTC(1969,11,30)).length,7);
+  assert.equal(new Set(Array.from({length:economy.dailyExtras.length},(_,i)=>JSON.stringify(dailyGift(i*86_400_000).extra))).size,
+    new Set(economy.dailyExtras.map(x=>JSON.stringify(x))).size);
 });
 
 test('the calendar remembers legacy and new receipts without granting an old gift', () => {
