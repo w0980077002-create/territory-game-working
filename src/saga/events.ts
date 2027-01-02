@@ -13,7 +13,9 @@ export const SEASON_STEPS = 10;
 const maxHorn = balance.horn_test_settings.maximum_charges;
 
 export function dailyGift(now = Date.now()) {
-  const index = Math.floor(now / DAY_MS) % economy.dailyExtras.length;
+  // A device clock set before 1970 gives a negative day; the calendar must still open.
+  const count = economy.dailyExtras.length;
+  const index = (Math.floor(now / DAY_MS) % count + count) % count;
   const extra = repeatReward<Reward>(economy.dailyExtras[index]);
   return {
     day: dayOf(now),
