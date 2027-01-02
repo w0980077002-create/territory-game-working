@@ -20,7 +20,7 @@ test('the hints for the first steps end with stage 3',()=>{
  assert.deepEqual([{},{stage:3,bosses:2},{stage:4,bosses:3},{stage:2,bosses:1,level:12},{stage:1,bosses:9}].map(hint),[true,true,false,false,false]);
 });
 
-test('the campaign goes on by itself through stage ten, not for experienced heroes',()=>{
+test('the large action of a paused campaign is there through stage ten, not for experienced heroes',()=>{
  assert.equal(earlyHero({stage:1,level:1,bosses:0}),true);
  assert.equal(earlyHero({stage:10,level:14,bosses:9}),true);
  assert.equal(earlyHero({stage:11,level:14,bosses:10}),false);
