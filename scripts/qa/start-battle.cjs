@@ -7,5 +7,6 @@ module.exports=async function startBattle(frame){
   await still.waitFor({timeout:2000}).catch(async()=>{await axes.click();await still.waitFor()});return axes.click()}
  await axes.click();
  // It started in the same moment and the press stopped it. Only a battle that stays still for seconds is pressed again.
- await running.waitFor({timeout:4000}).catch(()=>axes.click());
+ // Axes covered by a trophy are not a paused battle; whether the battle advances is what each check asserts next.
+ await running.waitFor({timeout:4000}).catch(()=>axes.click({timeout:2000}).catch(()=>{}));
 };
