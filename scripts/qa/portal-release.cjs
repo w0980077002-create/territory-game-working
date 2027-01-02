@@ -131,8 +131,7 @@ async function music(browser,base,seed){
    assert.equal((await looping(page)).length,1,'One track at a time');await page.waitForTimeout(1200);
    const peak=await level(page);assert.ok(peak>.005&&peak<.99,now+': level '+peak);console.log('music',now,'level',peak.toFixed(3),'started',JSON.stringify(await page.evaluate(()=>window.__played.filter(p=>p.loop).map(p=>p.length))));
   }
-  // Progress is saved once a wave. A processor slowed 8 to 20 times needs 42 s and more for one, and the battle still goes on.
-  const at=await saved(page);await until(page,p=>p.kills>at.kills,150000);
+  const at=await saved(page);await until(page,p=>p.kills>at.kills,60000);
   if(!broken&&mood==='city')for(const [name,length] of Object.entries(tracks)){
    const m=await page.evaluate(async name=>{const c=new OfflineAudioContext(2,44100,44100),b=await c.decodeAudioData(await (await fetch('./audio/music_'+name+'.mp3')).arrayBuffer()),out={length:b.duration,seam:0,usual:0,head:0};
     for(let n=0;n<2;n++){const d=b.getChannelData(n),steps=[];for(let i=1;i<d.length;i+=7)steps.push(Math.abs(d[i]-d[i-1]));steps.sort((a,b)=>a-b);out.usual=Math.max(out.usual,steps[Math.floor(steps.length*.99)]);out.seam=Math.max(out.seam,Math.abs(d[0]-d[d.length-1]));
@@ -249,6 +248,5 @@ async function savesRefused(browser,base,seed){
  console.log('saves refused: one refusal retried, a full refusal lets play without writing, the earlier hero returns PASS');
 }
 server.listen(0,'127.0.0.1',async()=>{const base='http://127.0.0.1:'+server.address().port+'/';const browser=await chromium.launch({args:['--no-sandbox'],executablePath:process.env.CHROMIUM_PATH||undefined});
- try{const done=await Promise.allSettled([newGuest(browser,base),untouched(browser,base),olderBrowser(browser,base),lateStart(browser,base),startOrder(browser,base),desktopPlayer(browser,base),layout(browser,base,'ru-RU',['Карта','Магазин','Приключения','Тёмная энергия']),layout(browser,base,'en-US',['Map','Shop','Adventures','Dark energy'])]); // Fourteen games at once starve a CI machine: the prepared hero's battles follow as a second group.
-  done.push(...await Promise.allSettled([strongSave(browser,base).then(async seed=>{const all=await Promise.allSettled([...['show','empty','throw'].map(mode=>adOutcome(browser,base,seed,mode)),music(browser,base,seed),savesRefused(browser,base,seed)]);for(const r of all)if(r.status==='rejected')throw r.reason})]));for(const r of done)if(r.status==='rejected'){console.error(r.reason);process.exitCode=1}}
+ try{const done=await Promise.allSettled([newGuest(browser,base),untouched(browser,base),olderBrowser(browser,base),lateStart(browser,base),startOrder(browser,base),desktopPlayer(browser,base),layout(browser,base,'ru-RU',['Карта','Магазин','Приключения','Тёмная энергия']),layout(browser,base,'en-US',['Map','Shop','Adventures','Dark energy']),strongSave(browser,base).then(async seed=>{const all=await Promise.allSettled([...['show','empty','throw'].map(mode=>adOutcome(browser,base,seed,mode)),music(browser,base,seed),savesRefused(browser,base,seed)]);for(const r of all)if(r.status==='rejected')throw r.reason})]);for(const r of done)if(r.status==='rejected'){console.error(r.reason);process.exitCode=1}}
  finally{await browser.close();server.close()}});
