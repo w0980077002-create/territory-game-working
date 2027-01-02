@@ -1,0 +1,48 @@
+<body style="margin:0;background:transparent"><svg xmlns="http://www.w3.org/2000/svg" width="800" height="880" viewBox="-20 -112 800 880">
+<defs>
+<radialGradient id="cap" cx=".32" cy=".3" r=".95"><stop offset="0" stop-color="#ff6a55"/><stop offset=".35" stop-color="#e3231f"/><stop offset=".72" stop-color="#a30d18"/><stop offset="1" stop-color="#4d0413"/></radialGradient>
+<linearGradient id="tail" x1="0" y1="0" x2="1" y2=".7"><stop offset="0" stop-color="#ff5a46"/><stop offset=".5" stop-color="#cf1a1e"/><stop offset="1" stop-color="#6d0716"/></linearGradient>
+<radialGradient id="fur" cx=".35" cy=".25" r=".9"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#e6f1ff"/><stop offset="1" stop-color="#7f9fd0"/></radialGradient>
+<radialGradient id="sack" cx=".36" cy=".3" r=".95"><stop offset="0" stop-color="#f5545a"/><stop offset=".45" stop-color="#b9161f"/><stop offset=".8" stop-color="#740a18"/><stop offset="1" stop-color="#36040f"/></radialGradient>
+<radialGradient id="gold" cx=".32" cy=".28" r=".9"><stop offset="0" stop-color="#fffbd0"/><stop offset=".35" stop-color="#ffc938"/><stop offset=".8" stop-color="#b86a0c"/><stop offset="1" stop-color="#5a2b05"/></radialGradient>
+<radialGradient id="rb" cx=".32" cy=".28" r=".9"><stop offset="0" stop-color="#ffd2c4"/><stop offset=".35" stop-color="#f0302b"/><stop offset=".8" stop-color="#8f0a18"/><stop offset="1" stop-color="#3f0410"/></radialGradient>
+<radialGradient id="bb" cx=".32" cy=".28" r=".9"><stop offset="0" stop-color="#e4d2ff"/><stop offset=".35" stop-color="#8a4bf0"/><stop offset=".8" stop-color="#40168f"/><stop offset="1" stop-color="#1d0846"/></radialGradient>
+<filter id="cloth" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".11 .16" numOctaves="3" seed="4" result="n"/><feDiffuseLighting in="n" surfaceScale="1.7" diffuseConstant="1.05" lighting-color="#fff" result="l"><feDistantLight azimuth="225" elevation="52"/></feDiffuseLighting><feComposite in="l" in2="SourceAlpha" operator="in" result="lit"/><feBlend in="SourceGraphic" in2="lit" mode="multiply" result="m"/><feComponentTransfer in="m"><feFuncR type="linear" slope="1.22"/><feFuncG type="linear" slope="1.2"/><feFuncB type="linear" slope="1.2"/></feComponentTransfer></filter>
+<filter id="gl" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="5"/></filter>
+</defs>
+<g id="back"></g><image id="body" href="body.png" x="0" y="0" width="654" height="768"/><g id="front"></g>
+</svg>
+<script>
+const NS='http://www.w3.org/2000/svg',back=document.getElementById('back'),front=document.getElementById('front');
+const add=(g,html)=>g.insertAdjacentHTML('beforeend',html);
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+// SACK behind the shoulder, stuffed with presents
+add(back,`<g filter="url(#cloth)" stroke="#26030b" stroke-width="5" stroke-linejoin="round">
+<g transform="translate(560 -42) rotate(-14)"><rect x="-40" y="-34" width="80" height="80" rx="6" fill="#2f9e58"/><rect x="-40" y="-34" width="26" height="80" fill="#5fd486" stroke="none" opacity=".45"/><rect x="-9" y="-34" width="18" height="80" fill="url(#gold)" stroke-width="3"/><path d="M0-34c-34-34-52-8-26 0zM0-34c34-34 52-8 26 0z" fill="url(#gold)" stroke-width="4"/></g>
+<g transform="translate(652 -14) rotate(16)"><rect x="-36" y="-30" width="72" height="74" rx="6" fill="#6b3fd0"/><rect x="-36" y="-30" width="22" height="74" fill="#a98bff" stroke="none" opacity=".45"/><rect x="-8" y="-30" width="16" height="74" fill="#ffe27a" stroke-width="3"/><path d="M0-30c-30-30-46-7-23 0zM0-30c30-30 46-7 23 0z" fill="#ffe27a" stroke-width="4"/></g>
+<path d="M508 34C470 110 448 210 500 300c60 62 190 60 232-24 36-84 4-176-36-240-50-26-142-26-188-2z" fill="url(#sack)"/>
+<path d="M560 60c-26 60-34 140-14 214M660 56c30 62 40 130 22 210M612 52c4 66 2 110 0 160" fill="none" stroke="#4a0612" stroke-width="6" opacity=".55" stroke-linecap="round"/>
+<path d="M530 70c-22 48-30 90-26 130" fill="none" stroke="#ff9a90" stroke-width="7" opacity=".55" stroke-linecap="round"/>
+<g transform="translate(690 214)"><circle r="38" fill="url(#gold)"/><path d="M0-26V26M-22-13L22 13M-22 13L22-13" stroke="#fff6c8" stroke-width="7" stroke-linecap="round"/></g>
+</g>`);
+const fur=(g,x0,y0,x1,y1,n,r,seedv,bend=0)=>{seed=seedv;let a='',b='';for(let i=0;i<=n;i++){const t=i/n,x=x0+(x1-x0)*t,y=y0+(y1-y0)*t-bend*Math.sin(Math.PI*t);const rr=r*(.82+rnd()*.38),dx=(rnd()-.5)*r*.35,dy=(rnd()-.5)*r*.4;a+=`<circle cx="${x+dx}" cy="${y+dy}" r="${rr+4}" fill="#1b2c55"/>`;b+=`<circle cx="${x+dx}" cy="${y+dy}" r="${rr}" fill="url(#fur)"/>`;}
+ let hair='';for(let i=0;i<n*5;i++){const t=rnd(),x=x0+(x1-x0)*t+(rnd()-.5)*r*1.3,y=y0+(y1-y0)*t-bend*Math.sin(Math.PI*t)+(rnd()-.5)*r*1.5;hair+=`<path d="M${x} ${y}q${(rnd()-.5)*12} ${8} ${(rnd()-.5)*16} ${12}" stroke="${rnd()>.5?'#fff':'#a9c4ec'}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`}
+ add(g,`<g>${a}${b}${hair}</g>`)};
+fur(back,506,38,700,40,9,20,31,8);
+// HAT
+add(front,`<g filter="url(#cloth)" stroke="#2b0410" stroke-width="5.5" stroke-linejoin="round">
+<path d="M112 118C104 40 150-44 236-66c70-14 126 6 164 46 26 28 34 62 26 92-6 16-26 16-32 2-8-26-30-44-60-48 14 22 20 44 16 62z" fill="url(#cap)"/>
+<path d="M236-66c70-14 126 6 164 46 26 28 34 62 26 92-6 16-26 16-32 2-8-26-30-44-60-48-14-34-50-66-98-92z" fill="url(#tail)" stroke="none"/>
+<path d="M238-62c42 20 78 50 96 88M150 70c4-40 24-80 62-100M330 26c-6-14-10-22-20-34" fill="none" stroke="#5d0612" stroke-width="6" stroke-linecap="round" opacity=".6"/>
+<path d="M136 56c6-42 32-78 74-94" fill="none" stroke="#ffb0a0" stroke-width="9" stroke-linecap="round" opacity=".6"/></g>`);
+fur(front,106,128,346,86,11,22,11,14);
+fur(front,410,84,412,88,2,25,5);
+// BAUBLES over the old mushrooms
+const ball=(x,y,r,f)=>add(front,`<g transform="translate(${x} ${y})"><circle r="${r}" fill="url(#${f})" stroke="#190714" stroke-width="4"/><path d="M${-r*.92} ${r*.1}Q0 ${r*.55} ${r*.92} ${r*.1}" fill="none" stroke="#ffe7a0" stroke-width="${r*.16}" opacity=".85"/><rect x="${-r*.24}" y="${-r*1.32}" width="${r*.48}" height="${r*.36}" rx="2" fill="url(#gold)" stroke="#190714" stroke-width="3"/><ellipse cx="${-r*.36}" cy="${-r*.42}" rx="${r*.24}" ry="${r*.16}" fill="#fff" opacity=".9" transform="rotate(-35 ${-r*.36} ${-r*.42})"/></g>`);
+ball(396,172,37,'rb');ball(474,158,28,'gold');ball(568,300,29,'bb');ball(598,326,16,'gold');ball(388,402,23,'gold');ball(370,434,19,'rb');ball(410,418,14,'bb');ball(122,556,23,'rb');ball(116,586,15,'gold');ball(548,566,24,'gold');
+// garland lights
+const bulbs=[[344,120,'#ffe14d'],[352,152,'#ff5a4d'],[336,184,'#5df0ff'],[300,318,'#ffe14d'],[338,298,'#ff5a4d'],[250,440,'#5df0ff'],[288,438,'#ffe14d'],[322,466,'#ff7be0'],[340,520,'#7dff7a'],[368,562,'#ffe14d'],[520,390,'#ffe14d'],[562,404,'#5df0ff'],[588,440,'#ff5a4d'],[172,374,'#ffe14d'],[202,410,'#ff7be0'],[136,646,'#ff5a4d'],[186,646,'#7dff7a'],[236,678,'#ffe14d'],[446,620,'#5df0ff'],[488,584,'#ffe14d'],[520,192,'#7dff7a'],[552,234,'#ff7be0']];
+for(const [x,y,c] of bulbs)add(front,`<circle cx="${x}" cy="${y+6}" r="15" fill="${c}" opacity=".6" filter="url(#gl)"/><ellipse cx="${x}" cy="${y+6}" rx="6.5" ry="9" fill="${c}" stroke="#13233f" stroke-width="2.6"/><rect x="${x-4}" y="${y-6}" width="8" height="6" rx="1.5" fill="#13233f"/><ellipse cx="${x-2}" cy="${y+3}" rx="2" ry="3" fill="#fff" opacity=".9"/>`);
+// eye glow
+add(front,`<ellipse cx="207" cy="148" rx="20" ry="11" fill="#6ff" opacity=".55" filter="url(#gl)"/>`);
+</script></body>

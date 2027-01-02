@@ -1,0 +1,94 @@
+/* «Полночь 2027». Main screen: design px of the 864-wide game. The card stands between the treasure chest and the Arena. */
+.game .midnight-sky { position: absolute; z-index: 1; left: 0; top: 230px; width: 864px; height: 480px; pointer-events: none; } /* below the chapter title */
+.game .midnight-entry { position: absolute; z-index: 3; right: 8px; top: 456px; width: 176px; display: grid; justify-items: center; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+.midnight-entry img { position: relative; z-index: 1; width: 150px; height: 162px; object-fit: contain; filter: drop-shadow(0 5px 4px #06121acc); animation: midnight-sway 2.8s ease-in-out infinite; transform-origin: 50% 100%; }
+.midnight-glow { position: absolute; top: 4px; left: 50%; width: 170px; height: 160px; margin-left: -85px; border-radius: 50%; background: radial-gradient(circle, #c9f6ffb0 0%, #5cc8ff66 42%, transparent 70%); animation: chest-glow 2.6s ease-in-out infinite; }
+.midnight-label { position: relative; z-index: 2; margin-top: -20px; max-width: 176px; padding: 3px 8px 4px; border: 2px solid #ffd77a; border-radius: 12px; background: linear-gradient(#c22a2a,#7a0d1a); color: #fff; font: 800 21px/1.08 system-ui,sans-serif; text-align: center; text-shadow: 0 2px 2px #0009; box-shadow: 0 3px 0 #330510; }
+.midnight-count { position: absolute; z-index: 3; top: 6px; left: 2px; padding: 2px 9px; border: 2px solid #ffe6ab; border-radius: 14px; background: #14406b; color: #fff; font: 900 22px/1.15 system-ui,sans-serif; animation: midnight-pop .5s ease-out; }
+.midnight-badge { position: absolute; z-index: 3; top: 6px; right: 6px; width: 32px; height: 32px; border: 2px solid #ffe6ab; border-radius: 50%; background: #d63a2a; color: #fff; font: 900 21px/28px system-ui,sans-serif; text-align: center; }
+.midnight-entry.is-static *, .viewport[data-motion="reduced"] .midnight-entry * { animation: none; }
+.game .hud .name .midnight-title { position: absolute; left: 0; top: 100%; margin-top: 2px; padding: 1px 9px 2px; border: 1.5px solid #bdf3ff; border-radius: 11px; background: linear-gradient(#2f86d6e6,#11498ae6); color: #fff; font: 800 20px/1.15 system-ui,sans-serif; letter-spacing: 0; white-space: nowrap; text-shadow: 0 1px 2px #04203a; }
+@keyframes midnight-sway { 0%,100% { transform: rotate(-2deg) } 50% { transform: rotate(2.5deg) translateY(-3px) } }
+@keyframes midnight-pop { 0% { transform: scale(1.7) } 100% { transform: scale(1) } }
+
+/* The window */
+.midnight-panel { display: grid; gap: 12px; color: #f3f8ff; overflow-wrap: anywhere; }
+.saga-modal .modal-body .midnight-panel :is(h3,h4,p) { margin: 0; }
+.midnight-hero { position: relative; overflow: hidden; min-height: 214px; border: 2px solid #ffd77a; border-radius: 14px; background: radial-gradient(circle at 76% 34%, #56b9ff 0, #1c5fa8 34%, #0c2450 72%, #071430 100%); box-shadow: inset 0 -34px 40px #eaf7ff3d; }
+.midnight-hero > img { position: absolute; right: -8px; bottom: -6px; height: 214px; width: auto; filter: drop-shadow(0 6px 8px #03102a); animation: midnight-sway 3.4s ease-in-out infinite; transform-origin: 60% 100%; }
+.midnight-hero > div { position: absolute; left: 14px; right: 50%; bottom: 14px; display: grid; gap: 8px; }
+.midnight-hero h3 { color: #fff; font-size: clamp(20px,6.2vw,28px); line-height: 1.05; text-shadow: 0 2px 0 #7a0d1a, 0 3px 8px #000a; }
+.midnight-hero strong { justify-self: start; padding: 4px 9px; border-radius: 9px; background: #7a0d1ae6; color: #ffeec2; font-size: 13px; }
+.midnight-hero .midnight-sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.midnight-snow { position: absolute; inset: -120px 0 0; background-image: radial-gradient(circle,#fff 0 2px,transparent 3px),radial-gradient(circle,#ffffffb0 0 1.5px,transparent 2.5px),radial-gradient(circle,#fff 0 2.5px,transparent 3.5px); background-size: 74px 120px,46px 60px,118px 120px; background-position: 10px 20px,30px 6px,64px 80px; opacity: .85; animation: midnight-snow 7s linear infinite; }
+@keyframes midnight-snow { to { transform: translateY(120px) } }
+.midnight-story { color: #d9e8fb; font-size: 14px; line-height: 1.42; }
+.midnight-choose { display: grid; gap: 2px; }
+.midnight-choose small, .midnight-titles > small { color: #b9cde6; font-size: 12px; }
+.midnight-paths { display: grid; gap: 10px; }
+.midnight-paths article { display: grid; grid-template-columns: 46px minmax(0,1fr); gap: 8px 10px; padding: 11px; border: 1.5px solid #48719c; border-radius: 12px; background: linear-gradient(#1a3f68,#10294a); }
+.midnight-paths article[data-active] { border-color: #ffd77a; box-shadow: 0 0 0 1px #ffd77a, 0 0 16px #ffc94a4d; }
+.midnight-paths article[data-done] { border-color: #6fd48f; background: linear-gradient(#17553f,#0f3331); }
+.midnight-paths article[data-locked] { border-style: dashed; background: #14253e; }
+.midnight-paths article[data-locked] > .icon { filter: grayscale(.8) brightness(.75); }
+.midnight-paths article > .icon { width: 46px; height: 46px; }
+.midnight-paths article > div { display: grid; gap: 4px; min-width: 0; }
+.midnight-paths h4 { color: #ffe9b0; font-size: 17px; }
+.midnight-paths p { font-size: 14px; line-height: 1.3; }
+.midnight-paths small { color: #c4d7ee; font-size: 12px; line-height: 1.3; }
+.midnight-prize { display: flex; align-items: center; gap: 5px; color: #bdf3ff; font-size: 13px; font-weight: 700; }
+.midnight-prize .icon { width: 20px; height: 20px; flex: none; }
+.midnight-paths article > .action, .midnight-ok { grid-column: 1/-1; }
+.saga-modal .midnight-panel .action { margin: 0; width: 100%; min-height: 46px; }
+.midnight-ok { color: #a9f5bd; text-align: center; }
+.midnight-garland { position: relative; height: 62px; margin: 2px 4px 0; }
+.midnight-garland svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.midnight-garland i { position: absolute; width: 15px; height: 20px; margin-left: -7.5px; border: 2px solid #0a1a30; border-radius: 45% 45% 55% 55%; background: #3a4c63; }
+.midnight-garland i::before { content: ''; position: absolute; left: 50%; top: -6px; width: 7px; height: 5px; margin-left: -3.5px; border-radius: 2px; background: #0a1a30; }
+.midnight-garland i[data-lit] { background: radial-gradient(circle at 35% 30%,#fff 0 12%,var(--lamp) 45%); box-shadow: 0 0 12px 3px var(--lamp); animation: midnight-lamp 1.9s ease-in-out infinite; }
+.midnight-garland i[data-lit]:nth-of-type(odd) { animation-delay: .8s; }
+@keyframes midnight-lamp { 50% { box-shadow: 0 0 5px 1px var(--lamp) } }
+.midnight-chest { display: grid; grid-template-columns: 88px minmax(0,1fr); align-items: center; gap: 8px 12px; padding: 12px; border: 2px solid #ffd77a; border-radius: 14px; background: radial-gradient(circle at 20% 40%,#a5511f,#5b1420 70%); }
+.midnight-chest img { width: 88px; height: 84px; object-fit: contain; animation: chest-bob 2.2s ease-in-out infinite; }
+.midnight-chest h3 { color: #ffe9b0; font-size: 19px; }
+.midnight-chest p { font-size: 13px; line-height: 1.35; }
+.midnight-chest .action { grid-column: 1/-1; }
+.midnight-chest.is-open { grid-template-columns: 1fr; justify-items: center; text-align: center; animation: midnight-pop .55s ease-out; }
+.midnight-plate { padding: 9px 18px; border: 2px solid #fff; border-radius: 12px; background: linear-gradient(#57c2ff,#1a5fb0); color: #fff; font-size: 20px; text-shadow: 0 2px 2px #0b2c55; box-shadow: 0 0 22px #7fd9ff; }
+.midnight-titles { display: grid; gap: 8px; }
+.midnight-titles > div { display: grid; grid-template-columns: minmax(0,1fr) 108px; align-items: center; gap: 10px; color: #bdf3ff; }
+/* Seven fires on one road */
+.midnight-road { display: grid; gap: 9px; }
+.midnight-road > p { color: #b9cde6; font-size: 12.5px; line-height: 1.35; }
+.midnight-fires { position: relative; display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); padding: 4px 0; }
+.midnight-fires::before { content: ''; position: absolute; left: 7%; right: 7%; top: 40px; height: 5px; border-radius: 3px; background: repeating-linear-gradient(90deg,#8ec4ea 0 8px,#8ec4ea33 8px 14px); }
+.midnight-fires button { position: relative; display: grid; justify-items: center; gap: 3px; min-width: 0; min-height: 66px; padding: 0; border: 0; background: none; color: #dcecff; cursor: pointer; touch-action: manipulation; }
+.midnight-fires i { position: relative; width: 28px; height: 38px; }
+.midnight-fires i::before { content: ''; position: absolute; left: 2px; right: 2px; bottom: 0; height: 13px; border: 2px solid #1b0d08; border-radius: 4px 4px 8px 8px; background: linear-gradient(#a3633a,#5e3018); }
+.midnight-fires i::after { content: ''; position: absolute; left: 6px; bottom: 11px; width: 16px; height: 16px; border-radius: 60% 60% 45% 45%; background: #41597a; }
+.midnight-fires [data-lit] i::after { left: 4px; width: 20px; height: 27px; border-radius: 50% 50% 46% 46%/72% 72% 34% 34%; background: radial-gradient(ellipse at 50% 82%,#fff6c4 0 18%,#ffd23f 36%,#ff7a22 66%,#e63a1a 100%); box-shadow: 0 0 15px 4px #ff9a3a99; animation: midnight-fire 1.1s ease-in-out infinite; transform-origin: 50% 100%; }
+.midnight-fires button:nth-child(even) i::after { animation-delay: .4s; }
+.midnight-fires b { min-width: 25px; padding: 1px 0; border: 1.5px solid transparent; border-radius: 9px; font-size: 14px; text-align: center; }
+.midnight-fires [aria-pressed="true"] b { border-color: #ffd77a; background: #7a0d1a; color: #ffeec2; }
+.midnight-fires [data-closed] { opacity: .55; }
+@keyframes midnight-fire { 50% { transform: scale(.88,1.09) rotate(3deg) } }
+.midnight-road article { display: grid; gap: 7px; padding: 12px; border: 1.5px solid #ffd77a; border-radius: 12px; background: linear-gradient(#5a1622,#2f0d1b); }
+.midnight-road article[data-done] { border-color: #6fd48f; background: linear-gradient(#17553f,#0f3331); }
+.midnight-road h4, .midnight-hat h4 { margin: 0; color: #ffe9b0; font-size: 17px; }
+.midnight-road article p { font-size: 14px; line-height: 1.35; }
+.midnight-wait { color: #bdf3ff; font-size: 14px; }
+.midnight-epilogue { display: grid; justify-items: center; gap: 10px; padding: 14px; border: 2px solid #ffd77a; border-radius: 14px; background: radial-gradient(circle at 50% 0,#8a2a1c,#3a0f22 75%); text-align: center; }
+.midnight-epilogue h3 { color: #ffe9b0; font-size: 21px; }
+.midnight-epilogue p { font-size: 14px; line-height: 1.45; }
+.midnight-archive { display: grid; gap: 5px; padding: 12px; border: 1.5px solid #8ec4ea; border-radius: 12px; background: #14304f; }
+.midnight-hat { display: grid; grid-template-columns: 84px minmax(0,1fr); align-items: center; gap: 12px; padding: 10px 12px; border: 1.5px solid #8ec4ea; border-radius: 12px; background: linear-gradient(#1d5b8f,#123258); }
+.midnight-hat img { width: 84px; height: 112px; object-fit: contain; }
+.midnight-hat[data-closed] img { filter: grayscale(1) brightness(.45); }
+.midnight-hat > div { display: grid; gap: 6px; }
+.midnight-hat p { font-size: 13px; line-height: 1.35; }
+.midnight-panel[data-motion="reduced"] *, .midnight-panel[data-motion="reduced"] { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .midnight-panel *, .midnight-entry * { animation: none !important; } }
+.midnight-archive-link { display: grid; grid-template-columns: 56px minmax(0,1fr); align-items: center; gap: 12px; width: 100%; min-height: 64px; margin: 8px 0; padding: 6px 12px; border: 1.5px solid #8ec4ea; border-radius: 12px; background: linear-gradient(#1d5b8f,#123258); color: #fff; text-align: left; cursor: pointer; }
+.midnight-archive-link img { width: 56px; height: 60px; object-fit: contain; }
+.midnight-archive-link span { display: grid; gap: 2px; }
+.midnight-archive-link small { color: #cfe4fb; }

@@ -244,6 +244,14 @@ export default mergeConfig(standard,defineConfig({
   },
   closeBundle:{order:'post' as const,handler(){rmSync(outDir+'/art/'+guest+'.webp')}},
  }]:[]),{
+  // «Полночь 2027» is a Telegram event: its window, the greeting link and the Troll's drawings stay out of portal packages.
+  name:'vvr-portal-without-midnight',enforce:'pre' as const,
+  transform(code:string,id:string){
+   if(id.endsWith('/src/ui/midnight/MidnightEntry.tsx'))return "export const midnightName='';export const MidnightEntry=()=>null;export const MidnightTitle=()=>null;export const MidnightArchive=()=>null;";
+   if(id.endsWith('/src/ui/App.tsx'))return exact(cut(code," {panel==='midnight'&&<MidnightPanel"," {panel==='events'&&"),"import {MidnightPanel} from './midnight/MidnightPanel';","");
+  },
+  closeBundle:{order:'post' as const,handler(){for(const name of ['snow_troll','bosses/snow_troll'])rmSync(outDir+'/art/'+name+'.webp')}},
+ },{
   name:'vvr-sdk-gated-module-entry',enforce:'post',
   transformIndexHtml:{order:'post',handler(html){
    // Portals show their own loader until the SDK is ready; the still title of the Telegram page would stay under it.

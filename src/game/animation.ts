@@ -51,8 +51,10 @@ function dressedFrame(img:HTMLImageElement,id:string,frame:number,sx:number,sy:n
 }
 
 function atlas(name:string){let i=atlases.get(name);if(!i){i=sceneImage(name);atlases.set(name,i)}return i}
+/** Something worn over a finished frame (−1: the still picture), in the same coordinates. */
+export type DrawOver=(ctx:CanvasRenderingContext2D,clip:string,frame:number,box:{x:number;y:number;width:number;height:number})=>void;
 /** Every pose has an integer source rectangle and its own anatomical ground pivot. */
-export function drawActor(ctx:CanvasRenderingContext2D,id:string,x:number,y:number,size:number,time:number,walking:boolean,attack:number,hurt:number,death:number,windup=0,victory=false,registeredHeight=false,flip=false,attachments?:ActorAttachments){
+export function drawActor(ctx:CanvasRenderingContext2D,id:string,x:number,y:number,size:number,time:number,walking:boolean,attack:number,hurt:number,death:number,windup=0,victory=false,registeredHeight=false,flip=false,attachments?:ActorAttachments,over?:DrawOver){
  const base=clips[id];if(!base)return false;
  if(bossTextures[id]){
   const img=atlas('bosses/'+id);
@@ -77,13 +79,14 @@ export function drawActor(ctx:CanvasRenderingContext2D,id:string,x:number,y:numb
  const doll=dressedFrame(img,id,frame,sx,sy,sw,sh);
  if(doll)ctx.drawImage(doll,g.x,g.y,g.width,g.height);
  else ctx.drawImage(img,sx,sy,sw,sh,g.x,g.y,g.width,g.height);
+ over?.(ctx,clipId,frame,g);
  if(attachments?.weapon&&death<=0)drawWeaponAura(ctx,img,clipId,frame,g.source,g,attachments.weapon);
  ctx.restore();return true;
 }
-export function drawFallback(ctx:CanvasRenderingContext2D,img:HTMLImageElement,id:string,x:number,y:number,size:number,registeredHeight=false,flip=false,attachments?:ActorAttachments){
+export function drawFallback(ctx:CanvasRenderingContext2D,img:HTMLImageElement,id:string,x:number,y:number,size:number,registeredHeight=false,flip=false,attachments?:ActorAttachments,over?:DrawOver){
  if(!clips[id]||!sceneImageReady(img))return;
  const g=frameGeometry(id,0,0,0,registeredHeight?size:legacyBodyHeight(id,size),false,true);
- ctx.save();ctx.translate(x,y);if(flip)ctx.scale(-1,1);drawAttachedWings(ctx,id,0,registeredHeight?size:legacyBodyHeight(id,size),0,attachments,true);ctx.drawImage(img,g.x,g.y,g.width,g.height);ctx.restore();
+ ctx.save();ctx.translate(x,y);if(flip)ctx.scale(-1,1);drawAttachedWings(ctx,id,0,registeredHeight?size:legacyBodyHeight(id,size),0,attachments,true);ctx.drawImage(img,g.x,g.y,g.width,g.height);over?.(ctx,id,-1,g);ctx.restore();
 }
 
 export function warmRun(id:string){if(bossTextures[id])atlas('bosses/'+id);else if(clips[id])atlas(clips[id].atlas);const c=clips[id+':run'];if(c)atlas(c.atlas)}

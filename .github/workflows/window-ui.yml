@@ -157,8 +157,12 @@ jobs:
       - run: node --import tsx scripts/qa/fixtures.ts
       - name: Verify the step-by-step battle screen of a newcomer
         run: BASE_URL=http://localhost:5173/ node scripts/qa/newcomer-ui.cjs
+      - name: Verify the New Year event from the card to the title
+        run: BASE_URL=http://localhost:5173/ node scripts/qa/midnight-ui.cjs
       - name: Verify that the first fight starts by itself
         run: BASE_URL=http://localhost:5173/ node scripts/qa/first-seconds-ui.cjs
+      - name: Verify that the fight and saving go on after the game was minimised
+        run: BASE_URL=http://localhost:5173/ node scripts/qa/minimise-ui.cjs
       - name: Verify that English players never see a Russian first screen
         run: BASE_URL=http://localhost:5173/ node scripts/qa/english-first-ui.cjs
       - name: Verify the next hero step on fresh RU/EN profiles
