@@ -79,3 +79,10 @@ function guestPlatform(id:Exclude<PlatformId,'telegram'>):Platform{
 export const guestPlatforms={
  web:guestPlatform('web'),android:guestPlatform('android'),ios:guestPlatform('ios'),playgama:guestPlatform('playgama'),
 } as const;
+
+/** Telegram's own chat chooser. False when there is no bridge: the caller then shows the message to copy. */
+export function openTelegramShare(url:string){
+ const bridge=tg();
+ if(!url.startsWith('https://t.me/share/url?')||!bridge?.openTelegramLink)return false;
+ try{bridge.openTelegramLink(url);return true}catch{return false}
+}

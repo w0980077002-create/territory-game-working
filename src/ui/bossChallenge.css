@@ -1,0 +1,8 @@
+.boss-challenge { margin: 10px 0; }
+.saga-modal .boss-challenge > .action { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; margin: 0; }
+.saga-modal .boss-challenge > .action .icon { flex: none; width: 34px; height: 34px; }
+.saga-modal .boss-challenge > .action span { display: grid; min-width: 0; text-align: left; }
+.boss-challenge small { font-size: 12px; font-weight: 400; }
+.boss-challenge p { margin: 6px 0 0; font-size: 13px; }
+.boss-challenge label { display: block; margin-top: 8px; font-size: 13px; }
+.boss-challenge textarea { width: 100%; font-size: 16px; }

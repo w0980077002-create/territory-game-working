@@ -262,6 +262,11 @@ const rewards={
     });
     const invite=page.getByRole('dialog',{name:'Приглашение'});
     const chest=invite.getByRole('region',{name:'Дар братства'});
+    // «Победи моего босса»: an invited newcomer sees the challenge and fights first; the gift window waits for the first boss.
+    await page.locator('.mission b').getByText('Вызов · Пригласивший…',{exact:true}).waitFor();
+    await page.waitForFunction(()=>document.querySelector('button.central')?.getAttribute('aria-pressed')==='true');
+    assert.equal(await invite.count(),0);
+    await button('Приглашение').click();
     await chest.getByRole('heading',{name:'Дар братства'}).waitFor();
     await chest.getByText('Вас пригласил игрок · Пригласивший игрок',{exact:true}).waitFor();
     await chest.getByText('2000',{exact:true}).waitFor();
