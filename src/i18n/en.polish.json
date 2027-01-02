@@ -163,5 +163,6 @@
  "Последний бросок": "Last Throw",
  "Не удалось сохранить текущий бой": "Could not save the current fight",
  "Огонь возвращён!": "The fire is back!",
- "С НОВЫМ 2027 ГОДОМ!": "HAPPY NEW YEAR 2027!"
+ "С НОВЫМ 2027 ГОДОМ!": "HAPPY NEW YEAR 2027!",
+ "При входе герой сам продолжает поход, топоры ставят паузу и снимают её. По умолчанию герой сам идёт после победы и ждёт топоры после смерти. Скорость, навыки и условия остановки настраиваются через кнопку автобоя. Меню временно ставит активный бой на паузу.": "The hero marches on at launch; the axes pause and resume the march. By default the hero moves on after a win and waits for the axes after death. Speed, skills and stop conditions are set via the auto-battle button. The menu pauses an active battle."
 }

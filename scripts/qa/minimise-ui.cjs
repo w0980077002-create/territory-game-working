@@ -1,6 +1,7 @@
 // Phones report a departure in different ways: hidden, hidden twice, pagehide before or after it, with or without a pageshow.
 // Whatever the order, the fight goes on and progress is saved after the return; the player's own pause stays a pause.
-// A hero of stage 5 goes on fighting at the next launch; a hero of stage 11 waits for the axes as before.
+// At the next launch a hero of any stage goes on fighting, also when the last launch ended on a boss trophy: it is kept.
+// Without «Авто-переход после победы», or after a defeat, the hero waits for the axes.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const base=process.env.BASE_URL||'http://127.0.0.1:5173/';
 const open=async browser=>{
@@ -50,12 +51,24 @@ const ways=[['hide','show'],['hide','hide','show'],['pagehide','hide','show'],['
    await first.evaluate(()=>window.__step('show'));await first.waitForTimeout(600);
    assert.equal((await saves(first))[0],false,'two tabs never write the same hero');
    await first.waitForTimeout(3000);assert.deepEqual((await saves(first)).filter((_,i)=>i!==1),[false,true],'and the first tab says so');await context.close()}
-  for(const [stage,goes] of [[5,true],[11,false]]){
+  for(const [stage,goes,left] of [[5,true],[138,true],[138,false,'no auto'],[138,false,'defeat'],[2,true,'trophy']]){
    const {context,launch}=await open(browser),page=await launch();
-   await page.evaluate(s=>window.__lootborn.useGame.getState().mutate(p=>{Object.assign(p,{stage:s,bosses:s-1,mission:s-1,level:s,kills:5*(s-1),wave:1})}),stage);await page.close();
-   const back=await launch();await back.waitForTimeout(6000);assert.equal(await running(back),goes,'stage '+stage);
-   assert.equal(await back.locator('.battle-status.first-start').count(),0);await context.close();
+   if(left==='trophy'){
+    await marching(page);await page.waitForFunction(()=>{const o=window.__lootborn.useGame.getState().p.rewardOffer;return o&&!o.resolved},null,{timeout:150000,polling:50});
+    await page.evaluate(()=>window.__lootborn.battle.pause());
+   }else await page.evaluate(([s,left])=>{const g=window.__lootborn.useGame.getState();
+    g.mutate(p=>{Object.assign(p,{stage:s,bosses:s-1,mission:s-1,level:s,kills:5*(s-1),wave:1})});
+    if(left==='no auto')g.configure({continueOnVictory:false});
+   },[stage,left]);
+   if(left==='defeat'){
+    await page.reload();await page.waitForFunction(()=>window.__lootborn?.battle);await marching(page);
+    await page.evaluate(()=>{const b=window.__lootborn.battle;b.hp=0;b.defeat()});assert.equal(await running(page),false);
+   }
+   const trophy=await page.evaluate(()=>window.__lootborn.useGame.getState().p.rewardOffer?.itemId);await page.close();
+   const back=await launch();await back.waitForTimeout(6000);assert.equal(await running(back),goes,`stage ${stage} ${left??''}`);
+   if(left==='trophy')assert.deepEqual(await back.evaluate(id=>{const p=window.__lootborn.useGame.getState().p;return [p.rewardOffer.itemId!==id||p.rewardOffer.resolved,[...p.inventory,...(p.pendingLoot??[])].some(i=>i.id===id)]},trophy),[true,true],'the trophy is kept');
+   assert.equal(await back.locator('.battle-status.first-start:not(.wear-finds)').count(),0);await context.close();
   }
-  console.log(`${ways.length} ways to minimise: the fight and saving go on, a pause stays; one writer per hero; stage 5 goes on at launch, stage 11 waits`);
+  console.log(`${ways.length} ways to minimise: the fight and saving go on, a pause stays; one writer per hero; the march goes on at launch, a trophy is kept, no auto and defeat wait`);
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
