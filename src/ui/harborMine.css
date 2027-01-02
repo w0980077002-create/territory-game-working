@@ -118,8 +118,9 @@
 .harbor-mine-pick > span::after { content: ''; position: absolute; right: -4px; top: -5px; width: 8px; height: 8px; border: 1px solid #21180d; border-radius: 50%; background: #b5c8d1; }
 .harbor-mine-pick:not([data-phase=work]) > span::after { background: #8ce682; box-shadow: 0 0 4px #83ff69; }
 .saga-modal .harbor-march { right: 0; bottom: 0; min-width: 34%; height: 10.5%; min-height: 44px; display: grid; place-items: center end; }
-/* A short screen keeps the «?» in this corner. */
-@media (max-height: 700px) { .saga-modal .harbor-march { right: 48px; } }
+.harbor-march em { font-style: normal; white-space: pre; }
+/* A short screen keeps the «?» in this corner; the stage gives way to the neighbouring sign. */
+@media (max-height: 700px) { .saga-modal .harbor-march { right: 48px; min-width: 0; } .harbor-march em { display: none; } }
 .saga-modal .harbor-march > span { min-height: 30px; margin: 0 6px 0 0; padding: 0 8px; border-color: #ffd27a; border-radius: 7px; background: linear-gradient(#a5392c,#5c1a1c); color: #fff2cf; font-size: 12px; }
 .harbor-march .icon { width: 18px; height: 18px; }
 .harbor-march[data-call] > span { animation: harbor-call 1.1s ease-in-out infinite alternate; }

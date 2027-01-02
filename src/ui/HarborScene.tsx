@@ -121,7 +121,7 @@ export function HarborScene({view,ships,selectedShipId,onNavigate,onChooseShip,b
         <span><Icon name="coins"/>{l.mine}</span>
       </button>
       {onMarch&&<button className="harbor-march" type="button" data-call={collected||undefined} onClick={onMarch}>
-        <span><Icon name="axes"/>{marching?<>{l.march} · {stageLabel(p.stage)}</>:l.fight}</span>
+        <span><Icon name="axes"/>{marching?<>{l.march}<em> · {stageLabel(p.stage)}</em></>:l.fight}</span>
       </button>}
       {near&&<div className="harbor-near">
         <button className="harbor-near-back" type="button" onClick={()=>look(false)}><span>‹ {l.back}</span></button>

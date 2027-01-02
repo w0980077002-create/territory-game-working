@@ -29,8 +29,13 @@ const HOUR=3_600_000;
    await s.edit({gold:5000,stage:12,mineAt:Date.now()-5*HOUR});await s.harbor();
    for(const [w,h] of [[320,760],[320,568],[360,760],[390,844],[430,932]]){
     await page.setViewportSize({width:w,height:h});await page.waitForTimeout(350);
+    // The window rises with a short scale: measure it at rest.
+    await page.evaluate(()=>new Promise(done=>{let last=0,still=0;const scene=document.querySelector('.harbor-scene');const f=()=>{const w=scene.getBoundingClientRect().width;still=w===last?still+1:0;last=w;still>10?done():requestAnimationFrame(f)};f()}));
     assert.deepEqual(await page.evaluate(overlap),[],lang+' '+w+'x'+h);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    // Phones bring their own fonts: a wider letter must not push the signs into each other either.
+    const wide=await page.addStyleTag({content:'.harbor-scene button>span{letter-spacing:.06em!important}'});
+    assert.deepEqual(await page.evaluate(overlap),[],lang+' wide letters '+w+'x'+h);await wide.evaluate(e=>e.remove());
     await page.screenshot({path:`${out}/harbor-${lang}-${w}x${h}.png`});
     await page.locator('.harbor-mine-pick').tap();await page.waitForTimeout(800);
     const state=page.locator('.harbor-near-state');assert.ok(await state.evaluate(e=>{const a=e.getBoundingClientRect(),b=e.closest('.harbor-scene').getBoundingClientRect();return a.left>=b.left&&a.right<=b.right&&a.bottom<=b.bottom}));
