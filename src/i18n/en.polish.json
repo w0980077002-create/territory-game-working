@@ -1,4 +1,5 @@
 {
+ "Продолжить бой": "Continue the battle",
  "Босс повержен": "Boss defeated",
  "Повержен · {0} урона": "Defeated · {0} damage",
  "Победа · забрать награды": "Victory · claim rewards",
@@ -146,5 +147,22 @@
  "Бросок быка": "Bull Charge",
  "Рога лабиринта": "Labyrinth Horns",
  "Град метеоров": "Meteor Hail",
- "Испепеление": "Incineration"
+ "Испепеление": "Incineration",
+ "Снежный Тролль": "Snow Troll",
+ "Полночь 2027": "Midnight 2027",
+ "Он украл праздник! Срывайте броски ударом меча.": "He stole the holiday! Break his throws with your sword.",
+ "МЕШОК ПОДАРКОВ!": "THE GIFT SACK!",
+ "ПОСЛЕДНИЙ БРОСОК!": "THE LAST THROW!",
+ "ТРОЛЛЬ УБЕЖАЛ!": "THE TROLL GOT AWAY!",
+ "НОВЫЙ ГОД СПАСЁН!": "NEW YEAR IS SAVED!",
+ "Тролль утащил и зелья · держитесь!": "The Troll took the potions too \u00b7 hold on!",
+ "Снежок": "Snowball",
+ "Снежный вихрь": "Snow Whirl",
+ "Мешок подарков": "Gift Sack",
+ "Топот тролля": "Troll Stomp",
+ "Последний бросок": "Last Throw",
+ "Не удалось сохранить текущий бой": "Could not save the current fight",
+ "Огонь возвращён!": "The fire is back!",
+ "С НОВЫМ 2027 ГОДОМ!": "HAPPY NEW YEAR 2027!",
+ "При входе герой сам продолжает поход, топоры ставят паузу и снимают её. По умолчанию герой сам идёт после победы и ждёт топоры после смерти. Скорость, навыки и условия остановки настраиваются через кнопку автобоя. Меню временно ставит активный бой на паузу.": "The hero marches on at launch; the axes pause and resume the march. By default the hero moves on after a win and waits for the axes after death. Speed, skills and stop conditions are set via the auto-battle button. The menu pauses an active battle."
 }

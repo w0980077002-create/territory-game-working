@@ -36,9 +36,10 @@ import {actualReward,claimDailyGift,claimSeason,dailyGiftReceived} from '../saga
 import {dayOf} from '../saga/quests';
 import {applyHonor,canClaimHonor} from '../saga/honor';
 import {applyMail,type MailAction} from '../saga/mail';
+import {updateMidnight} from '../saga/midnight';
 import {normalizeCarnival,prepareCarnivalClaim,updateCarnival,type CarnivalClaimResult} from '../saga/carnival';
 import {balanceOf,soloVictory} from '../saga/soloEconomy';
-import {realmSessionWritable} from '../dark/session';
+import {realmSessionWritable,sessionReturning} from '../dark/session';
 import {realmRun,realmVictory,realmClaim,migrateRealm,realmBox} from '../dark/realm';
 import {lootBonus,addRes,rollGem,gemBox,gemLabel,resCount,migrateSquad,raiseFollowerLevel,followerId,FOLLOWER_MAX_LEVEL} from '../dark/rules';
 let sequence=0;
@@ -293,7 +294,7 @@ export const useGame=create<Store>((set,get)=>{
     return false;
    }
    if(ownsLock)return true;
-   get().notice('Игра открыта в другой вкладке · продолжите там');
+   if(!sessionReturning())get().notice('Игра открыта в другой вкладке · продолжите там');
    return false;
   }catch{set({storageError:true});return false}
  };
@@ -306,6 +307,8 @@ export const useGame=create<Store>((set,get)=>{
   p.playedAt=(['kills','stage','level','arenaWins'] as const).some(k=>p[k]!==last[k])?now:last.playedAt??last.savedAt;
   const carnival=updateCarnival(get().p,p,carnivalNow(now));
   if(carnival)p.carnival=carnival;
+  const midnight=updateMidnight(get().p,p);
+  if(midnight)p.saga=midnight;
   // The current combat can change independently of the one paid Lair attempt.
   const encounter=p.encounter;
   if(isPaidLairAttempt(encounter)&&(!p.lairAttempt||p.lairAttempt.id===encounter.id)&&!lairReceipt(p,encounter.id)){

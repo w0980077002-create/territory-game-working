@@ -8,6 +8,8 @@ export type HudPart=keyof typeof hudFrom;
 const reached=(p:Pick<Player,'stage'|'level'|'bosses'>)=>p.level>=12?Infinity:Math.max(p.stage,p.bosses+1);
 /** Stages 1–3: the hints for the very first steps are shown only here. */
 export const newcomer=(p:Pick<Player,'stage'|'level'|'bosses'>)=>reached(p)<=3;
+/** The first ten stages: a paused campaign shows the large «Продолжить бой» action. */
+export const earlyHero=(p:Pick<Player,'stage'|'level'|'bosses'>)=>p.level<30&&Math.max(p.stage,p.bosses+1)<=10;
 export const hudShown=(p:Pick<Player,'stage'|'level'|'bosses'>,part:HudPart)=>reached(p)>=hudFrom[part];
 /** Glows during the whole stage at which it appeared. */
 export const hudNew=(p:Pick<Player,'stage'|'level'|'bosses'>,part:HudPart)=>reached(p)===hudFrom[part];

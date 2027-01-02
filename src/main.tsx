@@ -1,3 +1,4 @@
+import './core/compat'; // first: later modules may already need it
 import {createRoot} from 'react-dom/client';
 import App from './ui/App';
 import './ui/style.css';
@@ -20,7 +21,7 @@ import {startCollectionTracking} from './ui/collectionTracking';
 import {startAudioCues} from './game/audioCues';
 import {audio} from './game/AudioDirector';
 import {startNavStack} from './ui/navStack';
-import {startTranslation} from './i18n';
+import {DICTIONARY_WAIT_MS,lang,startTranslation} from './i18n';
 import {communityEnabled,readReferrals} from './community/client';
 import {telegramProfile} from './core/profile';
 import {tg} from './core/telegram';
@@ -35,7 +36,11 @@ if(isolatedProfile){
  Object.assign(window,{__lootborn:{useGame,audio,events,get battle(){return battle}}});
  startRealmWatch();
 }
-createRoot(document.getElementById('root')!).render(<App/>);
+// English players get an English first screen: it waits for the dictionary, but never longer than a few seconds.
+const translated=startTranslation().catch(()=>{ /* Every retry failed: the game stays playable in Russian. */ });
+const show=()=>createRoot(document.getElementById('root')!).render(<App/>);
+if(lang==='en')void Promise.race([translated,new Promise(done=>setTimeout(done,DICTIONARY_WAIT_MS))]).then(show);
+else show();
 // Open the Arena session while Telegram's signed launch data is still fresh.
 if(telegramProfile&&signedArena()&&!tokenFromSession()){
  void login().catch(()=>{ /* An unavailable Arena must not block game startup. */ });
@@ -70,4 +75,3 @@ if(communityEnabled&&telegramProfile){
 startCollectionTracking();
 startAudioCues();
 startNavStack();
-void startTranslation();

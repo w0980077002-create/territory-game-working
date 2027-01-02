@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {freshPlayer,makeItem,parseSave} from '../src/core/store';
+import {personalGoal} from '../src/ui/personalGoal';
+import {grantSolo} from '../src/saga/soloEconomy';
+import {boxOf} from '../src/saga/save';
+import {claimTrack} from '../src/saga/soloProgress';
+import {honorRanks} from '../src/saga/honor';
+
+test('personal goals follow actual unlocks, worn wings and owned resources without spending',()=>{
+ const p=freshPlayer();
+ assert.equal(personalGoal(p).goal.id,'chapter');
+ p.stage=2;p.level=2;p.gold=100;
+ assert.equal(personalGoal(p).goal.id,'honor');
+ p.gold=0;p.stage=61;p.level=90;
+ boxOf(p,'honor',()=>({rank:honorRanks.length-1}));
+ assert.equal(personalGoal(p).goal.value,'91');
+ grantSolo(p,'scroll',20);
+ assert.equal(personalGoal(p).goal.id,'runes');
+ grantSolo(p,'wing',4);
+ assert.equal(personalGoal(p).goal.id,'runes');
+ p.equipment.wings=makeItem('wings',10,4);
+ assert.equal(personalGoal(p).goal.id,'wing');
+ p.inventory.push(makeItem('weapon',120,5));
+ const snapshot=structuredClone(p);
+ assert.equal(personalGoal(p).goal.id,'gear');
+ assert.deepEqual(personalGoal(p),personalGoal(parseSave(JSON.stringify(p))!));
+ assert.deepEqual(p,snapshot);
+ const n=personalGoal(p).ready;
+ assert.ok(claimTrack(p,'xp',0));
+ assert.equal(personalGoal(p).ready,n-1);
+ assert.equal(claimTrack(p,'xp',0),false);
+});

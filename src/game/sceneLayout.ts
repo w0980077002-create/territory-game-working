@@ -2,7 +2,7 @@ import formations from '../data/enemy-formations.json';
 import {clips,enemyLunge,transformBand,intersects} from './actorGeometry';
 import type {Fighter} from '../core/types';
 export interface Placement {x:number;y:number;height:number;flip:boolean}
-const layouts=formations as Record<string,{actors:Placement[];boss:boolean}>;
+const layouts:Record<string,{actors:Placement[];boss:boolean}>={...formations,snow_troll:formations.moss_eater};
 const legacyCache=new Map<string,{actors:Placement[];boss:boolean}>();
 function legacyFormation(units:Fighter[]){
  const key=units.map(u=>u.id).join('|');const cached=legacyCache.get(key);if(cached)return cached;
@@ -24,7 +24,7 @@ export function enemyPlacement(units:Fighter[],index:number,walking=false){
  const u=units[index],formation=layouts[units.map(a=>a.id).join('|')]??(units.length>2?legacyFormation(units):layouts[u.id]);
  const slot=formation.actors[formation.actors.length===1?0:index];
  const approach=walking?Math.min(18,Math.max(0,u.x-(585+u.role*98))*.2):0;
- const x=slot.x+approach+enemyLunge(u.attack,/mage|spearman|spider|fungal|fire/.test(u.id));
+ const x=slot.x+approach+enemyLunge(u.attack,/mage|spearman|spider|fungal|fire|snow_troll/.test(u.id));
  const top=slot.y+clips[u.id].envelope[1]*slot.height;
  return {...slot,x,barX:slot.x,barY:top-18,bodyY:slot.y-slot.height*.5};
 }

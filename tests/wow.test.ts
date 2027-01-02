@@ -3,7 +3,7 @@ import {Battle} from '../src/game/Battle';import {useGame,freshPlayer,makeItem,p
 Object.defineProperty(globalThis,'Image',{value:class{src='';complete=false;naturalWidth=0}});Object.defineProperty(globalThis,'requestAnimationFrame',{value:()=>1});Object.defineProperty(globalThis,'cancelAnimationFrame',{value:()=>{}});const saves=new Map<string,string>();Object.defineProperty(globalThis,'localStorage',{value:{setItem:(k:string,v:string)=>saves.set(k,v),getItem:(k:string)=>saves.get(k)??null}});
 beforeEach(()=>useGame.setState({p:freshPlayer(),panel:null,selected:null,auto:false,speed:1,stopOnDeath:true,continueOnVictory:true}));const scene=()=>new Battle({getContext:()=>({})} as unknown as HTMLCanvasElement);
 test('menus freeze combat but closing resumes a previously running journey; manual pause stays paused',()=>{
- const b=scene();b.toggle();for(let n=0;n<100;n++){b.update(.02);if(b.director.state==='decide')b.director.choose('pass')}useGame.getState().open('shop');assert.equal(b.running,false);const snap=b.snapshot();b.update(20);assert.deepEqual(b.snapshot(),snap);useGame.getState().open(null);assert.equal(b.running,true);b.update(.02);assert.ok(b.journey.worldX>snap.journey!.worldX);
+ const b=scene();b.toggle();for(let n=0;n<40;n++)b.update(.02);useGame.getState().open('shop');assert.equal(b.running,false);const snap=b.snapshot();b.update(20);assert.deepEqual(b.snapshot(),snap);useGame.getState().open(null);assert.equal(b.running,true);b.update(.02);assert.ok(b.journey.worldX>snap.journey!.worldX);
  b.toggle();assert.equal(b.running,false);useGame.getState().open('shop');useGame.getState().open(null);assert.equal(b.running,false);b.destroy();
 });
 test('victories flow automatically but a hero death waits for the axes before retrying',()=>{

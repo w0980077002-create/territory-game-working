@@ -1,0 +1,4 @@
+{
+ "ru":{"boss":"К бою →","xp":"Опыт в бою →","gold":"Задания →","honor":"Получить звание","gear":"Сравнить вещи в рюкзаке","wing":"Усилить крылья · перья","runes":"Навыки → Руны · свитки","chapter":"Победить босса этапа","level":"Следующий уровень","ready":"Награды на пути","title":"Личная цель","exp":"Опыт","rank":"Звание","chapters":"Этапы"},
+ "en":{"boss":"To battle →","xp":"Fight for XP →","gold":"Quests →","honor":"Claim title","gear":"Compare backpack gear","wing":"Grow wings · feathers","runes":"Skills → Runes · scrolls","chapter":"Defeat the stage boss","level":"Next level","ready":"Path rewards ready","title":"Personal goal","exp":"XP","rank":"Title","chapters":"Stages"}
+}

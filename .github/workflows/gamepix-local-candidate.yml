@@ -1,0 +1,199 @@
+name: GamePix packages (no deployment)
+on:
+  pull_request:
+    branches: [codex/portal-current-save-20261225]
+permissions:
+  contents: read
+concurrency:
+  group: gamepix-local-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  candidate:
+    if: github.head_ref == 'codex/gamepix-local-candidate-20261226'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VVR_PORTAL_PREVIEW: gamepix
+      VVR_PORTAL_MODE: local
+      VVR_GAMEPIX_CANDIDATE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc -b
+      - run: npx tsx --test tests/*.test.ts
+      - run: npx vite build --config vite.portal-real.config.ts
+      - run: python3 scripts/qa/gamepix-local-assets.py
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/qa/gamepix-local-candidate.cjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VVR-gamepix-LOCAL-CANDIDATE-DO-NOT-UPLOAD
+          path: |
+            .tmp/gamepix-local-handoff/*.zip
+            .tmp/gamepix-local-handoff/*.sha256
+            .tmp/gamepix-local-shots/*.png
+          retention-days: 7
+          if-no-files-found: warn
+  # The same approved heroes and sound for CrazyGames' cabinet and itch.io. Nothing is uploaded to a cabinet from here.
+  guest-packages:
+    if: github.head_ref == 'codex/gamepix-local-candidate-20261226'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: CrazyGames
+        env:
+          VVR_PORTAL_PREVIEW: crazygames
+          VVR_PORTAL_MODE: cabinet
+        run: |
+          npx vite build --config vite.portal-real.config.ts
+          python3 scripts/qa/portal-cabinet-package.py
+          node scripts/qa/crazygames-cabinet-preview.cjs
+      - name: itch.io
+        env:
+          VVR_PORTAL_PREVIEW: itchio
+          VVR_PORTAL_MODE: local
+        run: |
+          npx vite build --config vite.portal-real.config.ts
+          python3 scripts/qa/itch-local-package.py
+          npx vite preview --config vite.portal-real.config.ts --host 127.0.0.1 --port 18802 --strictPort &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18802/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/qa/itch-local-preview.cjs
+      # Clean packages the owner can upload himself: no QA labels, host fence or test hook.
+      - name: Player packages
+        env:
+          VVR_PORTAL_MODE: player
+          CRAZYGAMES_REAL_SDK: '1' # one more visit with the vendor's own SDK file
+        run: |
+          for target in crazygames itchio; do VVR_PORTAL_PREVIEW=$target npx vite build --config vite.portal-real.config.ts; done
+          VVR_PORTAL_PREVIEW=crazygames python3 scripts/qa/portal-cabinet-package.py
+          VVR_PORTAL_PREVIEW=itchio python3 scripts/qa/itch-local-package.py
+          node scripts/qa/crazygames-cabinet-preview.cjs
+          node scripts/qa/itch-player-preview.cjs
+      # Alone, so it stays under the 32 MiB transfer limit of the person who uploads it.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VVR-crazygames-UPLOAD
+          path: .tmp/cabinet-packages/VVR-crazygames-UPLOAD.*
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VVR-crazygames-CABINET-QA-ONLY-new-heroes
+          path: |
+            .tmp/cabinet-packages/*
+            .tmp/VVR-itchio-UPLOAD.zip
+            .tmp/crazygames-cabinet-shots/*.png
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
+  # The package for GamePix's own Preview. Built from the exact head commit; nothing is uploaded to a cabinet from here.
+  host-preview:
+    if: github.head_ref == 'codex/gamepix-local-candidate-20261226'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      VVR_PORTAL_PREVIEW: gamepix
+      VVR_PORTAL_MODE: host-preview
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test scripts/qa/portal-cabinet-guard.cjs
+      - run: npx vite build --config vite.portal-real.config.ts
+      - run: node scripts/qa/gamepix-dist-audit.mjs .tmp/portal-gamepix-host-preview/gamepix --sdk-url https://integration.gamepix.com/sdk/v3/gamepix.sdk.js
+      - run: python3 scripts/qa/gamepix-host-preview.py
+      - run: npx playwright install --with-deps chromium
+      - run: npx tsx scripts/qa/gamepix-progress-fixture.ts
+      - run: node scripts/qa/gamepix-host-preview.cjs
+      # The same game without preview labels and with the lasting save key: the one to send for review.
+      - name: Clean package for players
+        env:
+          VVR_PORTAL_MODE: player
+        run: |
+          pip install -q --break-system-packages numpy pillow
+          python3 scripts/prepare_portal_guest.py --check assets/portal-art/animation-bosses.webp
+          npx vite build --config vite.portal-real.config.ts
+          node scripts/qa/gamepix-dist-audit.mjs .tmp/portal-player/gamepix --sdk-url https://integration.gamepix.com/sdk/v3/gamepix.sdk.js
+          python3 scripts/qa/gamepix-host-preview.py
+          node scripts/qa/gamepix-host-preview.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VVR-gamepix-UPLOAD
+          path: .tmp/gamepix-upload/*
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VVR-gamepix-HOST-PREVIEW
+          path: .tmp/gamepix-host-preview/*
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VVR-gamepix-HOST-PREVIEW-screenshots
+          path: .tmp/gamepix-host-preview-shots/*.png
+          retention-days: 30
+  # Playgama R16 from the same head: the public page changes only when the owner says so. #246 keeps the sources of R11.
+  playgama-r16:
+    if: github.head_ref == 'codex/gamepix-local-candidate-20261226'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      VVR_PORTAL_PREVIEW: playgama
+      VVR_PORTAL_MODE: release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx vite build --config vite.portal-real.config.ts
+      - run: python3 scripts/qa/portal-cabinet-package.py
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/qa/portal-release.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VVR-playgama-R16-NOT-PUBLISHED
+          path: .tmp/cabinet-packages/VVR-playgama-PUBLIC.*
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VVR-playgama-R16-screenshots
+          path: .tmp/portal-release-shots/*.png
+          retention-days: 30

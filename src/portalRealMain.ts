@@ -8,10 +8,13 @@ import {createFunnel} from './platform/playgamaFunnel';
 import {createStageBreak,requestInterstitial,type InterstitialAds} from './platform/playgamaStageBreak';
 import type {CrazyGamesLifecycleSdk} from './platform/crazygamesLifecycle';
 import type {GamePixLifecycleSdk} from './platform/gamepixLifecycle';
+import {createGamePixInterstitial,type GamePixAds} from './platform/gamepixInterstitial';
 import type {PlaygamaLifecycleSdk} from './platform/playgamaLifecycle';
 
 declare const __VVR_PORTAL_RELEASE__:boolean;
-type Status={target:string;initialized:boolean;events:string[];error:string|null};
+declare const __VVR_GAMEPIX_CANDIDATE__:boolean;
+declare const __VVR_GAMEPIX_HOST_PREVIEW__:boolean;
+type Status={target:string;initialized:boolean;events:string[];error:string|null;unsaved?:boolean;crazygames?:CrazyGamesLifecycleSdk};
 type PlaygamaSdk=PlaygamaLifecycleSdk&{
  setGameLoadingProgress(n:number):void;
  advertisement?:InterstitialAds;
@@ -23,7 +26,7 @@ type PlaygamaSdk=PlaygamaLifecycleSdk&{
   isPaused?:boolean;
  };
 };
-type Globals=Window&{__VVR_PORTAL_LOADING__?:{finish:()=>void;fail:()=>void};__VVR_SDK_BOOT__?:Status;CrazyGames?:{SDK:CrazyGamesLifecycleSdk};GamePix?:GamePixLifecycleSdk;bridge?:PlaygamaSdk};
+type Globals=Window&{__VVR_PORTAL_LOADING__?:{finish:()=>void;fail:()=>void};__VVR_SDK_BOOT__?:Status;__VVR_ITCH_STORAGE__?:{blocked:boolean;note:()=>void};CrazyGames?:{SDK:CrazyGamesLifecycleSdk};GamePix?:GamePixLifecycleSdk&{ads?:GamePixAds;on?:{soundOff?:()=>void;soundOn?:()=>void};happyMoment?(type:string):void};bridge?:PlaygamaSdk};
 type PreviewState={running:boolean;panel:string|null;kills:number;stage:number;recoveryRequired:boolean};
 type Hooks={read:()=>PreviewState;subscribe:(handler:()=>void)=>()=>void;saveKey:string;
  pause:()=>void;resume:()=>void;audio:()=>void;validateSave:(raw:string)=>boolean};
@@ -33,8 +36,8 @@ export function startPortalReal(hooks:Hooks){
  // No vendor SDK or simulated SDK events on itch.io; use the normal guest adapter.
  const boot:Status|undefined=itch?{target:'itchio',initialized:true,events:[],error:null}:w.__VVR_SDK_BOOT__;
  if(!target||!boot||boot.target!==target||!boot.initialized||boot.error)throw Error('Real SDK bootstrap required');
- if(itch&&(platform().id!=='web'||platform().auth.signed()||platform().payments.providers.length||platform().ads.provider))throw Error('Local QA guest adapter required');
- const root=document.getElementById('root')!,cg=w.CrazyGames?.SDK,gp=w.GamePix,pg=w.bridge;
+ if(itch&&(platform().id!=='web'||platform().auth.signed()||platform().payments.providers.length||platform().ads.provider))throw Error('Guest adapter required');
+ const root=document.getElementById('root')!,cg=boot.crazygames??w.CrazyGames?.SDK,gp=w.GamePix,pg=w.bridge;
  let interactive=false,disposed=false,started=false,playing=false;
  const suspension=createPortalSuspension();
  const handlers:(()=>void)[]=[];
@@ -43,7 +46,7 @@ export function startPortalReal(hooks:Hooks){
  function fail(error:unknown){
   boot!.error=String(error instanceof Error?error.message:error);
   interactive=false;setPortalHold(true);root.inert=true;hooks.pause();hooks.audio();
-  if(itch){const message=document.getElementById('vvr-portal-loading-message');if(message)message.textContent='Local QA preview unavailable';}
+  if(itch){const message=document.getElementById('vvr-portal-loading-message');if(message)message.textContent='Unable to start the game. Try reloading the page.';}
   else w.__VVR_PORTAL_LOADING__?.fail();
   console.error('Real SDK runtime:',boot!.error);
  }
@@ -82,6 +85,16 @@ export function startPortalReal(hooks:Hooks){
    else if(gp.events.off)handlers.push(()=>gp.events.off?.(event,callback));
    else throw Error('GamePix event registration failed');
   }
+  // The Player's own sound button. Assigned, not subscribed: with events.on alone the SDK still reports "has not been declared".
+  const sound=gp.on;
+  if(sound){sound.soundOff=()=>setMuted(true);sound.soundOn=()=>setMuted(false);handlers.push(()=>{delete sound.soundOff;delete sound.soundOn})}
+ }
+ if(target==='crazygames'){
+  // Sound switched off on the site stays off here, whatever the game's own button says.
+  const game=cg!.game,settings=(next:{muteAudio?:boolean})=>setMuted(next?.muteAudio===true);
+  let current:{muteAudio?:boolean}|undefined;try{current=game.settings}catch{/* not offered here */}
+  if(current)settings(current);
+  if(game.addSettingsChangeListener){game.addSettingsChangeListener(settings);handlers.push(()=>game.removeSettingsChangeListener?.(settings))}
  }
  if(target==='playgama'){
   if(!pg)throw Error('Actual Playgama Bridge unavailable');
@@ -122,8 +135,17 @@ export function startPortalReal(hooks:Hooks){
  const stageBreak=__VVR_PORTAL_RELEASE__&&target==='playgama'?createStageBreak(()=>setTimeout(()=>{
   if(interactive&&!disposed&&!portalHeld())requestInterstitial(pg?.advertisement);
  },0)):undefined;
- const funnel=__VVR_PORTAL_RELEASE__&&target==='playgama'?createFunnel(hooks.read(),(name,data)=>pg?.analytics?.send?.(name,data)):undefined;
- const unsubscribe=hooks.subscribe(()=>{play();const s=hooks.read();if(stageBreak)stageBreak(s.stage);funnel?.(s)});
+ // The local-only GamePix candidate exercises the actual v3 API, never another portal's ads.
+ const gamepixAd=__VVR_GAMEPIX_CANDIDATE__&&target==='gamepix'?createGamePixInterstitial(gp?.ads,__VVR_GAMEPIX_HOST_PREVIEW__?60000:0):undefined;
+ const gamepixStageBreak=gamepixAd?createStageBreak(()=>setTimeout(()=>{
+  if(!interactive||disposed||portalHeld())return;
+  try{gp?.happyMoment?.('level_complete')}catch{/* an optional signal never stops the game */}
+  void gamepixAd();
+ },0)):undefined;
+ // Prime the local candidate's initial stage, so loading a save cannot trigger an ad.
+ if(gamepixStageBreak)gamepixStageBreak(hooks.read().stage);
+ const funnel=__VVR_PORTAL_RELEASE__&&target==='playgama'?createFunnel(hooks.read(),(name,data)=>pg?.analytics?.send?.(name,boot!.unsaved&&name==='battle_started'?{...data,unsaved:true}:data)):undefined;
+ const unsubscribe=hooks.subscribe(()=>{play();const s=hooks.read();stageBreak?.(s.stage);gamepixStageBreak?.(s.stage);funnel?.(s)});
  async function ready(){
   if(disposed||interactive||boot!.error)return;
   try{
@@ -146,7 +168,7 @@ export function startPortalReal(hooks:Hooks){
     await pg!.platform.sendMessage('game_ready');boot!.events.push('game_ready');
    }
    if(disposed||boot!.error)return;
-   if(itch){document.getElementById('vvr-portal-loading')?.setAttribute('hidden','');root.removeAttribute('aria-busy');}
+   if(itch){document.getElementById('vvr-portal-loading')?.setAttribute('hidden','');root.removeAttribute('aria-busy');w.__VVR_ITCH_STORAGE__?.note();}
    else w.__VVR_PORTAL_LOADING__?.finish();
    interactive=true;root.inert=portalHeld();play();
   }catch(e){fail(e)}

@@ -1,3 +1,4 @@
+import {platform} from '../platform';
 import {TreasureChestButton,TreasureShowcase} from './TreasureChest';
 import {AdRewardDialog} from './AdRewardDialog';
 import {AdOffer} from './AdOffer';
@@ -15,6 +16,8 @@ import {RuneWorkshop} from './RuneWorkshop';
 import {useShallow} from 'zustand/react/shallow';
 import {lazy,Suspense,useMemo} from 'react';
 import {GiftHorn} from './GiftHorn';
+import {NextHeroStep} from './NextHeroStep';
+import {nextHeroStep} from '../saga/nextHeroStep';
 import {hornRefillDue} from '../core/store';
 import {CompactFilter} from './CompactFilter';
 import {Backpack,type BackpackTab,type BackpackView} from './Backpack';
@@ -36,15 +39,20 @@ import {ReferralPanel} from './ReferralPanel';
 import {AdminGate} from './NetworkAdmin';
 import {First1000Card,FounderTitle,FoundersCard,FoundersLine,useFirst1000} from './Founders';
 import {AdDragon} from './AdDragon';
+import {MidnightEntry,MidnightTitle,midnightName} from './midnight/MidnightEntry';
+import {MidnightPanel} from './midnight/MidnightPanel';
+import {greetingUrl} from '../community/growthShare';
 import {TonWallet} from './TonWallet';
 import {unreadMail} from '../saga/mail';
 import {canClaimHonor,honorRank} from '../saga/honor';
 import './windowContent.css';
 import {stats,xpNeeded,stageLabel} from '../core/formulas';
 import {glacierUpgradeCost} from '../core/progression';
-import {offerKeptCopy,offerSaveChoice} from '../core/saveChoice';
+import {offerKeptCopy,offerSaveChoice,useSaveChoice} from '../core/saveChoice';
 import {SaveChoice} from './SaveChoice';
-import {setupTelegram,readCloud,telegramFirstName} from '../core/telegram';
+import {lateStartTap,useFirstFightStart} from './firstFightStart';
+import {realmSessionWritable,whenSessionWritable} from '../dark/session';
+import {setupTelegram,readCloud,telegramFirstName,tg} from '../core/telegram';
 import {observeTelegramViewport} from '../core/telegramViewport';
 import {LEGACY_SAVE_KEY,telegramProfile,carnivalNow,mailAcceptanceProfile} from '../core/profile';
 import type {Slot,Item,Player} from '../core/types';
@@ -66,7 +74,7 @@ import {WorldBossPanel} from './WorldBossPanel';
 import {worldBossEnabled} from '../worldBoss/client';
 import {backTarget,goBack} from './navStack';
 import {communityEnabled} from '../community/client';
-import {hudNew,hudShown,newcomer,type HudPart} from '../core/newcomer';
+import {hudNew,hudShown,earlyHero,newcomer,type HudPart} from '../core/newcomer';
 import {lang,setLang} from '../i18n';
 import {BlessingOdds} from './BlessingOdds';
 import {AdventureRules} from './AdventureRules';
@@ -90,7 +98,7 @@ const campaignGoal=(stage:number)=>{
  const title=legendTitle(stage);
  return title?`${title} · ${stageLabel(stage)}`:undefined;
 };
-const modeNames:Record<string,string>={campaign:'Глава',farm:'Фарм',dungeon:'Логово',darkness:'Тьма',arena:'Арена'};
+const modeNames:Record<string,string>={campaign:'Глава',farm:'Фарм',dungeon:'Логово',darkness:'Тьма',arena:'Арена',yule:'Снежный Тролль'};
 const fmt=(v:number)=>v>=1e6?`${(v/1e6).toFixed(1)}M`:v>=1e4?`${(v/1000).toFixed(1)}K`:Math.round(v).toLocaleString('ru');
 function Row({icon,title,detail,children}:{icon:string;title:string;detail?:string;children?:React.ReactNode}){return <div className="row"><Icon name={icon}/><div className="row-content"><strong>{title}</strong>{detail&&<small>{detail}</small>}</div>{children}</div>}
 function Gear({slot,item,better,onClick}:{slot:Slot;item?:Item;better?:boolean;onClick:()=>void}){return <button className={`gear gear-${slot} ${!item?'empty':''}${better?' has-better':''}`} style={{'--rarity':item?rarityColors[item.rarity]:'#7a92a1'} as React.CSSProperties} onClick={onClick} aria-label={`${slotNames[slot]}${item?` уровень ${item.level}, усиление ${item.upgrade}`:' · не надето'}${better?' · в рюкзаке есть сильнее':''}`}><span className="gear-face" aria-hidden="true"><Icon name={gearIcon(slot,item)}/>{better&&<i className="gear-better" aria-hidden="true">▲</i>}<span>{item?<><i>ур.</i>{item.level}{item.upgrade?<> <b>+{item.upgrade}</b></>:null}</>:slot==='wings'?'Получить крылья':'Пусто'}</span></span></button>}
@@ -168,21 +176,25 @@ function SavedHeroes({onOpen}:{onOpen:(id:string)=>void}){const current=new URLS
 /** Stable ref: brings a just-opened confirmation into view once, not on every re-render. */
 const revealOnMount=(el:HTMLElement|null)=>{el?.scrollIntoView({block:'nearest'})};
 export default function App(){
- const g=useGame(useShallow(({p,battle,panel,auto,speed,open,equipBest,select,configure,toast,toastReward,recoveryRequired,storageError})=>
-  ({p,battle,panel,auto,speed,open,equipBest,select,configure,toast,toastReward,recoveryRequired,storageError})));
+ const g=useGame(useShallow(({p,battle,panel,selected,auto,speed,continueOnVictory,open,equipBest,select,configure,toast,toastReward,recoveryRequired,storageError})=>
+  ({p,battle,panel,selected,auto,speed,continueOnVictory,open,equipBest,select,configure,toast,toastReward,recoveryRequired,storageError})));
  const p=g.p,s=useMemo(()=>stats(p),[p]),upgrades=useMemo(()=>bestUpgrades(p),[p]),upgradeSlots=useMemo(()=>new Set(upgrades.map(upgrade=>upgrade.slot)),[upgrades]),road=useRoadStatus();
  const playerName=useMemo(()=>telegramFirstName(),[]);
  const canvas=useRef<HTMLCanvasElement>(null),viewport=useRef<HTMLElement>(null),[scale,setScale]=useState(screenScale);
  useEffect(()=>battle?.invalidateViewport(),[scale]);
+ const [cloudRead,setCloudRead]=useState(!telegramProfile);
  const [questTab,setQuestTab]=useState<QuestTab>('day');
  // A window that just opened or closed, or a committed equip/socket change that swapped the button
  // under the finger (Вставить → Извлечь, «Надеть лучшее» → «Снаряжение»), must not catch the second half of a double tap.
  const switchedAt=useRef(0);useEffect(()=>useGame.subscribe((next,prev)=>{if(next.panel!==prev.panel||next.selected!==prev.selected||(next.p!==prev.p&&swapKey(next.p)!==swapKey(prev.p)))switchedAt.current=performance.now()}),[]);
- const ghostTap=(e:React.MouseEvent)=>{if(e.detail>1&&performance.now()-switchedAt.current<TAP_GUARD_MS){e.preventDefault();e.stopPropagation()}};
+ const ghostTap=(e:React.MouseEvent)=>{if(e.detail>1&&performance.now()-switchedAt.current<TAP_GUARD_MS||lateStartTap(e.target)){e.preventDefault();e.stopPropagation()}};
  useEffect(()=>{
   setupTelegram();
   let active=true,cloudReady=!telegramProfile;
-  if(telegramProfile)void readCloud().then(result=>{
+  if(telegramProfile)void readCloud().then(async result=>{
+   // The tab gets the right to save a moment after the launch. Asked earlier, the question about two copies was skipped
+   // and came 15 s later, over a fight that had already begun.
+   if(result.status==='found')await Promise.race([whenSessionWritable(),new Promise(done=>setTimeout(done,2000))]);
    if(!active)return;
    cloudReady=true;
    try{
@@ -205,7 +217,7 @@ export default function App(){
     }
     restoreInitialCloudProfile(result.raw,remote);
    }catch{useGame.getState().notice('Не удалось восстановить копию Telegram · попробуйте через меню')}
-   finally{finishInitialCloudRead();offerKeptCopy()}
+   finally{finishInitialCloudRead();offerKeptCopy();setCloudRead(true)}
   });
   const stopViewport=observeTelegramViewport(()=>{const next=screenScale(viewport.current);if(next>0)setScale(next)});
   const stop=canvas.current?mountBattle(canvas.current):()=>{};
@@ -228,7 +240,10 @@ export default function App(){
    if(window.requestIdleCallback)idleId=window.requestIdleCallback(maintain,{timeout:1000});
    else idleId=window.setTimeout(maintain,0);
   },15000);
+  // A phone may report one departure several times (hidden twice, pagehide before or after hidden). The first report
+  // pauses the fight, so the later ones must not take that pause for the player's own.
   let resumeWhenVisible=false;
+  const marching=()=>!!battle?.running&&battle.mode!=='darkness';
   const checkpoint = () => {
    if(battle)battle.pause();
    else if(cloudReady)useGame.getState().persist();
@@ -236,19 +251,26 @@ export default function App(){
   };
   const visibility = () => {
    if(document.hidden){
-    resumeWhenVisible=!!battle?.running&&battle.mode!=='darkness';
-    checkpoint();
-   }else if(resumeWhenVisible){
-    resumeWhenVisible=false;
-    if(battle?.mode!=='darkness')battle?.resume();
-   }
+    resumeWhenVisible||=marching();
+    // After pagehide everything is already saved and the right to save is gone: a second try would only raise a false alarm.
+    if(battle?.running||realmSessionWritable())checkpoint();
+   }else comeBack();
   };
-  const leave = () => {resumeWhenVisible=false;checkpoint()};
+  // The right to save comes back a moment after the player: wait for it up to 3 s, then let the usual notice speak.
+  const comeBack = (tries=30) => {
+   if(!active||document.hidden||!resumeWhenVisible)return;
+   if(!realmSessionWritable()&&tries>0){setTimeout(()=>comeBack(tries-1),100);return}
+   resumeWhenVisible=false;
+   if(battle?.mode!=='darkness')battle?.resume();
+  };
+  const comeBackNow = () => comeBack();
+  const leave = () => {resumeWhenVisible||=marching();checkpoint()};
   // Save an active paid Lair before the profile's pagehide handler releases its lock.
   const saveLairOnExit = () => {if(battle?.mode==='dungeon'&&battle.entryPaid&&!battle.rewarded)battle.pause()};
   window.addEventListener('pagehide',saveLairOnExit,true);
   document.addEventListener('visibilitychange',visibility);
-  window.addEventListener('pagehide',leave);
+  window.addEventListener('pagehide',leave,true); // in the capture phase, while this tab may still save
+  window.addEventListener('pageshow',comeBackNow);
   return()=>{
    active=false;
    stop();
@@ -259,7 +281,8 @@ export default function App(){
    }
    stopViewport();
    document.removeEventListener('visibilitychange',visibility);
-   window.removeEventListener('pagehide',leave);
+   window.removeEventListener('pagehide',leave,true);
+   window.removeEventListener('pageshow',comeBackNow);
    window.removeEventListener('pagehide',saveLairOnExit,true);
   };
  },[]);
@@ -277,6 +300,14 @@ export default function App(){
  const founders=useFirst1000();
  const founderGoal=firstStart&&!!founders&&!founders.founder&&founders.count<founders.limit;
  const trophy=p.rewardOffer&&!p.rewardOffer.resolved?[...p.inventory,...(p.pendingLoot??[])].find(i=>i.id===p.rewardOffer!.itemId):undefined;const chooseGear=(slot:Slot)=>{if(slot==='wings'&&!p.equipment.wings){g.open('wings');return}g.open(`gear:${slot}`)};
+ // A hero of the first chapter who comes back or has paused sees the same large action; veterans keep the small line above the axes.
+ const halted=!b.running&&b.phase!=='defeat'&&b.mode==='campaign'&&!b.pendingMode&&!g.recoveryRequired;
+ const resting=(firstStart||earlyHero(p)&&!g.panel)&&halted&&!trophy;
+ const startAction=resting?firstStart?'Начать первый бой':'Продолжить бой':undefined;
+ const undecided=useSaveChoice(s=>!!s.undecided);
+ // Every hero marches on at launch. A trophy left from last time goes to the backpack, as it does on the march;
+ // without «Авто-переход после победы» the hero waits for the axes, as the player asked.
+ useFirstFightStart(halted&&(firstStart||g.continueOnVictory)&&cloudRead&&!undecided&&!g.panel&&!g.selected,b.running,firstStart);
  // A newcomer wears the first finds with one tap on the way between fights; the place is that of «Начать первый бой».
  const wearFinds=newcomer(p)&&upgrades.length>0&&b.running&&b.mode==='campaign'&&(b.phase==='walk'||b.phase==='victory')&&!trophy&&!g.panel
   ?upgrades.reduce((worn,{slot,item})=>({...worn,[slot]:item}),p.equipment):undefined;
@@ -289,7 +320,7 @@ export default function App(){
  {b.phase==='waiting'&&run.pair?.map((portal,i)=><button key={portal.id} className="realm-world-hit" style={{'--portal-tone':portalColors[portal.biome],left:PORTALS.firstX-PORTALS.width/2+i*PORTALS.spacing,top:PORTALS.top,width:PORTALS.width,height:PORTALS.height} as React.CSSProperties} aria-label={`${portal.label} · ${portal.stars} звезды · ${portal.count} врагов · ${portalConfig.biomes[portal.biome]}`} onClick={()=>battle?.choosePortal(portal.id)}>
   <span className="gate-stars" aria-hidden="true">{'★'.repeat(portal.stars)}</span><span className="gate-plaque" aria-hidden="true"><b>{portalConfig.biomes[portal.biome]}</b><small>{portal.count} врагов</small></span>
  </button>)}</>}
- <header className="hud"><button className="avatar" onClick={()=>g.open('hero')} aria-label="Герой"><img src={art(heroArt[p.heroClass])}/><span>Lv.{p.level}</span></button><button className="power" onClick={()=>g.open('hero')} aria-label={`Сила героя: ${fmt(s.cp)}`}><span className="power-face" aria-hidden="true"><span>♨</span>{fmt(s.cp)}</span></button><div className="currencies">{[{key:'gold',icon:'coins',value:p.gold},{key:'gems',icon:'gem',value:p.gems},{key:'chaosite',icon:'rune',value:p.chaosite}].map(c=><button key={c.key} className={`currency ${c.key}`} onClick={()=>g.open(`source:${c.key}`)} aria-label={`${currencyNames[c.key]}: ${c.value} · где получить`}><span className="currency-face" aria-hidden="true"><Icon name={c.icon}/><b>{fmt(c.value)}</b><span>+</span></span></button>)}</div><div className="name">{playerName?<bdi className="player-name" translate="no" title={playerName}>{playerName}</bdi>:'Викинг'} <small>Северный страж</small><FoundersLine fallback={<FounderTitle fallback={<span>VIKING VS ROME</span>}/>}/></div></header>
+ <header className="hud"><button className="avatar" onClick={()=>g.open('hero')} aria-label="Герой"><img src={art(heroArt[p.heroClass])}/><span>Lv.{p.level}</span></button><button className="power" onClick={()=>g.open('hero')} aria-label={`Сила героя: ${fmt(s.cp)}`}><span className="power-face" aria-hidden="true"><span>♨</span>{fmt(s.cp)}</span></button><div className="currencies">{[{key:'gold',icon:'coins',value:p.gold},{key:'gems',icon:'gem',value:p.gems},{key:'chaosite',icon:'rune',value:p.chaosite}].map(c=><button key={c.key} className={`currency ${c.key}`} onClick={()=>g.open(`source:${c.key}`)} aria-label={`${currencyNames[c.key]}: ${c.value} · где получить`}><span className="currency-face" aria-hidden="true"><Icon name={c.icon}/><b>{fmt(c.value)}</b><span>+</span></span></button>)}</div><div className="name">{playerName?<bdi className="player-name" translate="no" title={playerName}>{playerName}</bdi>:'Викинг'} <small>Северный страж</small><FoundersLine fallback={<FounderTitle fallback={<span>VIKING VS ROME</span>}/>}/><MidnightTitle/></div></header>
  <section className="stage"><div className="stage-path" style={b.mode==='dungeon'?{visibility:'hidden'}:undefined}>{(b.mode==='darkness'?[1,2,3,4,5,6]:[1,2,3,4,5]).map(w=><span key={w} className={`${(b.mode==='darkness'?run?.r??1:p.wave)>=w?'done':''} ${w===(b.mode==='darkness'?6:5)?'boss-node':''}`}>{w===(b.mode==='darkness'?6:5)?'☠':'◆'}</span>)}</div>{(b.mode!=='campaign'||!!b.pendingMode||hudShown(p,'challenge'))&&<button className="enter" onClick={inRealm?()=>g.open('realm'):()=>battle?.challenge()}><Icon name="portal"/><span>{inRealm?'Поход':'Войти'}</span></button>}{inRealm?<h1><em>Царство тьмы</em>{run&&<><br/><strong>Этаж {run.f} · {floorName(run.f)}</strong></>}</h1>:b.mode==='dungeon'?<h1><em>Логово мини-босса</em>{b.enemyName&&<><br/><strong>{b.enemyName}</strong></>}</h1>:<h1>{!campaignGoal(p.stage)&&<>[Глава {Math.floor((p.stage-1)/10)+1}] </>}<em>{regionTitle(p.stage)}</em><br/><strong>{stageLabel(p.stage)}</strong></h1>}{b.boss&&b.phase==='fight'&&!(b.intro!>0)&&<div className="boss-timer"> ФАЗА {b.bossPhase} · {Math.ceil(b.timer)} сек</div>}</section>
  {fallen&&<section className="defeat-ribbon" aria-label="Поражение · способы усилиться"><small>ПОРАЖЕНИЕ · {b.mode==='dungeon'?'Логово мини-босса':stageLabel(p.stage)+' · волна '+p.wave+'/5'}</small><strong>{b.mode==='dungeon'?'Текущая попытка сохранена':'Этап и добыча сохранены'}</strong><span>{b.mode==='dungeon'?'Можно возродиться в текущей попытке или выбрать новую.':'Усильте героя и нажмите топоры, чтобы повторить бой'}</span>
  {b.mode==='dungeon'&&p.encounter?.mode==='dungeon'&&p.encounter.phase==='defeat'&&(()=>{
@@ -300,16 +331,16 @@ export default function App(){
  {b.counterReady&&b.running&&!g.panel&&<div className="counter-cue">Удар сейчас — сорвите атаку!</div>}
  <Side icon="scroll" label="Задания" panel="quests" style={{left:0,top:132}} badge={p.bosses>p.mission||questBadge(p)||activityReady(p)}/><Side icon="banner" label="События" panel="events" part="events" style={{left:0,top:227}} badge={seasonBadge(p)}/><Side icon="companion" label="Спутники" panel="companions" part="companions" style={{left:0,top:321}}/><Side icon="gift" label="Награды" panel="rewards" style={{left:0,top:418}} badge={p.daily!==dailyGift().day}/><Side icon="handshake" label="Приглашение" panel="invite" style={{left:0,top:514}}/><Side icon="book" label="Коллекция" panel="collection" part="collection" style={{left:0,top:615}} badge={collectionReady(p)}/><Side icon="ship" label="Верфь" panel="shipyard" part="shipyard" style={{left:0,top:717}} badge={shipsReady}/>
  <Side icon="menu" label="" panel="menu" style={{right:0}}/>
- {hudShown(p,'treasure')&&<TreasureChestButton/>}<button type="button" className="hud-mail" onClick={()=>g.open('mail')} aria-label="Почта" aria-haspopup="dialog" aria-description={mailUnread?`Непрочитанных писем: ${mailUnread}`:undefined}><Icon name="mail"/><span aria-hidden="true">Почта</span>{mailUnread>0&&<i aria-hidden="true">{mailUnread>9?'9+':mailUnread}</i>}</button><Side icon="arena" label="Арена" panel="arena" part="arena" style={{right:3,top:741}}/>
+ {hudShown(p,'treasure')&&<TreasureChestButton/>}<MidnightEntry/><button type="button" className="hud-mail" onClick={()=>g.open('mail')} aria-label="Почта" aria-haspopup="dialog" aria-description={mailUnread?`Непрочитанных писем: ${mailUnread}`:undefined}><Icon name="mail"/><span aria-hidden="true">Почта</span>{mailUnread>0&&<i aria-hidden="true">{mailUnread>9?'9+':mailUnread}</i>}</button><Side icon="arena" label="Арена" panel="arena" part="arena" style={{right:3,top:741}}/>
  <AdDragon/><AdRewardDialog/>
- <div className={`battle-row${firstStart&&!trophy||wearFinds?' first-start-row':''}`}>{wearFinds?<button type="button" className="battle-status first-start wear-finds" onClick={()=>g.equipBest()}><b>{upgrades.length>1?'Надеть находки':'Надеть находку'}</b><small>{`Сила +${stats({...p,equipment:wearFinds}).cp-s.cp}`}</small></button>:<button className={`battle-status ${b.running?'is-running':''}${firstStart&&!trophy?' first-start':''}`} aria-label={firstStart&&!trophy?'Начать первый бой':undefined} aria-describedby={founderGoal&&!trophy?'first-boss-goal':undefined} onClick={()=>trophy?g.select(trophy.id):firstStart?battle?.toggle():g.open('controls')}>{trophy?'Трофей босса ждёт выбора':inRealm?(b.phase==='victory'?'Итог похода':b.phase==='defeat'?'Поход завершён':b.running?realmLocation:'Поход на паузе'):!b.running?(b.pendingMode?`${modeNames[b.pendingMode]} · топоры: старт${b.entryCost?' · '+b.entryCost+' Хаосита':''}`:b.phase==='defeat'?(b.mode==='dungeon'?'Поражение · топоры: Логово':'Герой погиб · нажмите топоры'):firstStart?<><b>Начать первый бой</b>{founderGoal&&<small id="first-boss-goal">Первый босс — шанс стать Основателем</small>}</>:'Пауза · топоры: продолжить'):b.phase==='walk'?`Путь · ${b.district??'Ледяные вершины'}${road}`:b.phase==='victory'?'Добыча получена':b.phase==='defeat'?'Возвращение в бой…':`${b.mode==='campaign'?'Волна '+p.wave+'/5':b.mode==='darkness'&&b.encounterRole?b.encounterRole:modeNames[b.mode]??'Испытание'}${b.hazard?' · '+b.hazard:''}${b.curse?' · метки '+b.curse+'/3':''}${road}`}</button>}{b.running&&b.phase==='fight'&&<button type="button" className="orb battle-cry" onClick={()=>battle?.skill(1)} aria-label="Клич Одина" disabled={b.cooldowns[1]>0} style={{'--cd':Math.min(1,b.cooldowns[1]/skillData[1].cd)} as React.CSSProperties}><Icon name="skill-odin-call"/><b aria-hidden="true">{b.cooldowns[1]>0?Math.ceil(b.cooldowns[1]):'Клич'}</b></button>}</div>
+ <div className={`battle-row${startAction||wearFinds?' first-start-row':''}`}>{wearFinds?<button type="button" className="battle-status first-start wear-finds" onClick={()=>g.equipBest()}><b>{upgrades.length>1?'Надеть находки':'Надеть находку'}</b><small>{`Сила +${stats({...p,equipment:wearFinds}).cp-s.cp}`}</small></button>:<button className={`battle-status ${b.running?'is-running':''}${startAction?' first-start':''}`} aria-label={startAction} aria-describedby={founderGoal&&!trophy?'first-boss-goal':undefined} onClick={()=>trophy?g.select(trophy.id):startAction?battle?.toggle():g.open('controls')}>{trophy?'Трофей босса ждёт выбора':inRealm?(b.phase==='victory'?'Итог похода':b.phase==='defeat'?'Поход завершён':b.running?realmLocation:'Поход на паузе'):!b.running?(b.pendingMode?`${modeNames[b.pendingMode]} · топоры: старт${b.entryCost?' · '+b.entryCost+' Хаосита':''}`:b.phase==='defeat'?(b.mode==='dungeon'?'Поражение · топоры: Логово':'Герой погиб · нажмите топоры'):startAction?<><b>{startAction}</b>{founderGoal&&<small id="first-boss-goal">Первый босс — шанс стать Основателем</small>}</>:'Пауза · топоры: продолжить'):b.phase==='walk'?`Путь · ${b.district??'Ледяные вершины'}${road}`:b.phase==='victory'?b.mode==='yule'?'Огонь возвращён!':'Добыча получена':b.phase==='defeat'?'Возвращение в бой…':`${b.mode==='campaign'?'Волна '+p.wave+'/5':b.mode==='darkness'&&b.encounterRole?b.encounterRole:modeNames[b.mode]??'Испытание'}${b.hazard?' · '+b.hazard:''}${b.curse?' · метки '+b.curse+'/3':''}${road}`}</button>}{b.running&&b.phase==='fight'&&<button type="button" className="orb battle-cry" onClick={()=>battle?.skill(1)} aria-label="Клич Одина" disabled={b.cooldowns[1]>0} style={{'--cd':Math.min(1,b.cooldowns[1]/skillData[1].cd)} as React.CSSProperties}><Icon name="skill-odin-call"/><b aria-hidden="true">{b.cooldowns[1]>0?Math.ceil(b.cooldowns[1]):'Клич'}</b></button>}</div>
  <section className="combat-controls"><button className="orb red" onClick={()=>battle?.heal()} aria-label={`Зелье здоровья · ${b.potionCost??balance.combat_test_settings.potion_gold_cost} золота`}><Icon name="orb-health" className="orb-art"/>{(b.potionCd??0)>0?<span>{Math.ceil(b.potionCd!)} с</span>:<small className="potion-cost"><Icon name="coins"/>{fmt(b.potionCost??balance.combat_test_settings.potion_gold_cost)}</small>}</button><button className="hp-panel" onClick={()=>g.open('hero')}><span className="level-diamond">{p.level}</span><span className="hp-track"><span className="hud-xp" aria-hidden="true" style={{width:`${Math.min(100,p.xp/xpNeeded(p.level)*100)}%`}}/><i style={{width:`${Math.max(0,b.hp/b.maxHp*100)}%`}}/><b>{fmt(b.hp)}/{fmt(b.maxHp)}</b></span></button><button className="chart" onClick={()=>g.open('battle')} aria-label="Статистика боя"><Icon name="chart"/></button><button className={`orb blue ${b.counterReady?'counter-ready':''}`} onClick={()=>battle?.skill(0)} aria-label="Сокрушительный удар"><Icon name="orb-energy" className="orb-art"/>{b.cooldowns[0]>0&&<span>{Math.ceil(b.cooldowns[0])}</span>}</button></section>
  <section className="equipment" aria-label="12 основных предметов и отдельные крылья">{slots.map(slot=><Gear key={slot} slot={slot} item={p.equipment[slot]} better={upgradeSlots.has(slot)} onClick={()=>chooseGear(slot)}/>)}</section>
  <section className="quick-controls"><button className={`mission${newcomer(p)&&!inRealm&&p.bosses>p.mission?' has-reward':''}`} onClick={()=>g.open(inRealm?'realm':'quests')}><Icon name="rune"/><div><b>{inRealm?`Цель похода · этаж ${run?.f??realmResult?.f??p.darkFloor}`:(campaignGoal(p.stage)??`Пройти Основную Главу ${stageLabel(p.stage)}`)}</b><span>{inRealm?realmGoal:p.bosses>p.mission?'Получить награду!':`Волна ${p.wave}/5`}</span></div>{!inRealm&&<small>15</small>}</button><div className="quick-buttons"><button className="quick-speed" onClick={()=>g.configure({speed:g.speed===1?2:1})} aria-label="Скорость боя">x{g.speed}</button><button className={`quick-auto ${g.auto?'active':''}`} onClick={()=>g.open('autobattle')} aria-label="Открыть настройки автобоя" aria-haspopup="dialog"><Icon name="refresh"/></button><button className="quick-honor" onClick={()=>g.open('honor')} aria-label="Почётные звания" aria-description={honorReady?'Доступно повышение':undefined} aria-haspopup="dialog"><Icon name="crown"/>{honorReady&&<i className="honor-ready" aria-hidden="true"/>}</button><button className="quick-thor" onClick={()=>battle?.skill(2)} aria-label="Молот Тора"><Icon name="quick-thor"/>{b.cooldowns[2]>0&&<span>{Math.ceil(b.cooldowns[2])}</span>}</button></div></section>
- <nav className="bottom"><button onClick={()=>g.open('port')}><img className="icon illustrated adventure-map-art" src={new URL('../../public/art/interface/adventure-map.svg',import.meta.url).href} alt="" aria-hidden="true" draggable={false}/><span>Карта</span></button><button onClick={()=>g.open('skills')}><Icon name="book"/><span>Навыки</span></button><button className={firstStart?"central first-start":"central"} onClick={()=>battle?.toggle()} aria-label={b.running?"Остановить бой":"Начать или продолжить бой"} aria-pressed={b.running}><img className="forged-axes-art" src={new URL('../../public/art/interface/forged-axes.svg',import.meta.url).href} alt="" aria-hidden="true" draggable={false}/></button><button onClick={()=>g.open('adventure')}><Icon name="scroll"/><span>Приключения</span></button><button onClick={()=>g.open('shop')}><Icon name="market"/><span>Магазин</span></button></nav><button className="horn-counter" onClick={()=>g.open('loot')}><Icon name="horn"/>{p.horn}<small>Рог Трофеев</small></button>
+ <nav className="bottom"><button onClick={()=>g.open('port')}><img className="icon illustrated adventure-map-art" src={new URL('../../public/art/interface/adventure-map.svg',import.meta.url).href} alt="" aria-hidden="true" draggable={false}/><span>Карта</span></button><button onClick={()=>g.open('skills')}><Icon name="book"/><span>Навыки</span></button><button className={startAction?"central first-start":"central"} onClick={()=>battle?.toggle()} aria-label={b.running?"Остановить бой":"Начать или продолжить бой"} aria-pressed={b.running}><img className="forged-axes-art" src={new URL('../../public/art/interface/forged-axes.svg',import.meta.url).href} alt="" aria-hidden="true" draggable={false}/></button><button onClick={()=>g.open('adventure')}><Icon name="scroll"/><span>Приключения</span></button><button onClick={()=>g.open('shop')}><Icon name="market"/><span>Магазин</span></button></nav><button className="horn-counter" onClick={()=>g.open('loot')}><Icon name="horn"/>{p.horn}<small>Рог Трофеев</small></button>
  <LevelUpFeedback/><WorldHud hideRoad={inRealm}/>{g.recoveryRequired&&!g.panel&&<DialogShell panel="recovery" title="Восстановление прогресса" dismissible={false} footer={<footer className="modal-footer"><span>Исходное сохранение защищено</span></footer>}><p>Исходный файл сохранён на устройстве. Автосохранение и бой остановлены, чтобы не заменить ваш прогресс.</p><Action onClick={()=>g.open('save-tools')}>Открыть импорт и резервную копию</Action><Action kind="secondary" onClick={()=>{const url=URL.createObjectURL(new Blob([unreadableSave()],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='lootborn-recovery.json';a.click();URL.revokeObjectURL(url)}}>Скачать исходное сохранение</Action></DialogShell>}{g.toast&&!g.panel&&<div className="toast" role="status"><RewardNotice message={g.toast} reward={g.toastReward}/></div>}{g.storageError&&<div className="storage-error" role="alert">Не удалось сохранить. Освободите место в браузере.</div>}{hasFlag(p,'story:done')&&!hasFlag(p,'story:finale-seen')&&!g.panel&&!trophy&&!g.recoveryRequired&&!inRealm&&<StoryFinale/>}{g.panel==='autobattle'?<AutobattleDialog/>:g.panel==='treasure'?<TreasureShowcase/>:g.panel&&<Panel questTab={questTab} setQuestTab={setQuestTab}/>}</div></main>
 }
-const titles:Record<string,string>={treasure:'Сундук сокровищ',equipment:'Экипировка',controls:'Управление боем',hero:'Северный страж',skills:'Навыки и руны',inventory:'Рюкзак',loot:'Рог Трофеев',wings:'Крылья',quests:'Путь героя','hero-path':'Трактат и фонды',rewards:'Ежедневная награда',events:'События',season:'Северный сезон',carnival:'Великий карнавал',friends:'Друзья',invite:'Приглашение',collection:'Коллекция',worldboss:'Мировой босс',shop:'Лавка сокровищ',port:'Северная гавань',workshops:'Мастерские',shipyard:'Верфь драккаров',adventure:'Приключения',arena:'Арена',lair:'Логово мини-босса','lair-revive':'Возрождение в Логове',battle:'Боевая сводка',auction:lang==='en'?'Auction':'Аукцион',guild:lang==='en'?'Guilds':'Гильдии',rankings:lang==='en'?'Rankings':'Рейтинги',menu:'Меню',forge:'Кузница',blessing:'Благословение',companions:'Спутники',talents:'Таланты',relic:'Реликвии',realm:'Царство тьмы',darkgear:'Тёмная энергия',gems:'Драгоценные камни',item:'Новая добыча','source:gold':'Где получить золото','source:gems':'Где получить самоцветы','source:chaosite':'Где получить Хаосит'};
+const titles:Record<string,string>={treasure:'Сундук сокровищ',equipment:'Экипировка',controls:'Управление боем',hero:'Северный страж',skills:'Навыки и руны',inventory:'Рюкзак',loot:'Рог Трофеев',wings:'Крылья',quests:'Путь героя','hero-path':'Трактат и фонды',rewards:'Ежедневная награда',events:'События',season:'Северный сезон',carnival:'Великий карнавал',midnight:midnightName,friends:'Друзья',invite:'Приглашение',collection:'Коллекция',worldboss:'Мировой босс',shop:'Лавка сокровищ',port:'Северная гавань',workshops:'Мастерские',shipyard:'Верфь драккаров',adventure:'Приключения',arena:'Арена',lair:'Логово мини-босса','lair-revive':'Возрождение в Логове',battle:'Боевая сводка',auction:lang==='en'?'Auction':'Аукцион',guild:lang==='en'?'Guilds':'Гильдии',rankings:lang==='en'?'Rankings':'Рейтинги',menu:'Меню',forge:'Кузница',blessing:'Благословение',companions:'Спутники',talents:'Таланты',relic:'Реликвии',realm:'Царство тьмы',darkgear:'Тёмная энергия',gems:'Драгоценные камни',item:'Новая добыча','source:gold':'Где получить золото','source:gems':'Где получить самоцветы','source:chaosite':'Где получить Хаосит'};
 function PanelIntro({icon,title,children}: {icon:string;title:string;children:React.ReactNode}){
  return <section className="panel-intro"><Icon name={icon}/><div><h3>{title}</h3><p>{children}</p></div></section>;
 }
@@ -351,7 +382,8 @@ function FirstRegionTip({p,onOpen}:{p:Player;onOpen:()=>void}){
   </div>
  </div>;
 }
-function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestTab)=>void}){const g=useGame(),p=g.p,panel=g.panel!,s=stats(p);const currentLegend=campaignGoal(p.stage);const chapterReward=<div className="chapter-claim"><span><Icon name="scroll"/> {p.bosses>p.mission?'Награда · '+(campaignGoal(p.mission+1)??stageLabel(p.mission+1)):'Следующий босс · '+(currentLegend??stageLabel(p.stage))}{p.bosses>p.mission&&<RewardArt reward={chapterRewardFor(p.mission)}/>}</span><Action disabled={p.bosses<=p.mission} onClick={()=>g.claim('mission',p.mission)}>Получить награду</Action></div>;const shipClock=useCollectionClock(panel==='port'||panel==='shipyard');
+function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestTab)=>void}){const g=useGame(),p=g.p,panel=g.panel!,s=stats(p);const currentLegend=campaignGoal(p.stage);const questStep=panel==='quests'?nextHeroStep(p):undefined;const chapterReward=<div className="chapter-claim"><span><Icon name="scroll"/> {p.bosses>p.mission?'Награда · '+(campaignGoal(p.mission+1)??stageLabel(p.mission+1)):'Следующий босс · '+(currentLegend??stageLabel(p.stage))}{p.bosses>p.mission&&<RewardArt reward={chapterRewardFor(p.mission)}/>}</span><Action disabled={p.bosses<=p.mission} onClick={()=>g.claim('mission',p.mission)}>Получить награду</Action></div>;const shipClock=useCollectionClock(panel==='port'||panel==='shipyard');
+ const showLocalFleet=!communityEnabled&&platform().id!=='telegram';
  const {fleet,amount:claimable,waitMs:shipWait,progress:shipProgress}=shipCollection(p.shipyard??starterShipyard(shipClock),shipClock);
  const shipLimit=(p.redDiamonds??0)+claimable>1_000_000_000;
  const [selectedShipId,setSelectedShipId]=useState('drakkar-1');const currentShip=fleet.ships.find(s=>s.id===selectedShipId)??fleet.ships[0];const [forgeTab,setForgeTab]=useState('forge');const [harborHelp,setHarborHelp]=useState(false);const [classOpen,setClassOpen]=useState(false);const [backpackTab,setBackpackTab]=useState<BackpackTab>('pack');const [filter,setFilter]=useState<LootFilter>('all');const [order,setOrder]=useState('power');const [confirmHero,setConfirmHero]=useState(false);const newHero=()=>{battle?.pause();g.persist();if(useGame.getState().storageError){g.notice('Сначала сохраните текущего героя · проверьте место в браузере');return}const id='hero-'+Date.now().toString(36);const url=new URL(location.href);url.search='';url.searchParams.set('hero',id);location.assign(url.href)};const openHero=(id:string)=>{battle?.pause();g.persist();if(useGame.getState().storageError){g.notice('Не удалось сохранить героя · используйте экспорт');return}const url=new URL(location.href);url.search='';url.searchParams.set('hero',id);location.assign(url.href)};const mainHero=()=>{battle?.pause();g.persist();if(useGame.getState().storageError){g.notice('Не удалось сохранить героя · используйте экспорт');return}const url=new URL(location.href);url.search='';if(mailAcceptanceProfile)url.searchParams.set('hero','');location.assign(url.href)};const purchase=hornPurchase(p);const slot=panel==='wings'?'wings':panel.startsWith('gear:')?panel.split(':')[1] as Slot:undefined;const item=[...p.inventory,...(p.pendingLoot??[])].find(i=>i.id===g.selected);const old=slot?p.equipment[slot]:item?p.equipment[item.slot]:undefined;const isTrophy=!!item&&p.rewardOffer?.itemId===item.id&&!p.rewardOffer.resolved;const finish=()=>{if(useGame.getState().p.rewardOffer?.resolved){g.open(null);battle?.continueAfterLoot()}};
@@ -382,7 +414,7 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
  if(panel==='save-tools')return <SaveTools/>;
  if(panel==='save-choice')return <SaveChoice/>;
  return <DialogShell panel={panel} scrollMemory={scrollMemory} onBack={gearBack??(panel==='workshops'?()=>g.open('forge'):returnToHarbor?()=>{setRealmFromHarbor(false);g.open('port')}:(panel==='carnival'||panel==='season')?()=>g.open('events'):sourceBack?()=>g.open(sourceBack):returnToQuest?()=>{setQuestDestination(null);g.open('quests')}:panel==='lair'?()=>g.open('adventure'):panel==='hero-path'?()=>g.open('quests'):backTarget(panel)?goBack:undefined)} backLabel={gearBack?'← Назад':panel==='workshops'?'В кузницу':returnToHarbor?'‹ В гавань':(panel==='carnival'||panel==='season')?'К событиям':sourceBack?'Назад':returnToQuest?'К заданию':panel==='lair'?'К приключениям':panel==='hero-path'?'К заданиям':backTarget(panel)?'‹ Назад':undefined} title={slot?slotNames[slot]:titles[panel]??(panel.startsWith('source:')?sourceTitle(panel.split(':')[1]):panel)} rarity={item?.rarity} footer={panel==='menu'||panel==='arena'?null:<footer className={`modal-footer ${panel==='item'&&item?'item-footer':''}`}>{panel==='item'&&item&&<ItemDecisions key={item.id} item={item} p={p} isTrophy={isTrophy} onRewardResolved={finish}/>}<div className="footer-wallet"><span><Icon name="coins"/>{fmt(p.gold)}</span><span><Icon name="gem"/>{fmt(p.gems)}</span><button onClick={()=>g.open(null)}><Icon name="axes"/>К бою</button></div></footer>}><ForgeEcho/>
- {panel==='controls'&&<><p>Нажмите топоры для запуска путешествия. По умолчанию герой сам идёт после победы и ждёт топоры после смерти. Скорость, навыки и условия остановки настраиваются через кнопку автобоя. Меню временно ставит активный бой на паузу.</p><Action onClick={()=>{battle?.toggle();g.open(null)}}>{g.battle.running?'Остановить':'Продолжить'} бой</Action><Action onClick={()=>g.configure({auto:!g.auto})}>Auto навыков: {g.auto?'ВКЛ':'ВЫКЛ'}</Action><Action onClick={()=>g.configure({speed:g.speed===1?2:1})}>Скорость: x{g.speed}</Action><Action onClick={()=>g.open('autobattle')}>Настройки автобоя</Action>{skillData.map((skill,i)=><Action key={skill.name} disabled={!g.battle.running||g.battle.cooldowns[i]>0} onClick={()=>battle?.skill(i)}>{skill.name} {g.battle.cooldowns[i]>0?Math.ceil(g.battle.cooldowns[i])+' сек':''}</Action>)}</>}
+ {panel==='controls'&&<><p>При входе герой сам продолжает поход, топоры ставят паузу и снимают её. По умолчанию герой сам идёт после победы и ждёт топоры после смерти. Скорость, навыки и условия остановки настраиваются через кнопку автобоя. Меню временно ставит активный бой на паузу.</p><Action onClick={()=>{battle?.toggle();g.open(null)}}>{g.battle.running?'Остановить':'Продолжить'} бой</Action><Action onClick={()=>g.configure({auto:!g.auto})}>Auto навыков: {g.auto?'ВКЛ':'ВЫКЛ'}</Action><Action onClick={()=>g.configure({speed:g.speed===1?2:1})}>Скорость: x{g.speed}</Action><Action onClick={()=>g.open('autobattle')}>Настройки автобоя</Action>{skillData.map((skill,i)=><Action key={skill.name} disabled={!g.battle.running||g.battle.cooldowns[i]>0} onClick={()=>battle?.skill(i)}>{skill.name} {g.battle.cooldowns[i]>0?Math.ceil(g.battle.cooldowns[i])+' сек':''}</Action>)}</>}
  {panel==='equipment'&&<><HeroPortrait p={p} compact/>{(()=>{const plan=bestUpgrades(p);return plan.length?<><Action onClick={()=>g.equipBest()}>Надеть лучшее · {plan.length} {plan.length===1?'вещь':plan.length<5?'вещи':'вещей'}</Action><p className="hint">Берёт из рюкзака самые сильные вещи. Старые возвращаются в рюкзак; именные трофеи не заменяются.</p></>:<p className="hint">Сила героя {fmt(s.cp)} · в рюкзаке нет вещей сильнее надетых.</p>})()}<div className="equipment-ledger">{slots.map(slot=>{const worn=p.equipment[slot],better=bestUpgrade(p,slot);return <Row key={slot} icon={gearIcon(slot,worn)} title={slotNames[slot]} detail={worn?`${rarityNames[worn.rarity]} · ур.${worn.level} · +${worn.upgrade}${better?` · ↑ в рюкзаке +${better.gain} силы`:''}`:better?`Не надето · ↑ в рюкзаке +${better.gain} силы`:'Не надето'}><Action kind={better?'':'secondary'} onClick={()=>g.open(slot==='wings'&&!p.equipment.wings&&!better?'wings':`gear:${slot}`)}>{better?'Заменить':'Открыть'}</Action></Row>})}</div></>}
  {panel==='hero'&&(()=>{const goal=xpNeeded(p.level),points=p.level-1-p.talents.reduce((a,b)=>a+b,0);return <>
   <section className="hero-sheet" aria-label="Герой">
@@ -434,8 +466,19 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
  {panel==='quests'&&<>
   <GameTabs label="Журнал героя" value={journal} items={[['tasks','Задания'],['path','Путь героя'],['achievements','Достижения']]} onChange={setJournal}/>
   {journal==='tasks'&&<>
+   {questStep&&<NextHeroStep p={p} step={questStep} onAction={step=>{
+    if(step.kind==='trophy'&&step.itemId){g.select(step.itemId);return}
+    if(step.kind==='chapter'){g.claim('mission',p.mission);return}
+    if(step.kind==='gift'){goFromQuest('rewards');return}
+    if(step.kind==='daily'||step.kind==='weekly'){
+     setQuestTab(step.kind==='daily'?'day':'week');
+     requestAnimationFrame(()=>document.querySelector('.quest-board')?.scrollIntoView({block:'start'}));
+     return;
+    }
+    g.open(null);
+   }}/>}
    {currentLegend&&<PanelIntro icon="map" title={currentLegend}>Шесть регионов открываются снова, с более сильными врагами. Продолжайте поход: проходите волны, побеждайте боссов и забирайте награды за этапы.</PanelIntro>}
-   {chapterReward}
+   {questStep?.kind!=='chapter'&&chapterReward}
    <FirstRegionTip p={p} onOpen={()=>goFromQuest('relic')}/>
    <QuestBoard p={p} tab={questTab} setTab={setQuestTab} onGo={goFromQuest}/>
    <details className="saga-disclosure"><summary><Icon name="map"/><span>Цели охоты и источники добычи</span></summary><HuntGoals p={p}/></details>
@@ -446,6 +489,16 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
   {journal==='achievements'&&<><QuestBoard p={p} tab="mastery" setTab={setQuestTab} onGo={goFromQuest}/><details className="saga-disclosure"><summary><Icon name="book"/><span>Летопись</span></summary><Chronicle/></details></>}
  </>}
  {panel==='rewards'&&<><DailyRewards p={p}/><AdOffer place="daily" label="Добавка к дару дня · реклама по желанию"/></>}
+ {panel==='midnight'&&<MidnightPanel p={p} onShare={['telegram','web'].includes(platform().id)?text=>{
+  const url=greetingUrl(text),app=tg();
+  if(app?.openTelegramLink)app.openTelegramLink(url);else window.open(url,'_blank','noopener,noreferrer');
+ }:undefined} onGo={path=>{
+  if(path==='hero'||path==='finale'){battle?.startTroll(path==='finale');return}
+  // «В бой» starts at once: the fight already chosen goes on, any other one gives way to the chapter.
+  if(battle&&(battle.pendingMode||battle.mode!=='campaign'&&(path==='seeker'||battle.mode==='arena')))battle.challenge();
+  g.open(null);
+  if(battle&&!battle.running)battle.toggle();
+ }}/>}
  {panel==='events'&&<SoloEvents p={p}/>}
  {panel==='season'&&<SeasonRewards p={p}/>}
  {panel==='carnival'&&<CarnivalPanel/>}
@@ -455,10 +508,10 @@ function Panel({questTab,setQuestTab}:{questTab:QuestTab;setQuestTab:(tab:QuestT
  {panel==='workshops'&&<Recipes p={p} onFreeSpace={freeSpace} workshop/>}
  {panel==='port'&&<div className={harborHelp?'harbor-workspace guide-open':'harbor-workspace'}>
   <div className="harbor-map">
-  <HarborScene view="port" ships={fleet.ships} badges={!communityEnabled&&claimable>0?{shipyard:'+'+claimable}:undefined} onNavigate={destination=>{setRealmFromHarbor(destination==='realm');g.open(destination)}}/>
+  <HarborScene view="port" ships={fleet.ships} badges={showLocalFleet&&claimable>0?{shipyard:'+'+claimable}:undefined} onNavigate={destination=>{setRealmFromHarbor(destination==='realm');g.open(destination)}}/>
   <button type="button" className="harbor-help" aria-expanded={harborHelp} aria-label="Что такое Верфь, Тёмная энергия и Камни" onClick={()=>setHarborHelp(v=>!v)}>{harborHelp?'×':'?'}</button>
   <ul className="harbor-guide" id="harbor-guide">
-   <li><button type="button" onClick={()=>g.open('shipyard')}><Icon name="red-diamond"/><span><b>Верфь{!communityEnabled&&claimable>0?` · +${claimable}`:''}</b><small>{`Рубины Верфи · ${SHIP_RULES.sealPrice} → 1 печать`}</small></span></button></li>
+   <li><button type="button" onClick={()=>g.open('shipyard')}><Icon name="red-diamond"/><span><b>Верфь{showLocalFleet&&claimable>0?` · +${claimable}`:''}</b><small>{`Рубины Верфи · ${SHIP_RULES.sealPrice} → 1 печать`}</small></span></button></li>
    <li><button type="button" onClick={()=>g.open('darkgear')}><Icon name="essence"/><span><b>Тёмная энергия</b><small>Свои 12 слотов · из Царства тьмы</small></span></button></li>
    <li><button type="button" onClick={()=>g.open('gems')}><Icon name="gem"/><span><b>Камни</b><small>В гнёзда 12 основных слотов</small></span></button></li>
   </ul>

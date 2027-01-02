@@ -1,4 +1,5 @@
 // Fetch the official SDK over HTTPS. No fake globals.
+const startBattle=require('./start-battle.cjs');
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {budget}=require('./portal-real-budget.cjs');
 const target=process.env.VVR_PORTAL_PREVIEW;
@@ -65,7 +66,7 @@ const base='http://127.0.0.1:18796/',origin=new URL(base).origin,sdkUrl=urls[tar
    assert.equal(await shop.locator('a[href*="t.me"]').count(),0);
    await shop.locator('button.close').click();await shop.waitFor({state:'hidden'});
    console.log(target,'portal-only menu and shop smoke OK');
-   await page.locator('button.central').click();
+   await startBattle(page);
    await page.waitForFunction(()=>window.__VVR_PORTAL_TEST__().running,{},{timeout:10000});
    if(target!=='playgama')await page.waitForFunction(event=>window.__VVR_PORTAL_TEST__().events.includes(event),target==='gamepix'?'gameStart':'gameplayStart');
    measure('mobile 390x844 first gameplay (includes menu/shop smoke)');
@@ -93,7 +94,7 @@ const base='http://127.0.0.1:18796/',origin=new URL(base).origin,sdkUrl=urls[tar
     // Simulate another writer visible to the same REAL SDK (fresh isolated browser context only).
     const other=JSON.stringify({...setting,language:setting.language==='ru'?'en':'ru'});
     await page.evaluate(async({key,other})=>window.bridge.storage.set([key],[other]),{key,other});
-    await page.locator('button.central').click();
+    await startBattle(page);
     await page.waitForFunction(()=>window.__VVR_PORTAL_TEST__?.().storage?.phase==='conflict'||window.__VVR_SDK_BOOT__?.error,{},{timeout:30000});
     const conflict=await page.evaluate(async key=>({state:window.__VVR_PORTAL_TEST__(),wire:(await window.bridge.storage.get([key],false))[0]}),key);
     assert.equal(conflict.state.storage.phase,'conflict');assert.equal(conflict.state.interactive,false);assert.equal(conflict.wire,other);

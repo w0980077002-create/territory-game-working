@@ -35,6 +35,7 @@ const dailyReceipts = (p: Player) => {
   return Array.isArray(days) ? days.filter(day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)) : [];
 };
 
+export const hasReceivedDailyGift = (p: Player) => /^\d{4}-\d{2}-\d{2}$/.test(p.daily) || dailyReceipts(p).length > 0;
 export const dailyGiftReceived = (p: Player, day: string) => p.daily === day || dailyReceipts(p).includes(day);
 
 export function dailyCalendar(p: Player, now = Date.now()) {

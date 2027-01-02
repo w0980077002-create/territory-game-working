@@ -11,6 +11,10 @@ export interface CrazyGamesLifecycleSdk {
   loadingStop():void;
   gameplayStart():void;
   gameplayStop():void;
+  /** The player's own choice on CrazyGames; it outranks the sound button of the game. */
+  settings?:{muteAudio?:boolean};
+  addSettingsChangeListener?(listener:(settings:{muteAudio?:boolean})=>void):void;
+  removeSettingsChangeListener?(listener:(settings:{muteAudio?:boolean})=>void):void;
  };
 }
 type State='idle'|'loading'|'playing'|'failed'|'disposed';

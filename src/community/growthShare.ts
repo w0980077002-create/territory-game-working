@@ -21,6 +21,9 @@ export function arenaInviteUrl(link:string,lang:ShareLang){
  return 'https://t.me/share/url?'+new URLSearchParams({url:link,text});
 }
 
+/** An ordinary chat message with the public address of the game: no personal data, no referral, no reward. */
+export const greetingUrl=(text:string)=>'https://t.me/share/url?'+new URLSearchParams({url:gameUrl,text});
+
 function premium(initData:string){
  try{return JSON.parse(new URLSearchParams(initData).get('user')??'null')?.is_premium===true}
  catch{return false}

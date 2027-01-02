@@ -1,10 +1,15 @@
 /* CrazyGames candidate only. Original portrait art, game controls, slots and code remain unchanged. */
+/* Required for touch screens: a long press must not select the game. Fields stay selectable. */
+body {-webkit-user-select:none;user-select:none}
+:is(input,textarea) {-webkit-user-select:text;user-select:text}
 /* Logical coordinates are measured before .game's uniform transform. */
 .game :is(.hud .avatar>span,.hud .power-face,.hud .currency b,.hud .name,.hud .name span,.stage h1,.stage h1 strong,.side>span:last-child,.hud-mail>span,.battle-status,.battle-status small,.hp-track>b,.level-diamond,.gear-face>span,.gear-face>span>b,.gear-face>span>i,.mission b,.mission span,.mission small,.quick-speed,.bottom>button>span,.horn-counter,.horn-counter small,.potion-cost,.orb>span,.battle-cry>b,.treasure-chest-timer) {
  font-size:max(24px,calc(11px / var(--game-scale)))!important;
 }
 .game :is(.side>span:last-child,.gear-face>span,.mission b,.mission span,.battle-status) { white-space:normal;overflow-wrap:anywhere; }
 .game .gear-face>span { line-height:1.06; }
+.game .encounter-ribbon :is(small,span) {font-size:max(22px,calc(11px / var(--game-scale)))}
+.game :is(.side-medal>i,.treasure-chest-badge) {font-size:max(16px,calc(11px / var(--game-scale)))}
 .game .stage h1 strong {font-size:max(31px,calc(11px / var(--game-scale)))!important}
 .game .modal-shade .modal {max-height:calc(100% - 24px)}
 /* Saga panels are rendered in a portal outside the scaled game. */
@@ -44,4 +49,7 @@
  .game .modal-shade .modal {max-width:1320px;max-height:900px}
  .game .toast {left:140px;right:1014px;max-height:none}
  .game .storage-error {left:140px;right:1014px}
+}
+@media(max-width:340px){
+ .treasure-shop .shop-tabs>button {padding-inline:0;letter-spacing:-.35px}
 }

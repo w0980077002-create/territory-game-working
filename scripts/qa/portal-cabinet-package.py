@@ -1,19 +1,23 @@
 """Conservative preflight + deterministic root-level ZIP. Not platform approval."""
 import hashlib, json, os, pathlib, re, zipfile
 from portal_third_party_check import FONT_FILES, RELEASE_FONT_FILES, verify_dir, verify_zip
+from portal_guest_check import verify_no_guest
 target=os.environ["VVR_PORTAL_PREVIEW"]
 release=os.environ.get("VVR_PORTAL_MODE")=="release"
+upload=os.environ.get("VVR_PORTAL_MODE")=="player"  # clean CrazyGames package for real players
+assert not upload or target=="crazygames", "Player package here is CrazyGames only"
 assert not release or target=="playgama", "Public package is prepared for Playgama only"
-fonts=RELEASE_FONT_FILES if release else FONT_FILES
-label="PUBLIC" if release else "CABINET-QA-ONLY"
-namespace="lootborn-portal-release-v1:" if release else "lootborn-portal-cabinet-v1:"
+player=release or target=="crazygames"  # approved heroes and recorded sound
+fonts=RELEASE_FONT_FILES if player else FONT_FILES
+label="PUBLIC" if release else "UPLOAD" if upload else "CABINET-QA-ONLY"
+namespace="lootborn-portal-release-v1:" if release or upload else "lootborn-portal-cabinet-v1:"
 progress="vvr_progress_v1" if release else "vvr_cabinet_progress_v1"
 urls={
     "crazygames":"https://sdk.crazygames.com/crazygames-sdk-v3.js",
     "gamepix":"https://integration.gamepix.com/sdk/v3/gamepix.sdk.js",
     "playgama":"https://bridge.playgama.com/v2/stable/playgama-bridge.js",
 }
-root=pathlib.Path(".tmp/portal-release" if release else ".tmp/portal-cabinet")/target
+root=pathlib.Path(".tmp/portal-release" if release else ".tmp/portal-player" if upload else ".tmp/portal-cabinet")/target
 output=pathlib.Path(".tmp/cabinet-packages")
 output.mkdir(exist_ok=True)
 archive=output/f"VVR-{target}-{label}.zip"
@@ -32,9 +36,11 @@ if release:
     assert tag in html and html.count(f'src="{urls[target]}"')==1, "Bridge must be the first script of <head>, not deferred"
     assert not re.search(r'<link[^>]+href="\./assets/',html), "Game styles must wait for Bridge"
     assert all(p.relative_to(root).as_posix().isascii() and " " not in p.name for p in files), "Latin paths only"
+elif upload:
+    assert not re.search(r"QA|TEST ONLY|Content-Security-Policy",html) and "<title>VIKING VS ROME</title>" in html, "QA fence left in the player page"
 else:
     assert "CABINET QA ONLY" in html and "REAL SDK LOCAL TEST ONLY" not in html
-assert f'data-target="{target}"' in html and 'data-mode="'+("release" if release else "cabinet")+'"' in html
+assert f'data-target="{target}"' in html and 'data-mode="'+("release" if release else "player" if upload else "cabinet")+'"' in html
 assert html.count("data-sdk=")==1 and f'data-sdk="{urls[target]}"' in html
 assert release or not re.search(r'<script[^>]+src="https?://',html), "Unexpected eager external script"
 entry=re.search(r'data-entry="(\./assets/[^"]+)"',html)
@@ -59,6 +65,7 @@ if release:
     for p in game_js:
         for marker in ("localStorage","sessionStorage","indexedDB","createOscillator"):
             if marker in p.read_text(): failures.append((p.name,marker))
+if player:
     music=[f"music_{mood}.mp3" for mood in ("city","tense","boss")]
     absent=[name for name in music if not (root/"audio"/name).is_file()]
     heroes={name:(root/"art"/f"{name}.webp").read_bytes()==(pathlib.Path("public/art")/f"{name}.webp").read_bytes() for name in ("winged_helmet_warrior","strongman_boulder","whitebeard_mage")}
@@ -66,10 +73,11 @@ if release:
     assert all(name in art["clips"] and not same for name,same in heroes.items()), "Old drawing left for a redrawn hero"
     assert all((root/"art"/f"run-{name}.webp").read_bytes()!=(pathlib.Path("public/art")/f"run-{name}.webp").read_bytes() for name in heroes), "Old run drawing left"
     assert (root/"art/animation-allies.webp").read_bytes()!=pathlib.Path("public/art/animation-allies.webp").read_bytes(), "Old shared atlas left"
+    verify_no_guest(root)
     if absent: print("NOT READY FOR UPLOAD, music missing:",", ".join(absent))
 for p in game_js:
     content=p.read_text()
-    for marker in ("__VVR_PORTAL_TEST__", "__lootborn", "lootborn-portal-sdk-test-v1:", "vvr_sdk_test_progress_v1")+(("lootborn-portal-cabinet-v1:","vvr_cabinet_progress_v1","Playgama: save") if release else ()):
+    for marker in ("__VVR_PORTAL_TEST__", "__lootborn", "lootborn-portal-sdk-test-v1:", "vvr_sdk_test_progress_v1")+(("lootborn-portal-cabinet-v1:","vvr_cabinet_progress_v1","Playgama: save") if release else ("lootborn-portal-cabinet-v1:",) if upload else ()):
         if marker in content: failures.append((p.name,marker))
     # Actual provider endpoints, not dormant enum strings or arbitrary text labels.
     for host in re.findall(r'https?://([A-Za-z0-9.-]+)',content):
