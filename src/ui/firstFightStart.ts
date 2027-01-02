@@ -4,6 +4,8 @@ import {isolatedProfile} from '../core/profile';
 
 /** How long a player may look at the still scene before the march starts by itself. */
 export const FIRST_FIGHT_AUTOSTART_MS=3500;
+/** A brand-new hero has nothing to look up yet: the very first march starts almost at once. */
+export const NEW_HERO_AUTOSTART_MS=900;
 /** A finger already on its way to the start button must not pause the march that has just begun by itself. */
 export const AUTOSTART_TAP_GUARD_MS=1500;
 /** Test heroes keep a still scene unless a check asks for the players' behaviour with `&autostart`. */
@@ -19,7 +21,7 @@ export const lateStartTap=(target:EventTarget|null,now=performance.now())=>
  * already read) and only until the first march of this launch: a player who pauses stays paused. `Battle.resume` keeps
  * its own guards for saves and windows.
  */
-export function useFirstFightStart(waiting:boolean,running:boolean){
+export function useFirstFightStart(waiting:boolean,running:boolean,newHero=false){
  const marched=useRef(false);
  useEffect(()=>{if(running)marched.current=true},[running]);
  useEffect(()=>{
@@ -30,7 +32,7 @@ export function useFirstFightStart(waiting:boolean,running:boolean){
    clearInterval(timer);
    battle?.resume();
    if(battle?.running)startedAt=performance.now();
-  },FIRST_FIGHT_AUTOSTART_MS);
+  },newHero?NEW_HERO_AUTOSTART_MS:FIRST_FIGHT_AUTOSTART_MS);
   return()=>clearInterval(timer);
- },[waiting]);
+ },[waiting,newHero]);
 }

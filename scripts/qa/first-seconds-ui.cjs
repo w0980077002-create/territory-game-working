@@ -5,16 +5,17 @@ const base=process.env.BASE_URL||'http://127.0.0.1:5173/',output=process.env.OUT
 async function scenario(browser,width,height,lang){
  const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true}),errors=[];
  await context.route('https://telegram.org/**',route=>route.abort());await context.addInitScript(lang=>localStorage.setItem('vvr-lang',lang),lang);
- const launch=async()=>{
+ const launch=async panel=>{
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(base+'?testProfile=newcomer&autostart');await page.waitForFunction(()=>window.__lootborn?.battle);
+  await page.goto(base+'?testProfile=newcomer&autostart');
+  // The very first march begins within a second, so the window opens in the same step.
+  await page.waitForFunction(panel=>{const game=window.__lootborn;if(!game?.battle)return false;if(panel)game.useGame.getState().open(panel);return true},panel,{polling:20});
   await page.locator('.battle-status.first-start').waitFor();return page;
  };
  const running=page=>page.evaluate(()=>window.__lootborn.battle.running);
  try{
   // An open window holds the start; closing it lets the march begin.
-  const page=await launch();
-  await page.evaluate(()=>window.__lootborn.useGame.getState().open('quests'));
+  const page=await launch('quests');
   await page.waitForTimeout(4500);assert.equal(await running(page),false,'nothing starts behind a window');
   await page.locator('.modal-header .close').first().tap();
   await page.locator('button.central[aria-pressed=true]').waitFor({timeout:8000});
@@ -29,6 +30,7 @@ async function scenario(browser,width,height,lang){
   const again=page.locator('.battle-status.first-start'),go=page.locator('button.central[aria-pressed=true]');
   await again.tap();await go.waitFor();
   await page.waitForFunction(()=>window.__lootborn.useGame.getState().p.kills>0,null,{timeout:60000});
+  assert.equal(await page.evaluate(()=>window.__lootborn.useGame.getState().p.world.counts.cache),1,'the dog digs up the first find');
   await page.locator('button.central').tap();await page.locator('button.central[aria-pressed=false]').waitFor();
   assert.equal((await again.innerText()).trim(),lang==='en'?'Continue the battle':'Продолжить бой');
   const button=await again.boundingBox();assert.ok(button.height>=43&&button.x>=0&&button.x+button.width<=width,JSON.stringify(button));

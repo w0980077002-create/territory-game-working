@@ -172,8 +172,16 @@ export class WorldDirector {
   const b=this.b;this.relief=1;if(b.boss){this.bossFree=1;b.brain.play('goose','loop',1.3);b.brain.emote('goose','♪',1.8);b.brain.play('dog','cheer',1.4);b.brain.emote('dog','♥',1.8)}else if(Math.random()<.5)b.brain.play('dog','cheer',.9);else b.brain.play('goose','loop',1.1);
   if(!this.campaign()){this.ambush='';return}
   let out:Outcome|null=null;const ambushed=this.ambush==='sprung';this.ambush='';
-  useGame.getState().mutate(p=>{out=afterVictory(p,b.stage,b.wave,ambushed)});
+  // The very first march is too short for a card: the dog digs that find up after the first victory, once, for the same reward.
+  let find:Outcome|null=null;const plan=legOf(b.stage,b.wave)===FIRST_LEG?planLeg(useGame.getState().p.world,1,1):null;
+  useGame.getState().mutate(p=>{if(plan)find=settle(p,plan,'act');out=afterVictory(p,b.stage,b.wave,ambushed)});
+  if(find)this.dig(plan!,find);
   for(const [n,line] of ((out as Outcome|null)?.lines??[]).entries())b.effect(430,455+n*30,line,'#ffe08a',24);this.announce(out);this.publish(true);
+ }
+ private dig(plan:LegPlan,find:Outcome){
+  const b=this.b,x=b.heroX+175;b.brain.play('dog','dig',1.65,x-58);b.brain.emote('dog','♥',1.6);this.sfx('bark');this.sfx('dig');this.sfx('coin');
+  this.life.puff(x-30,752,'#f4fbff',12,150,170);b.burst(x,728,'#ffe08a',16);
+  for(const [n,line] of [plan.variant.done,...find.lines].entries())b.effect(450,385+n*30,line,'#ffe08a',24);this.announce(find);
  }
  /** Count a team/tactic achievement. Rare by design (cooldown-gated callers). */
  count(key:'dive'|'guard'|'rescue'|'interrupt'){if(this.b.mode===TROLL_MODE)return;const out:Outcome={lines:[],feats:[]};useGame.getState().mutate(p=>{const gold=p.gold,gems=p.gems;out.feats=bump(p,key);if(this.b.mode==='darkness')bankRealmBonus(p,p.gold-gold,p.gems-gems,out.feats.map(f=>f.title))});if(this.b.mode!=='darkness')this.announce(out)}

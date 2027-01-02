@@ -4,6 +4,7 @@ import {Battle} from '../src/game/Battle';
 import {freshPlayer,useGame} from '../src/core/store';
 import {freshWorld} from '../src/core/world';
 import {planLeg,settle} from '../src/game/WorldEvents';
+import {FIRST_MARCH,newJourney,validJourney} from '../src/game/Journey';
 Object.defineProperty(globalThis,'Image',{value:class {src='';complete=false;naturalWidth=0}});
 Object.defineProperty(globalThis,'requestAnimationFrame',{value:()=>1});
 Object.defineProperty(globalThis,'cancelAnimationFrame',{value:()=>{}});
@@ -23,23 +24,36 @@ function walk(b:Battle,answer?:string,wait=0){
  assert.equal(b.phase,'fight');return {t,asked};
 }
 
-test('a new hero meets the first enemy within nine seconds without touching the find',()=>{
+/** The first march as it was before it became short; heroes saved on it may still come back. */
+function oldRoad(){const b=scene();Object.assign(b.journey,{worldX:375,cameraX:0});b.director.begin();return b}
+const win=(b:Battle)=>{b.units.forEach(u=>u.hp=0);b.victory()};
+const expectedFind=()=>{const p=freshPlayer(),before=p.gold;settle(p,planLeg(p.world,1,1)!,'act');return p.gold-before};
+
+test('a new hero meets the first enemy within three seconds and sees no card on the way',()=>{
  const b=scene();b.toggle();const {t,asked}=walk(b);
- assert.ok(asked<.1,'the find is offered from the first step: '+asked);
- assert.ok(t<9,'first fight after '+t.toFixed(1)+' s');b.destroy();
+ assert.equal(asked,-1);assert.ok(t<3,'first fight after '+t.toFixed(1)+' s');
+ assert.ok(b.units.every(u=>u.worldX!>b.journey.worldX));b.destroy();
 });
-test('the first find pays exactly what it always paid, once, and is dug up at its place',()=>{
- const expected=freshPlayer();settle(expected,planLeg(expected.world,1,1)!,'act');
- const b=scene();b.toggle();const before=useGame.getState().p;b.update(step,step);b.director.choose('act');b.director.choose('act');
- assert.equal(useGame.getState().p.gold-before.gold,expected.gold-freshPlayer().gold);
- assert.equal(useGame.getState().p.horn,expected.horn);
- b.update(.3,.3);assert.equal(b.director.t,0,'no digging on the way');
- const gold=useGame.getState().p.gold;walk(b);assert.equal(useGame.getState().p.gold,gold);b.destroy();
+test('the first find is dug up after the first victory: the old reward, once',()=>{
+ const find=expectedFind();assert.ok(find>0);
+ const without=scene();useGame.getState().mutate(p=>{settle(p,planLeg(p.world,1,1)!,'pass')});without.toggle();walk(without);let gold=useGame.getState().p.gold;win(without);const plain=useGame.getState().p.gold-gold;without.destroy();
+ useGame.setState({p:freshPlayer()});const b=scene();b.toggle();walk(b);gold=useGame.getState().p.gold;win(b);
+ const p=useGame.getState().p;assert.equal(p.gold-gold,plain+find);assert.equal(p.world!.counts.cache,1);assert.equal(planLeg(p.world,1,1),null);
+ gold=p.gold;win(b);b.director.onVictory();assert.equal(useGame.getState().p.gold,gold);
+ b.checkpoint();b.destroy();const again=scene();again.director.onVictory();assert.equal(useGame.getState().p.gold,gold);assert.equal(useGame.getState().p.world!.counts.cache,1);again.destroy();
 });
-test('a reload while the first find is offered keeps the offer and its remaining time',()=>{
- const b=scene();b.toggle();for(let i=0;i<60;i++)b.update(step,step);b.checkpoint();b.destroy();
- const c=scene();assert.equal(c.director.state,'decide');assert.ok(c.director.t>.9&&c.director.t<1.1);c.toggle();
- assert.ok(walk(c).t<8);c.destroy();
+test('a hero saved on the old first road keeps the card, and its answer is never paid twice',()=>{
+ for(const answer of ['act','pass']){
+  useGame.setState({p:freshPlayer()});const start=useGame.getState().p.gold;
+  const a=oldRoad();a.toggle();for(let i=0;i<60;i++)a.update(step,step);a.checkpoint();a.destroy();
+  const b=scene();assert.equal(b.director.state,'decide');assert.ok(b.director.t>.9&&b.director.t<1.1);b.toggle();
+  b.director.choose(answer);b.director.choose('act');assert.equal(useGame.getState().p.gold-start,answer==='act'?expectedFind():0);
+  const counts=useGame.getState().p.world!.counts.cache??0;assert.ok(walk(b).t<9);win(b);assert.equal(useGame.getState().p.world!.counts.cache??0,counts);b.destroy();
+ }
+});
+test('the short road belongs to the very first march only',()=>{
+ for(const [stage,wave] of [[1,2],[1,5],[2,1],[30,3]]){const j=newJourney(stage,wave);assert.equal(j.targetX-j.worldX,675)}
+ const first=newJourney();assert.equal(first.targetX-first.worldX,FIRST_MARCH);assert.ok(validJourney(first));
 });
 test('on stage 1 an unanswered question never makes the party stand still',()=>{
  const stage=1;for(const wave of [2,3,4]){

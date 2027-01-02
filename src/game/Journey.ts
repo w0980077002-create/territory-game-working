@@ -8,9 +8,11 @@ export const SITE_SPACING=1400;
 export const FIRST_SITE=1050;
 export const FOLLOW_X=375;
 export const districts=['Драконьи ворота','Торговый посад','Мост над ущельем','Рунная роща','Цитадель Бездны'] as const;
+/** The very first march is short: a newcomer meets the enemy in about two seconds, later marches keep their length. */
+export const FIRST_MARCH=230;
 export const siteX=(index:number)=>FIRST_SITE+Math.max(0,index)*SITE_SPACING;
 export function newJourney(stage=1,wave=1,arrived=false):JourneyState{
- const index=Math.max(0,(stage-1)*5+wave-1),targetX=siteX(index),worldX=arrived?targetX:Math.max(FOLLOW_X,targetX-675),cameraX=Math.max(0,worldX-FOLLOW_X);
+ const index=Math.max(0,(stage-1)*5+wave-1),targetX=siteX(index),worldX=arrived?targetX:Math.max(FOLLOW_X,targetX-(index?675:FIRST_MARCH)),cameraX=Math.max(0,worldX-FOLLOW_X);
  return {version:1,worldX,worldY:805,cameraX,velocity:0,distance:0,encounterIndex:index,targetX,goose:{worldX:cameraX+213,worldY:588,speed:0},dog:{worldX:cameraX+205,worldY:801,speed:0}};
 }
 export function validJourney(value:unknown):value is JourneyState{
