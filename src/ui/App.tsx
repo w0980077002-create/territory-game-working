@@ -307,7 +307,7 @@ export default function App(){
  const undecided=useSaveChoice(s=>!!s.undecided);
  // Every hero marches on at launch. A trophy left from last time goes to the backpack, as it does on the march;
  // without «Авто-переход после победы» the hero waits for the axes, as the player asked.
- useFirstFightStart(halted&&(firstStart||g.continueOnVictory)&&cloudRead&&!undecided&&!g.panel&&!g.selected,b.running);
+ useFirstFightStart(halted&&(firstStart||g.continueOnVictory)&&cloudRead&&!undecided&&!g.panel&&!g.selected,b.running,firstStart);
  // A newcomer wears the first finds with one tap on the way between fights; the place is that of «Начать первый бой».
  const wearFinds=newcomer(p)&&upgrades.length>0&&b.running&&b.mode==='campaign'&&(b.phase==='walk'||b.phase==='victory')&&!trophy&&!g.panel
   ?upgrades.reduce((worn,{slot,item})=>({...worn,[slot]:item}),p.equipment):undefined;
