@@ -3,6 +3,7 @@ import balance from '../../config/test-balance.v1.json';
 
 const {offline_accrual_limit_hours,mine_collect_cooldown_seconds}=balance.resource_test_settings;
 export const mineBufferHours=offline_accrual_limit_hours;
+export const mineWaitMs=mine_collect_cooldown_seconds*1000;
 
 const bufferSeconds=mineBufferHours*3600;
 
