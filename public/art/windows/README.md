@@ -8,3 +8,5 @@ These assets are original generated illustrations for VIKING VS ROME: LOOTBORN S
 - `separator.svg`: original lightweight carved braid separator, authored for the altar/store boundary.
 
 Generated PNG source paintings remain unchanged in the session Library/workspace (`generated_images/exec-6a1597b7-0438-423f-8557-777e38ff7842.png`, `exec-4d449261-e056-4afd-9a85-e387767fde2d.png`, `exec-24088b2d-4d71-492a-b2b1-97e8a70f8f73.png`). WebP delivery copies were transcoded with FFmpeg, quality 88/90. Scenery contains no characters; the approved game cast is overlaid from its original assets. Subtle light/smoke/reflection effects respect reduced motion. Nothing in this directory affects gameplay state, prices or formulas.
+
+`harbor-mine.webp` (#81, L01): the Northern Mine for the harbor painting. Built by `scripts/art/build-harbor-mine.py` only from this project's own pictures: rock, timber, lantern and planks of `harbor.webp`, the villager, chest and barrel of `living/props.webp`, the Senior Driller of `animation-bosses.webp`, the smith, the dog and the currency icons. Atlas places: `src/data/harbor-mine.json`. Loaded with the harbor window, not at launch.

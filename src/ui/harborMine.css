@@ -1,0 +1,166 @@
+/* Northern Mine and the working harbour. Only transform, opacity and sprite steps move; everything stops with the window,
+   in a hidden tab (the browser pauses CSS animations), with reduced motion and on slow-update screens. */
+.harbor-world { position: absolute; inset: 0; background: inherit; transform-origin: 0 85%; transition: transform .65s cubic-bezier(.3,.8,.3,1); }
+.harbor-scene[data-view=mine] .harbor-world { transform: scale(2.1); }
+.harbor-mine, .harbor-dog, .harbor-shipwright, .mine-cart-route, .mine-cart { position: absolute; inset: 0; pointer-events: none; }
+.mine-sprite { position: absolute; transform: translate(-50%,-100%); background-image: url('../../public/art/windows/harbor-mine.webp'); background-repeat: no-repeat; }
+.mine-miner { animation: mine-swing 2.4s steps(1,end) infinite; }
+@keyframes mine-swing {
+  0%, 74%, 100% { background-position-x: var(--at); }
+  10% { background-position-x: calc(var(--at) + var(--frame)); }
+  18% { background-position-x: calc(var(--at) + 2*var(--frame)); }
+  25% { background-position-x: calc(var(--at) + 3*var(--frame)); }
+  33% { background-position-x: calc(var(--at) + 4*var(--frame)); }
+  45% { background-position-x: calc(var(--at) + 5*var(--frame)); }
+  49% { background-position-x: calc(var(--at) + 6*var(--frame)); }
+  60% { background-position-x: calc(var(--at) + 7*var(--frame)); }
+}
+.mine-driller { animation: mine-run .56s steps(4) infinite; }
+@keyframes mine-run { to { background-position-x: var(--end); } }
+.mine-chips { position: absolute; }
+.mine-chips i { position: absolute; width: 3px; height: 3px; border-radius: 1px; background: #9fd2ff; opacity: 0; animation: mine-chip 2.4s linear infinite; }
+.mine-chips i:nth-child(2) { --dx: 9px; --dy: -15px; background: #fff3c4; }
+.mine-chips i:nth-child(3) { --dx: -13px; --dy: -5px; background: #b9c0d6; }
+.mine-chips i:nth-child(4) { --dx: 3px; --dy: -19px; }
+.drill-chips i { background: #ffd27a; animation: mine-drill .56s linear infinite; }
+.drill-chips i:nth-child(2) { animation-delay: -.2s; }
+.drill-chips i:nth-child(3) { animation-delay: -.38s; }
+.wood-chips i { background: #f0c584; }
+@keyframes mine-chip {
+  0%, 48% { opacity: 0; transform: none; }
+  50% { opacity: 1; transform: none; }
+  66% { opacity: .9; transform: translate(var(--dx,-9px),var(--dy,-13px)) rotate(120deg); }
+  76%, 100% { opacity: 0; transform: translate(calc(var(--dx,-9px)*1.3),4px) rotate(240deg); }
+}
+@keyframes mine-drill { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(var(--dx,8px),var(--dy,-9px)); } }
+
+/* Out of the tunnel with ore, unload at the chest, back for more. */
+.mine-cart-route { animation: mine-route 13s linear infinite; transform: translate(29.3%,72.2%); }
+@keyframes mine-route {
+  0%, 4%, 96%, 100% { transform: translate(7.7%,71%); }
+  16% { transform: translate(14.7%,71.55%); }
+  30% { transform: translate(21.7%,72.03%); }
+  44%, 58% { transform: translate(29.3%,72.2%); }
+  71% { transform: translate(21.7%,72.03%); }
+  84% { transform: translate(14.7%,71.55%); }
+}
+.mine-cart { animation: mine-tunnel 13s linear infinite; }
+@keyframes mine-tunnel { 0%, 2%, 98%, 100% { opacity: 0; } 8%, 92% { opacity: 1; } }
+.cart-empty { opacity: 0; animation: mine-unloaded 13s steps(1,end) infinite; }
+.cart-loaded { animation: mine-unload 13s steps(1,end) infinite; }
+@keyframes mine-unload { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes mine-unloaded { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+.mine-glow { position: absolute; left: 34.8%; top: 69.5%; width: 21%; height: 11%; transform: translate(-50%,-50%); opacity: 0;
+  background: radial-gradient(ellipse,#ffd66c 0,#ffb43f88 35%,transparent 68%); }
+.harbor-mine:not([data-phase=work]) .mine-glow { opacity: .8; animation: mine-glow 1.9s ease-in-out infinite alternate; }
+.harbor-mine[data-phase=work] .mine-chest { animation: mine-chest-drop 13s ease-out infinite; }
+@keyframes mine-glow { from { opacity: .45; } to { opacity: .95; } }
+@keyframes mine-chest-drop { 0%, 48%, 56%, 100% { transform: translate(-50%,-100%); } 51% { transform: translate(-50%,-100%) scale(1.06,.92); } }
+/* The store is full: the real accrual has stopped, so the crew rests until the haul is taken. */
+.harbor-mine[data-phase=full] :is(.mine-miner,.mine-driller,.mine-chips i,.mine-cart-route,.mine-cart,.cart-loaded,.cart-empty) { animation: none; }
+
+.harbor-shipwright .mine-sprite { animation: harbor-plane 3.6s steps(1,end) infinite; }
+.harbor-shipwright .wood-chips i { animation-duration: 3.6s; }
+.harbor-shipwright[data-busy] .mine-sprite, .harbor-shipwright[data-busy] .wood-chips i { animation-duration: 1.7s; }
+@keyframes harbor-plane {
+  0%, 72%, 100% { background-position-x: var(--at); }
+  14% { background-position-x: calc(var(--at) + var(--frame)); }
+  22% { background-position-x: calc(var(--at) + 2*var(--frame)); }
+  30% { background-position-x: calc(var(--at) + 3*var(--frame)); }
+  44% { background-position-x: calc(var(--at) + 4*var(--frame)); }
+  48% { background-position-x: calc(var(--at) + 5*var(--frame)); }
+  56% { background-position-x: calc(var(--at) + 6*var(--frame)); }
+  64% { background-position-x: calc(var(--at) + 7*var(--frame)); }
+}
+
+.harbor-dog { animation: dog-route 15s linear infinite; transform: translate(33%,82.3%); }
+.harbor-dog .dog-run { animation: mine-run .62s steps(8) infinite, dog-facing 15s steps(1,end) infinite, dog-away 15s steps(1,end) infinite; }
+.harbor-dog .dog-wait { opacity: 0; animation: dog-wait 15s steps(1,end) infinite, dog-breath .5s ease-in-out infinite alternate; }
+@keyframes dog-route { 0%, 100% { transform: translate(-7%,95%); } 24%, 52% { transform: translate(33%,82.3%); } 78%, 99% { transform: translate(-7%,95%); } }
+@keyframes dog-facing { 0%, 100% { transform: translate(-50%,-100%); } 52% { transform: translate(-50%,-100%) scaleX(-1); } }
+/* He waits by the lantern for a moment, then runs back. */
+@keyframes dog-away { 0%, 52%, 100% { opacity: 1; } 24% { opacity: 0; } }
+@keyframes dog-wait { 0%, 52%, 100% { opacity: 0; } 24% { opacity: 1; } }
+@keyframes dog-breath { to { transform: translate(-50%,-100%) scale(1.02,.97); } }
+
+.harbor-sparks { position: absolute; left: 33.4%; top: 42.2%; pointer-events: none; }
+.harbor-sparks i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #ffd56b; box-shadow: 0 0 4px 1px #ff9a3c; opacity: 0; animation: harbor-spark 4.8s linear infinite; }
+.harbor-sparks i:nth-child(2) { --dx: 10px; --dy: -9px; }
+.harbor-sparks i:nth-child(3) { --dx: 3px; --dy: -18px; }
+.harbor-sparks i:nth-child(4) { --dx: -5px; --dy: -7px; }
+@keyframes harbor-spark {
+  0%, 34.5%, 42%, 72.5%, 80%, 100% { opacity: 0; transform: none; }
+  35%, 73% { opacity: 1; transform: none; }
+  40%, 78% { opacity: .2; transform: translate(var(--dx,-11px),var(--dy,-14px)); }
+}
+/* Not enough gold for the next forge level: the smith keeps the fire low and works at half pace. */
+.harbor-scene[data-forge=open] .harbor-smith::after { animation-duration: 9.6s; }
+.harbor-scene[data-forge=open] .harbor-sparks { display: none; }
+.harbor-scene[data-forge=open] .harbor-forge-light { filter: brightness(.6); }
+
+.harbor-vessel.is-sea { animation: harbor-sail 30s linear infinite; }
+.harbor-vessel.is-sea::before { animation: none; }
+@keyframes harbor-sail {
+  0%, 100% { opacity: 1; transform: none; }
+  30% { opacity: 1; transform: translateX(170%) scale(.72); }
+  36%, 62% { opacity: 0; transform: translateX(215%) scale(.66); }
+  68% { opacity: 1; transform: translateX(170%) scale(.72); }
+}
+.harbor-vessel .vessel-cargo { position: absolute; left: 36%; bottom: 16%; width: 42%; height: 42%; }
+.harbor-vessel.is-back .harbor-mast-light { background: #aef79a; box-shadow: 0 0 8px 3px #6ce35a; }
+
+.saga-modal .harbor-mine-pick, .saga-modal .harbor-march, .saga-modal .harbor-near-back {
+  position: absolute; z-index: 1; padding: 0; border: 0; background: none; color: #ffebbf; touch-action: manipulation; }
+.saga-modal .harbor-mine-pick { left: 0; top: 66.6%; width: 37%; height: 12%; min-height: 44px; display: grid; place-items: end start; }
+.saga-modal .harbor-mine-pick > span, .saga-modal .harbor-march > span { position: relative; display: flex; align-items: center; gap: 3px; min-height: 18px; margin: 0 0 1px 4px; padding: 0 5px;
+  border: 1px solid #8fb9ff; border-radius: 3px; box-shadow: 0 1px 2px #110b05, inset 0 0 0 1px #392d28; background: linear-gradient(#5a3d32,#2b2327); font: 700 10px/1.1 system-ui,sans-serif; white-space: nowrap; text-shadow: 0 1px 2px #0c0c14; }
+.harbor-mine-pick .icon { width: 14px; height: 14px; }
+.harbor-mine-pick > span::after { content: ''; position: absolute; right: -4px; top: -5px; width: 8px; height: 8px; border: 1px solid #21180d; border-radius: 50%; background: #b5c8d1; }
+.harbor-mine-pick:not([data-phase=work]) > span::after { background: #8ce682; box-shadow: 0 0 4px #83ff69; }
+.saga-modal .harbor-march { right: 0; bottom: 0; min-width: 34%; height: 10.5%; min-height: 44px; display: grid; place-items: center end; }
+/* A short screen keeps the «?» in this corner. */
+@media (max-height: 700px) { .saga-modal .harbor-march { right: 48px; } }
+.saga-modal .harbor-march > span { min-height: 30px; margin: 0 6px 0 0; padding: 0 8px; border-color: #ffd27a; border-radius: 7px; background: linear-gradient(#a5392c,#5c1a1c); color: #fff2cf; font-size: 12px; }
+.harbor-march .icon { width: 18px; height: 18px; }
+.harbor-march[data-call] > span { animation: harbor-call 1.1s ease-in-out infinite alternate; }
+@keyframes harbor-call { to { box-shadow: 0 0 12px 3px #ffcf5f; } }
+:is(.harbor-mine-pick,.harbor-march,.harbor-near-back):focus-visible > span { outline: 2px solid #fff1af; outline-offset: 2px; }
+
+.harbor-scene[data-view=mine] :is(.harbor-links,.harbor-routes,.harbor-mine-pick) { visibility: hidden; }
+.harbor-near { position: absolute; inset: 0; pointer-events: none; }
+.saga-modal .harbor-near-back { left: 0; top: 0; min-width: 44px; min-height: 48px; padding: 6px; pointer-events: auto; }
+.harbor-near-back > span { display: inline-block; padding: 8px 12px; border: 1px solid #d4ad6d; border-radius: 8px; background: #132333e8; color: #ffe5a8; font: 700 13px/1 system-ui,sans-serif; }
+.harbor-near-state { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); width: max-content; max-width: 92%; padding: 6px 12px; border: 1px solid #d4ad6d; border-radius: 9px; background: #101c2ae8; text-align: center; color: #fff0c8; }
+.harbor-near-state b { display: block; font-size: 14px; }
+.harbor-near-state small { display: block; font-size: 12px; line-height: 1.3; color: #d9e3f2; }
+.saga-modal .mine-collection[data-call] .action:not(:disabled) { animation: harbor-call 1s ease-in-out infinite alternate; }
+
+.mine-haul { position: absolute; z-index: 2; left: 34%; top: 68%; pointer-events: none; }
+.harbor-scene[data-view=mine] .mine-haul { left: 74%; top: 52%; }
+.mine-haul .icon { position: absolute; width: 22px; height: 22px; margin: -11px; opacity: 0; animation: mine-haul 1.5s cubic-bezier(.2,.7,.4,1) forwards; }
+.mine-haul .icon:nth-child(2) { --hx: -52px; --hy: -84px; animation-delay: .05s; }
+.mine-haul .icon:nth-child(3) { --hx: 46px; --hy: -92px; animation-delay: .1s; }
+.mine-haul .icon:nth-child(4) { --hx: -28px; --hy: -118px; animation-delay: .16s; }
+.mine-haul .icon:nth-child(5) { --hx: 30px; --hy: -62px; animation-delay: .2s; }
+.mine-haul .icon:nth-child(6) { --hx: -66px; --hy: -48px; animation-delay: .26s; }
+.mine-haul .icon:nth-child(7) { --hx: 62px; --hy: -56px; animation-delay: .3s; }
+.mine-haul .icon:nth-child(8) { --hx: 8px; --hy: -128px; animation-delay: .36s; }
+.mine-haul .icon:nth-child(9) { --hx: -12px; --hy: -74px; animation-delay: .42s; }
+.mine-haul b { position: absolute; top: 46px; transform: translate(-68%,-50%); width: max-content; padding: 6px 12px; border-radius: 9px; border: 1px solid #ffd27a; background: #1c130ef0; color: #ffe08a; font: 800 15px/1.2 system-ui,sans-serif; animation: mine-haul-text 2.6s ease-out forwards; }
+@keyframes mine-haul { 0% { opacity: 0; transform: scale(.4); } 18% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--hx,0),var(--hy,-100px)) scale(1.1); } }
+@keyframes mine-haul-text { 0% { opacity: 0; } 14%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+.game .bottom > button .mine-bell { position: absolute; z-index: 2; right: 16px; top: 4px; width: 22px; height: 22px; border: 3px solid #1b140d; border-radius: 50%; background: #8ce682; box-shadow: 0 0 10px #83ff69; }
+
+[data-motion=reduced] :is(.harbor-world,.harbor-mine *,.harbor-dog,.harbor-dog *,.harbor-shipwright *,.harbor-sparks i,.harbor-vessel.is-sea,.harbor-march > span,.mine-collection .action,.mine-haul *) { animation: none !important; transition: none; }
+[data-motion=reduced] .harbor-vessel::before { animation: none; }
+[data-motion=reduced] .mine-haul .icon { display: none; }
+[data-motion=reduced] .harbor-dog .dog-run { opacity: 0; }
+[data-motion=reduced] .harbor-dog .dog-wait { opacity: 1; }
+@media (prefers-reduced-motion: reduce), (update: slow) {
+  :is(.harbor-world,.harbor-mine *,.harbor-dog,.harbor-dog *,.harbor-shipwright *,.harbor-sparks i,.harbor-vessel.is-sea,.harbor-march > span,.mine-collection .action,.mine-haul *) { animation: none !important; transition: none; }
+  .harbor-vessel::before { animation: none; }
+  .mine-haul .icon { display: none; }
+  .harbor-dog .dog-run { opacity: 0; }
+  .harbor-dog .dog-wait { opacity: 1; }
+}

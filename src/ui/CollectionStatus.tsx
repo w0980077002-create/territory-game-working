@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {ReturnSummary} from './ReturnSummary';
 import {lang} from '../i18n';
 import copy from '../i18n/return-summary.json';
@@ -36,17 +36,20 @@ export function CollectionStatus({title,waitMs,progress,readyText}:{
  </span>;
 }
 
-export function MineCollection({compact=false}:{compact?:boolean}){
+/** `call`: the player came from the mine on the map, so the collect button takes the focus. */
+export function MineCollection({compact=false,call=false}:{compact?:boolean;call?:boolean}){
  const lastAt=useGame(s=>s.p.mineAt),claim=useGame(s=>s.claim);
  const [show,setShow]=useState(false);
- const now=useCollectionClock(),mine=previewMine(lastAt,now);
+ const now=useCollectionClock(),mine=previewMine(lastAt,now),collect=useRef<HTMLButtonElement>(null);
+ const calling=call&&mine.waitMs<=0;
+ useEffect(()=>{if(calling)collect.current?.focus({preventScroll:true})},[calling]);
  const status=<CollectionStatus title="Следующий сбор" {...mine} readyText={`К сбору · ${mine.gold} золота · ${mine.chaosite} Хаосита`}/>;
- return <div className="mine-collection">
+ return <div className="mine-collection" data-call={calling||undefined}>
   {compact?<div>{status}</div>:<button type="button" className="mine-overview" onClick={()=>setShow(true)}>
    <span className="mine-summary">{copy[lang].open}</span>{status}
   </button>}
   {show&&<ReturnSummary now={now} close={()=>setShow(false)}/>}
-  <button className="action" aria-label={compact?undefined:'Собрать добычу шахтёров'} disabled={mine.waitMs>0} onClick={()=>claim('mine')}>
+  <button ref={collect} className="action" aria-label={compact?undefined:'Собрать добычу шахтёров'} disabled={mine.waitMs>0} onClick={()=>claim('mine')}>
    {compact&&mine.waitMs>0?'Копится':'Собрать'}
   </button>
  </div>;

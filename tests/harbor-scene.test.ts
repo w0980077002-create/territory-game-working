@@ -9,7 +9,7 @@ const css=readFileSync(new URL('../src/ui/harbor.css',import.meta.url),'utf8');
 test('port routes to the existing game panels',()=>{
  assert.match(app,/panel==='port'&&/);
  for(const name of ['shipyard','forge','inventory','companions','blessing','talents','relic'])assert.ok(app.includes("'"+name+"'"));
- assert.match(app,/<MineCollection\/>/);
+ assert.match(app,/<MineCollection call=\{mineNear\}\/>/);
  assert.match(collection,/claim\('mine'\)/);
 });
 test('shipyard displays only saved ships, offers selection and keeps the real transactions',()=>{
