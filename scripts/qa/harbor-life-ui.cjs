@@ -34,7 +34,7 @@ const HOUR=3_600_000;
     assert.deepEqual(await page.evaluate(overlap),[],lang+' '+w+'x'+h);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     // Phones bring their own fonts: a wider letter must not push the signs into each other either.
-    const wide=await page.addStyleTag({content:'.harbor-scene button>span{letter-spacing:.06em!important}'});
+    const wide=await page.addStyleTag({content:'.harbor-scene button>span{font-family:"DejaVu Sans",Verdana,sans-serif!important}'});
     assert.deepEqual(await page.evaluate(overlap),[],lang+' wide letters '+w+'x'+h);await wide.evaluate(e=>e.remove());
     await page.screenshot({path:`${out}/harbor-${lang}-${w}x${h}.png`});
     await page.locator('.harbor-mine-pick').tap();await page.waitForTimeout(800);

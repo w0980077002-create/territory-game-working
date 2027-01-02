@@ -27,7 +27,7 @@ const buildings = [
   {id:'forge',label:'Кузница',icon:'hammer',x:23,y:47,color:'copper'},
   {id:'inventory',label:'Рюкзак',icon:'chest',x:77,y:44,color:'gold'},
   {id:'companions',label:'Спутники',icon:'companion',x:16,y:32,color:'gold'},
-  {id:'relic',label:'Реликвии',icon:'relic-shard',x:23,y:60.5,color:'violet'},
+  {id:'relic',label:'Реликвии',icon:'relic-shard',x:19,y:60.5,color:'violet'},
   {id:'shipyard',label:'Верфь',icon:'ship',x:70,y:70,color:'copper'},
   {id:'darkgear',label:'Тёмная энергия',icon:'essence',x:20,y:85,color:'violet'},
   {id:'gems',label:'Камни',icon:'gem',x:85,y:56,color:'teal'},
