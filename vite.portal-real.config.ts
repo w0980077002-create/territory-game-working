@@ -1,5 +1,6 @@
 // Dedicated real SDK candidates. Cabinet QA is separate from loopback tests and production.
 import {mountAtOnce} from './scripts/portal-main-entry';
+import {readableText} from './scripts/portal-readable-text';
 import {defineConfig,mergeConfig} from 'vite';
 import {createHash} from 'node:crypto';
 import {copyFileSync,existsSync,readdirSync,readFileSync,rmSync} from 'node:fs';
@@ -11,7 +12,7 @@ const target=process.env.VVR_PORTAL_PREVIEW;
 if(!isPortalPreviewTarget(target))throw Error('Set VVR_PORTAL_PREVIEW to crazygames, gamepix, playgama or itchio');
 const itch=target==='itchio';
 // Shown in Playgama error reports. Raise it with every new public archive.
-const releaseVersion='r15';
+const releaseVersion='r17';
 const mode=process.env.VVR_PORTAL_MODE??'local';
 if(mode!=='local'&&mode!=='cabinet'&&mode!=='release'&&mode!=='host-preview'&&mode!=='player')throw Error('Unknown portal build mode');
 // Public guest package for real players: no vendor-host fence, QA labels or strict CSP. Playgama only (#81).
@@ -58,6 +59,7 @@ export default mergeConfig(standard,defineConfig({
  plugins:[{
   name:'vvr-real-sdk-local-test-entry',enforce:'pre',
   transform(code,id){
+   if(target==='crazygames'&&/\.css($|\?)/.test(id))return readableText(code);
    if(id.endsWith('/src/main.tsx')){
     if(target==='crazygames')code=exact(code,"import './ui/pveSideSize.css';","import './ui/pveSideSize.css';\nimport './ui/crazygamesLayout.css';");
     if(release)code=exact(code,"import './ui/pveSideSize.css';","import './ui/pveSideSize.css';\nimport './ui/playgamaLayout.css';");
