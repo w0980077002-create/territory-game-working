@@ -53,6 +53,8 @@ export function HarborScene({view,ships,selectedShipId,onNavigate,onChooseShip,b
   const [guide,setGuide]=useState(false);
   const w=copy[lang],states=yard?null:harborStatus(p,badges?.shipyard===undefined?undefined:Number(badges.shipyard));
   const l=life[lang],mine=mineLife(p.mineAt,now),driller=drillerJoined(p);
+  // The Lair, the Realm and the Arena continue where they stopped: the button must not promise the march.
+  const marching=useGame(state=>state.battle.mode==='campaign'||state.battle.mode==='farm');
   const [near,setNear]=useState(false);
   const look=(open:boolean)=>{setNear(open);onMine?.(open)};
   const dog=!yard&&squadState(p).act.includes('brown_white_dog');
@@ -119,7 +121,7 @@ export function HarborScene({view,ships,selectedShipId,onNavigate,onChooseShip,b
         <span><Icon name="coins"/>{l.mine}</span>
       </button>
       {onMarch&&<button className="harbor-march" type="button" data-call={collected||undefined} onClick={onMarch}>
-        <span><Icon name="axes"/>{l.march} · {stageLabel(p.stage)}</span>
+        <span><Icon name="axes"/>{marching?<>{l.march} · {stageLabel(p.stage)}</>:l.fight}</span>
       </button>}
       {near&&<div className="harbor-near">
         <button className="harbor-near-back" type="button" onClick={()=>look(false)}><span>‹ {l.back}</span></button>

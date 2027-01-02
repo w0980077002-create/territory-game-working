@@ -1,8 +1,8 @@
 /* Northern Mine and the working harbour. Only transform, opacity and sprite steps move; everything stops with the window,
    in a hidden tab (the browser pauses CSS animations), with reduced motion and on slow-update screens. */
-.harbor-world { position: absolute; inset: 0; background: inherit; transform-origin: 0 85%; transition: transform .65s cubic-bezier(.3,.8,.3,1); }
+.harbor-world { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: inherit; transform-origin: 0 85%; transition: transform .65s cubic-bezier(.3,.8,.3,1); }
 .harbor-scene[data-view=mine] .harbor-world { transform: scale(2.1); }
-.harbor-mine, .harbor-dog, .harbor-shipwright, .mine-cart-route, .mine-cart { position: absolute; inset: 0; pointer-events: none; }
+.harbor-mine, .harbor-dog, .harbor-shipwright, .mine-cart-route, .mine-cart { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
 .mine-sprite { position: absolute; transform: translate(-50%,-100%); background-image: url('../../public/art/windows/harbor-mine.webp'); background-repeat: no-repeat; }
 .mine-miner { animation: mine-swing 2.4s steps(1,end) infinite; }
 @keyframes mine-swing {
@@ -127,7 +127,7 @@
 :is(.harbor-mine-pick,.harbor-march,.harbor-near-back):focus-visible > span { outline: 2px solid #fff1af; outline-offset: 2px; }
 
 .harbor-scene[data-view=mine] :is(.harbor-links,.harbor-routes,.harbor-mine-pick) { visibility: hidden; }
-.harbor-near { position: absolute; inset: 0; pointer-events: none; }
+.harbor-near { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
 .saga-modal .harbor-near-back { left: 0; top: 0; min-width: 44px; min-height: 48px; padding: 6px; pointer-events: auto; }
 .harbor-near-back > span { display: inline-block; padding: 8px 12px; border: 1px solid #d4ad6d; border-radius: 8px; background: #132333e8; color: #ffe5a8; font: 700 13px/1 system-ui,sans-serif; }
 .harbor-near-state { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); width: max-content; max-width: 92%; padding: 6px 12px; border: 1px solid #d4ad6d; border-radius: 9px; background: #101c2ae8; text-align: center; color: #fff0c8; }
